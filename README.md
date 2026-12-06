@@ -1,10 +1,34 @@
 # 台北捷運站點人流預測與擁擠預警
 
-第10組資料科學導論期末專題。本文件說明如何安裝環境、執行程式與重現結果；所有指令均在 repo 根目錄執行。
+第10組資料科學導論期末專題。本文件說明模型程式的安裝、執行與重現；所有指令均在 repo 根目錄執行。本文件只涵蓋模型資料處理、訓練、評估與回測。
 
 本專案預測台北捷運各站未來 1–2 小時的進／出站量（迴歸），以及下一小時是否擁擠（分類），並分析雨天、假日與大型活動對人流與預測誤差的影響。主研究期為 2025-10 至 2026-09（122 站 × 8760 小時）；訓練期至 2026-07，驗證期為 2026-08，測試期為 2026-09。延長回測另使用 2024-10 起的歷史面板。
 
-## 目錄結構
+## 重要成果
+
+以下成果以文字表格列出，下載後用一般文字編輯器也能閱讀；`figures/` 中的圖檔僅作輔助，不影響本節數字的可讀性。完整結果見 `results/reg_main.csv`、`results/ts_compare.csv`、`results/clf_main.csv` 與 `results/cluster_error.csv`。
+
+迴歸主結果（測試集 2026-09，MAE 單位為人次／小時）：
+
+| 任務 | Historical Average MAE | LightGBM-B MAE | 相對 HA 改善 |
+|---|---:|---:|---:|
+| 進站 t+1 | 75.91 | 38.48 | 49.3% |
+| 出站 t+1 | 76.47 | 36.95 | 51.7% |
+| 進站 t+2 | 75.91 | 41.62 | 45.2% |
+| 出站 t+2 | 76.47 | 41.08 | 46.3% |
+
+進站 t+1 方法對照：Seasonal Naive MAE 87.42、Historical Average 75.91、SARIMAX 49.59、Prophet+AR 63.29、LightGBM-B 38.48。
+
+擁擠預警主結果（雙門檻標籤，t+1）：
+
+| 方法 | AP | Precision | Recall | F1 |
+|---|---:|---:|---:|---:|
+| Historical Average | 0.915 | 0.959 | 0.612 | 0.747 |
+| LightGBM 分類 | 0.974 | 0.965 | 0.827 | 0.890 |
+
+站型誤差（進站 t+1，LightGBM scaled 相對 MAE）：轉乘樞紐型 0.047、住宅型 0.050、住辦混合型 0.060、辦公型 0.068、商圈觀光型 0.073、環狀線轉乘口 0.114。
+
+## 模型相關目錄
 
 | 路徑 | 內容 |
 |---|---|
@@ -14,13 +38,11 @@
 | `src/20_*.py` | 迴歸主模型、分位數區間、SHAP、雨天分析與多月回測 |
 | `src/30_*.py`、`src/31_*.py`、`src/32_*.py` | SARIMAX／Prophet 對照、K-means 站型分群與各站型誤差 |
 | `src/40_*.py`、`src/41_*.py`、`src/42_*.py`、`src/43_*.py` | 空間特徵、擁擠分類與預警回放回測 |
-| `src/50_*.py` | 報告圖表、報告數字核對、Word 報告與簡報產生 |
 | `src/config.py`、`src/features.py`、`src/metrics.py`、`src/plotting.py` | 共用路徑、特徵、評估指標與繪圖設定 |
 | `data/processed/` | 已處理面板與 OD 聚合資料 |
 | `data/external/` | 日曆、天氣、活動、站點路線等外部資料 |
 | `results/` | 模型結果表與摘要 |
-| `figures/` | 報告與簡報使用的圖檔 |
-| `report/` | 報告原稿與簡報來源；`final_report.md` 為報告文字來源 |
+| `figures/` | 模型分析圖檔 |
 
 `data/raw/`、`data/interim/` 與 `results/pred_*.parquet` 為執行時產生的暫存或中間檔；若不存在，程式會在需要時重新建立或下載。
 
@@ -52,7 +74,7 @@ python -m pip install -r requirements.txt
 環境檢查：
 
 ```bash
-python -c "import pandas, numpy, sklearn, lightgbm, statsmodels, prophet, shap, docx, pptx; print('environment ok')"
+python -c "import pandas, numpy, sklearn, lightgbm, statsmodels, prophet, shap; print('environment ok')"
 python -m compileall src
 ```
 
@@ -67,33 +89,15 @@ python -m compileall src
 
 重要定義：開放 OD 資料只有進站時段，因此面板中的 `exits(t)` 表示「t 時進站、目的地為該站」的人次，不是實際出站時間。出站預測應理解為「t+h 時進站、前往該站的人次」。
 
-## 快速重現
+## 快速核對
 
-若已包含 `data/processed/`、`data/external/`、`results/`、`figures/` 與 `report/final_report.md`，可先核對報告數字是否能追溯到結果檔：
-
-```bash
-python src/50_check_report_numbers.py --strict
-```
-
-此指令會檢查報告中的關鍵數字與 `results/` 中的 csv／json 是否一致；若有不一致或必要結果檔缺失，會回傳非 0 狀態。
-
-重新產生報告圖表、Word 報告與簡報：
+若已包含 `data/processed/`、`data/external/` 與 `results/`，可先確認程式可編譯，並檢查主要結果檔是否存在：
 
 ```bash
-python src/50_figures.py
-python src/50_check_report_numbers.py --strict
-python src/50_build_docx.py
-python src/50_build_slides.py
+python -m compileall src
 ```
 
-產生 PDF：
-
-```bash
-soffice --headless --convert-to pdf --outdir report report/final_report.docx
-soffice --headless --convert-to pdf --outdir report report/slides.pptx
-```
-
-繳交時將產生的 PDF 改名為 `Group10_report.pdf` 與 `Group10_slides.pdf`。若沒有 LibreOffice，也可用 Word／PowerPoint 匯出 PDF。
+主要結果檔：`results/reg_main.csv`、`results/ts_compare.csv`、`results/clf_main.csv`、`results/cluster_error.csv`、`results/reg_summary.md`、`results/clf_summary.md`、`results/ts_cluster_summary.md`。
 
 ## 完整重跑
 
@@ -167,23 +171,9 @@ python src/43_alert_backtest.py
 
 主要產出：`results/clf_table2.md`、`results/spatial_ablation.csv`、`results/clf_main.csv`、`results/clf_backtest.csv`、`results/clf_summary.md` 與 `figures/clf_*.png`。`42_crowd_main.py` 與 `43_alert_backtest.py` 可加 `--quick` 先做快速檢查。
 
-### 7. 報告與簡報
-
-```bash
-python src/50_figures.py
-python src/50_check_report_numbers.py --strict
-python src/50_build_docx.py
-python src/50_build_slides.py
-soffice --headless --convert-to pdf --outdir report report/final_report.docx
-soffice --headless --convert-to pdf --outdir report report/slides.pptx
-```
-
-主要產出：`figures/final_*.png`、`report/final_report.docx`、`report/slides.pptx`、`report/final_report.pdf`、`report/slides.pdf`。
-
 ## 結果核對
 
 - 迴歸指標：MAE、RMSE、平日尖峰 MAE（7、8、17、18 時）、雨天 MAE。主測試集為 2026-09，訓練至 2026-07，驗證期 2026-08 用於 early stopping 與門檻選擇。
 - 分類指標：AUC、AP、Precision、Recall、F1。擁擠標籤以各站訓練期「進＋出」P95 為相對門檻，另分析絕對門檻與雙門檻；決策門檻在驗證集上以 Recall ≥ 0.7 選定。
-- 報告數字核對：`python src/50_check_report_numbers.py --strict` 會逐項核對報告關鍵數字與 `results/` 結果檔。
-- 快速模式：多個模型腳本支援 `--quick`，只跑部分目標或較少抽樣；重現報告結果時請使用完整模式。
-- 完整重跑會覆寫 `results/`、`figures/` 與 `report/` 中的產出；若要保留既有結果，請先備份或在複本目錄中執行。
+- 快速模式：多個模型腳本支援 `--quick`，只跑部分目標或較少抽樣；重現上表結果時請使用完整模式。
+- 完整重跑會覆寫 `results/` 與 `figures/` 中的產出；若要保留既有結果，請先備份或在複本目錄中執行。
