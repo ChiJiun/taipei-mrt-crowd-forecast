@@ -1,12 +1,12 @@
 # 台北捷運站點人流預測與擁擠預警
 
-第10組資料科學導論期末專題。本文件說明模型程式的安裝、執行與重現；所有指令均在 repo 根目錄執行。本文件只涵蓋模型資料處理、訓練、評估與回測。
+第10組資料科學導論期末專題。本文件說明模型實際如何運作，以及如何重現主模型結果；重點是主模型路徑，不要求執行 repo 中的所有分析腳本。所有指令均在 repo 根目錄執行。
 
-本專案預測台北捷運各站未來 1–2 小時的進／出站量（迴歸），以及下一小時是否擁擠（分類），並分析雨天、假日與大型活動對人流與預測誤差的影響。主研究期為 2025-10 至 2026-09（122 站 × 8760 小時）；訓練期至 2026-07，驗證期為 2026-08，測試期為 2026-09。延長回測另使用 2024-10 起的歷史面板。
+本專案在每個預測起點 `t`，預測各站未來 1–2 小時的進／出站量，並判斷下一小時是否可能擁擠。主研究期為 2025-10 至 2026-09（122 站 × 8760 小時）；訓練期至 2026-07，驗證期為 2026-08，測試期為 2026-09。
 
 ## 重要成果
 
-以下成果以文字表格列出，下載後用一般文字編輯器也能閱讀；`figures/` 中的圖檔僅作輔助，不影響本節數字的可讀性。完整結果見 `results/reg_main.csv`、`results/ts_compare.csv`、`results/clf_main.csv` 與 `results/cluster_error.csv`。
+以下成果以文字表格列出，下載後用一般文字編輯器也能閱讀；圖檔僅作輔助，不影響本節數字的可讀性。完整結果見 `results/reg_main.csv`、`results/clf_main.csv` 與 `results/clf_backtest.csv`。
 
 迴歸主結果（測試集 2026-09，MAE 單位為人次／小時）：
 
@@ -17,8 +17,6 @@
 | 進站 t+2 | 75.91 | 41.62 | 45.2% |
 | 出站 t+2 | 76.47 | 41.08 | 46.3% |
 
-進站 t+1 方法對照：Seasonal Naive MAE 87.42、Historical Average 75.91、SARIMAX 49.59、Prophet+AR 63.29、LightGBM-B 38.48。
-
 擁擠預警主結果（雙門檻標籤，t+1）：
 
 | 方法 | AP | Precision | Recall | F1 |
@@ -26,154 +24,81 @@
 | Historical Average | 0.915 | 0.959 | 0.612 | 0.747 |
 | LightGBM 分類 | 0.974 | 0.965 | 0.827 | 0.890 |
 
-站型誤差（進站 t+1，LightGBM scaled 相對 MAE）：轉乘樞紐型 0.047、住宅型 0.050、住辦混合型 0.060、辦公型 0.068、商圈觀光型 0.073、環狀線轉乘口 0.114。
+預警回放回測（成本比 10:1）：六個測試月的事件提前偵測率為 97.7–99.4%，平均提前約 2 小時，誤報約每站每日 0.21–0.36 次；非例行事件偵測率為 62.9–93.9%。
 
-## 模型相關目錄
+## 模型實際運作
 
-| 路徑 | 內容 |
-|---|---|
-| `src/01_download_od.py`、`src/02_build_panel.py`、`src/03_calendar.py` | 下載 OD 資料、建立站點×小時面板、建立日曆資料 |
-| `src/04_baselines_t1.py` | 基準方法與 LightGBM 比較 |
-| `src/10_*.py`、`src/11_eda.py` | 天氣、活動、颱風假等外部資料與 EDA |
-| `src/20_*.py` | 迴歸主模型、分位數區間、SHAP、雨天分析與多月回測 |
-| `src/30_*.py`、`src/31_*.py`、`src/32_*.py` | SARIMAX／Prophet 對照、K-means 站型分群與各站型誤差 |
-| `src/40_*.py`、`src/41_*.py`、`src/42_*.py`、`src/43_*.py` | 空間特徵、擁擠分類與預警回放回測 |
-| `src/config.py`、`src/features.py`、`src/metrics.py`、`src/plotting.py` | 共用路徑、特徵、評估指標與繪圖設定 |
-| `data/processed/` | 已處理面板與 OD 聚合資料 |
-| `data/external/` | 日曆、天氣、活動、站點路線等外部資料 |
-| `results/` | 模型結果表與摘要 |
-| `figures/` | 模型分析圖檔 |
+### 1. 輸入資料
 
-`data/raw/`、`data/interim/` 與 `results/pred_*.parquet` 為執行時產生的暫存或中間檔；若不存在，程式會在需要時重新建立或下載。
+主模型直接讀取已處理資料：
 
-## 環境安裝
+- `data/processed/panel_station_hour.parquet`：站點 × 小時面板，欄位包含 `ts`、`station`、`entries`、`exits`。
+- `data/external/calendar.csv`：目標小時的平日／假日、連假、補班等日曆資訊。
+- `data/external/weather_hourly.csv`：目標小時天氣；主結果使用觀測／再分析值，另有預報天氣評估。
+- `data/external/events_station_hour.csv` 與 `data/external/typhoon_days.csv`：活動與颱風停班停課資訊。
 
-建議使用 Python 3.11。Prophet 與 LightGBM 需要對應平台的 wheel；若使用其他 Python 版本，請先確認這兩個套件可正常安裝。
+重要定義：開放 OD 資料只有進站時段，因此面板中的 `exits(t)` 表示「t 時進站、目的地為該站」的人次，不是實際出站時間。出站預測應理解為「t+h 時進站、前往該站的人次」。
+
+### 2. 特徵建立
+
+每一列資料是一個預測起點 `(station, t)`，目標是 `y(t+h)`，其中 `h` 為 1 或 2。延遲特徵只使用 `t` 以前已知的流量；日曆、天氣與活動特徵對應目標小時 `t+h`。
+
+主要特徵包含：
+
+- 目前與近期流量：`lag_h`、`lag_{h+1}`、`lag_{h+2}`，以及 24、48、168、336 小時週期延遲。
+- 站點量級 `scale`：該站過去 168 小時平均流量，用來讓大小站共用同一模型結構。
+- 歷史剖面：以訓練期資料計算「站點 × 日別 × 小時」平均流量；日別分為平日、週六、週日／假日。
+- 起點異常：目前流量相對歷史剖面的差與比例，例如 `anom_origin_s`、`ratio_origin`。
+- 天氣衍生特徵：降雨變化、前 1／3 小時雨量、6 小時累積、雨開始、連續降雨時數、雨 × 假日與起點降雨。
+- 活動與颱風旗標：目標小時是否受活動影響、是否為颱風停班停課日。
+- 擁擠模型額外使用空間特徵：鄰站、同線與全網異常程度，以及 OD 流向推估的目的站壓力。
+
+### 3. 迴歸模型
+
+迴歸主模型是 LightGBM-B，分別訓練進站／出站與 t+1／t+2 共四個模型。訓練目標為 `y / scale`，並以 `scale` 加權；預測後再乘回 `scale` 並截斷為非負值。驗證集 2026-08 用於 early stopping，測試集 2026-09 只用於評估。
+
+主程式為 `src/20_regression.py`，共用特徵與訓練邏輯在 `src/features.py`、`src/20_reglib.py` 與 `src/metrics.py`。輸出為 `results/reg_main.csv`、`results/reg_main.md`，逐筆預測與模型檔寫入暫存目錄。
+
+### 4. 擁擠預警模型
+
+擁擠標籤以目標小時總流量 `entries + exits` 定義：相對門檻為各站訓練期 P95，絕對門檻為全網站時訓練期 P95，雙門檻為兩者同時成立。主程式 `src/42_crowd_main.py` 訓練 LightGBM 分類模型，並以驗證集 Recall ≥ 0.7 的規則選定決策門檻。
+
+預警回放由 `src/43_alert_backtest.py` 執行：目標小時 `k` 只要 t+1 模型在 `k-1` 或 t+2 模型在 `k-2` 的機率達到門檻 `tau`，就視為已預警。`tau` 在驗證月以漏報／誤報成本比選定，再套用到測試月。
+
+## 執行主模型
+
+建議使用 Python 3.11。安裝主模型所需套件：
 
 ```bash
 python -m venv .venv
-```
-
-啟用虛擬環境：
-
-```bash
-# macOS / Linux
 source .venv/bin/activate
-
-# Windows PowerShell
-.venv\Scripts\Activate.ps1
-```
-
-安裝套件：
-
-```bash
 python -m pip install --upgrade pip
 python -m pip install -r requirements.txt
 ```
 
+Windows PowerShell 啟用虛擬環境改用 `.venv\Scripts\Activate.ps1`。
+
 環境檢查：
 
 ```bash
-python -c "import pandas, numpy, sklearn, lightgbm, statsmodels, prophet, shap; print('environment ok')"
+python -c "import pandas, numpy, sklearn, lightgbm; print('environment ok')"
 python -m compileall src
 ```
 
-## 資料說明
-
-- 捷運 OD 流量：臺北大眾捷運公司「每日分時各站 OD 流量統計資料」（政府資料開放平臺 dataset 128506）。`src/01_download_od.py` 會下載月檔並聚合；原始月檔在聚合後刪除。
-- 已處理面板：`data/processed/panel_station_hour.parquet` 為主研究期站點×小時面板；`panel_station_hour_hist.parquet` 為含 2024-10 起歷史資料的延長面板；`od_daily.parquet` 與 `od_hourprofile_monthly.parquet` 為 OD 日流向與分時聚合；`stations.csv` 為站點清單。
-- 日曆：`data/external/calendar.csv` 由 `src/03_calendar.py` 產生，包含平日／假日、連假與補班等資訊。
-- 天氣：使用 Open-Meteo 逐時再分析與歷史預報格點資料。主結果中的「觀測」天氣是模式再分析值，不是氣象站實測；另以 JMA historical forecast 評估使用預報天氣的差異。
-- 活動：`data/external/events.csv` 為活動清單，含來源網址與信心等級；`events_station_hour.csv` 為活動影響的站點×小時資料。活動規模多為估計值，部分場館活動可能漏列。
-- 颱風停班停課日：`data/external/typhoon_days.csv`。
-
-重要定義：開放 OD 資料只有進站時段，因此面板中的 `exits(t)` 表示「t 時進站、目的地為該站」的人次，不是實際出站時間。出站預測應理解為「t+h 時進站、前往該站的人次」。
-
-## 快速核對
-
-若已包含 `data/processed/`、`data/external/` 與 `results/`，可先確認程式可編譯，並檢查主要結果檔是否存在：
-
-```bash
-python -m compileall src
-```
-
-主要結果檔：`results/reg_main.csv`、`results/ts_compare.csv`、`results/clf_main.csv`、`results/cluster_error.csv`、`results/reg_summary.md`、`results/clf_summary.md`、`results/ts_cluster_summary.md`。
-
-## 完整重跑
-
-完整重跑需要網路下載 OD 資料，且模型訓練時間較長。請依下列順序執行。
-
-### 1. 建立資料面板
-
-已包含 `data/processed/` 時，通常不需重跑這一步。若要從原始 OD 重新建立：
-
-```bash
-python src/01_download_od.py 2025-10 2026-09
-python src/01_download_od.py 2024-10 2025-09
-python src/02_build_panel.py
-python src/03_calendar.py
-```
-
-主要產出：`data/processed/panel_station_hour.parquet`、`data/processed/panel_station_hour_hist.parquet`、`data/processed/od_daily.parquet`、`data/processed/od_hourprofile_monthly.parquet`、`data/external/calendar.csv`。
-
-### 2. 外部資料與 EDA
-
-```bash
-python src/10_weather.py
-python src/10_events_merge.py
-python src/10_events.py
-python src/11_eda.py
-```
-
-主要產出：`data/external/weather_hourly.csv`、`data/external/weather_forecast_hourly.csv`、`data/external/events.csv`、`data/external/events_station_hour.csv`、`results/eda_*.csv`、`results/eda_summary.md`、`figures/eda_*.png`。
-
-### 3. 基準方法
-
-```bash
-python src/04_baselines_t1.py --horizon 1
-python src/04_baselines_t1.py --horizon 2
-```
-
-主要產出：`results/table1_regression_h1.csv` 與後續時間序列／站型誤差分析需要的 LightGBM 逐筆預測。
-
-### 4. 迴歸主模型
+在已包含 `data/processed/` 與 `data/external/` 的情況下，主模型執行順序如下：
 
 ```bash
 python src/20_regression.py
-python src/20_supplement.py
-python src/20_rain_analysis.py
-python src/20_shap.py
-python src/20_quantile.py
-python src/20_backtest.py
-python src/20_weather_forecast.py
-```
-
-主要產出：`results/reg_main.csv`、`results/reg_ablation.csv`、`results/reg_quantile.csv`、`results/reg_backtest_monthly.csv`、`results/reg_weather_forecast.md`、`results/reg_shap_*.csv`、`results/reg_summary.md` 與 `figures/reg_*.png`。`20_shap.py` 需要 `20_regression.py` 先產生的模型；多數 `20_*.py` 支援 `--quick` 快速模式。
-
-### 5. 時間序列對照與站型分群
-
-```bash
-python src/31_clustering.py
-python src/30_timeseries.py
-python src/32_cluster_error.py
-```
-
-主要產出：`results/ts_compare.csv`、`results/ts_station_metrics.csv`、`results/cluster_assignments.csv`、`results/cluster_profiles.csv`、`results/cluster_error.csv`、`results/ts_cluster_summary.md` 與 `figures/ts_*.png`、`figures/cluster_*.png`。`30_timeseries.py` 可用 `--quick` 只跑代表站。
-
-### 6. 空間特徵與擁擠預警
-
-```bash
-python src/40_crowd_baseline.py
-python src/41_spatial_features.py
 python src/42_crowd_main.py
-python src/43_alert_backtest.py
+python src/43_alert_backtest.py --quick
 ```
 
-主要產出：`results/clf_table2.md`、`results/spatial_ablation.csv`、`results/clf_main.csv`、`results/clf_backtest.csv`、`results/clf_summary.md` 與 `figures/clf_*.png`。`42_crowd_main.py` 與 `43_alert_backtest.py` 可加 `--quick` 先做快速檢查。
+`20_regression.py` 產生迴歸主結果；`42_crowd_main.py` 產生擁擠分類主結果，並在程式內呼叫空間特徵；`43_alert_backtest.py --quick` 只跑主切分預警回放，完整模式會加入多月滾動回測。快速檢查可用 `python src/20_regression.py --quick`，但重現上表數字需使用完整模式。
 
-## 結果核對
+主要輸出：`results/reg_main.csv`、`results/reg_main.md`、`results/clf_main.csv`、`results/clf_main.md`、`results/clf_backtest.csv`。完整執行會覆寫這些結果檔；若要保留既有結果，請先備份或在複本目錄中執行。
+
+## 評估方式
 
 - 迴歸指標：MAE、RMSE、平日尖峰 MAE（7、8、17、18 時）、雨天 MAE。主測試集為 2026-09，訓練至 2026-07，驗證期 2026-08 用於 early stopping 與門檻選擇。
-- 分類指標：AUC、AP、Precision、Recall、F1。擁擠標籤以各站訓練期「進＋出」P95 為相對門檻，另分析絕對門檻與雙門檻；決策門檻在驗證集上以 Recall ≥ 0.7 選定。
-- 快速模式：多個模型腳本支援 `--quick`，只跑部分目標或較少抽樣；重現上表結果時請使用完整模式。
-- 完整重跑會覆寫 `results/` 與 `figures/` 中的產出；若要保留既有結果，請先備份或在複本目錄中執行。
+- 分類指標：AUC、AP、Precision、Recall、F1。決策門檻在驗證集上以 Recall ≥ 0.7 選定，目標為 Precision ≥ 0.9。
+- 預警回放指標：事件提前偵測率、非例行事件偵測率、平均提前量、誤報／站／日與小時層級 Precision／Recall。
