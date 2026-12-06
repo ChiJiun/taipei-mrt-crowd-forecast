@@ -7,3 +7,5 @@ matplotlib>=3.8
 statsmodels>=0.14
 prophet>=1.1
 shap>=0.45
+python-docx>=1.1
+python-pptx>=0.6.21
