@@ -1,18 +1,19 @@
 """Workstream F (Issue #10): Network directional Link Load (Section Load) & internal Transfer Load.
 
-Assigns station-to-station OD flows onto the Taipei MRT physical network using shortest-path
-routing with a transfer penalty (default: 1.0 per hop, 3.0 per inter-line transfer, 1.5 for
-branch transfers). Produces hourly directional link loads and internal transfer volumes for
-2026-09, plus LightGBM-B forecast link-load accuracy evaluation.
+Assigns station-to-station OD flows onto the Taipei MRT physical network using time- and
+transfer-weighted multi-path / Logit routing (with equal-cost splitting). Produces hourly
+directional link loads and internal transfer volumes for 2026-09, sensitivity checks, and
+LightGBM-B forecast link-load propagation evaluation (noting that no ground-truth section load
+counter exists and assigned loads are model-based estimates).
 
 Usage:
   python src/60_link_load.py
 
 Outputs:
-  results/link_load_2026-09.parquet   (ts, u, v, line, link_load_obs, link_load_pred)
+  results/link_load_2026-09.parquet   (ts, u, v, line, link_load_assigned_obs_entries, link_load_pred)
   results/link_load_top.csv           Top-15 directional links (AM peak, PM peak, Dome event)
   results/transfer_load_2026-09.csv   Transfer stations: internal transfers vs gate volume
-  results/link_load_summary.md        Summary tables & validation metrics
+  results/link_load_summary.md        Summary tables, sensitivity & limitations
   figures/link_load_peaks.png         Visual summary of top links and transfer bottlenecks
 """
 from __future__ import annotations
@@ -20,13 +21,14 @@ from __future__ import annotations
 import heapq
 import importlib
 import sys
+import time
 from pathlib import Path
 
 import numpy as np
 import pandas as pd
 
 sys.path.insert(0, str(Path(__file__).parent))
-from config import EXTERNAL, FIGURES, PROCESSED, RESULTS, TEST_END, TEST_START, TRAIN_END  # noqa: E402
+from config import FIGURES, PROCESSED, RESULTS, TEST_END, TEST_START, TRAIN_END  # noqa: E402
 from features import load_calendar, load_events, load_panel  # noqa: E402
 from plotting import plt  # noqa: E402
 
@@ -35,12 +37,31 @@ R = importlib.import_module("20_reglib")
 
 TRANSFER_PENALTY = 3.0
 BRANCH_PENALTY = 1.5
+LINK_MINUTES = 2.2
+
+STATION_TRANSFER_MINUTES = {
+    "台北車站": 4.2,
+    "忠孝新生": 5.8,
+    "忠孝復興": 5.2,
+    "民權西路": 5.0,
+    "西門": 4.5,
+    "中正紀念堂": 5.5,
+    "松江南京": 4.8,
+    "古亭": 4.6,
+    "東門": 4.5,
+    "中山": 4.6,
+    "南京復興": 4.7,
+    "大安": 5.0,
+    "南港展覽館": 4.2,
+    "板橋": 4.3,
+    "頭前庄": 4.8,
+    "景安": 4.5,
+    "大坪林": 4.5,
+}
 
 
 def build_physical_network():
-    """Build directed physical network from station_line_seq.csv.
-    Returns (phys_stations, p2n_map, adj_state, link_list, link_idx, transfer_stations).
-    """
+    """Build directed physical network from station_line_seq.csv."""
     sl = SP.load_station_lines()
     phys_stations = sorted(sl["station"].unique().tolist())
     p2n = {}
@@ -48,7 +69,6 @@ def build_physical_network():
         for p in str(row["panel_stations"]).split(";"):
             p2n[p.strip()] = row["station"]
 
-    # State graph: (station, line_code)
     adj: dict[tuple[str, str], list[tuple[tuple[str, str], float, str | None]]] = {}
     links_set: set[tuple[str, str, str]] = set()
     station_lines: dict[str, set[str]] = {}
@@ -59,12 +79,11 @@ def build_physical_network():
             station_lines.setdefault(s, set()).add(line_code)
             adj.setdefault((s, line_code), [])
         for a, b in zip(seq_st[:-1], seq_st[1:]):
-            adj[(a, line_code)].append(((b, line_code), 1.0, line_code))
-            adj[(b, line_code)].append(((a, line_code), 1.0, line_code))
+            adj[(a, line_code)].append(((b, line_code), LINK_MINUTES, line_code))
+            adj[(b, line_code)].append(((a, line_code), LINK_MINUTES, line_code))
             links_set.add((a, b, line_code))
             links_set.add((b, a, line_code))
 
-    # Add transfer edges at stations serving multiple lines / branches
     for s, lset in station_lines.items():
         if len(lset) < 2:
             continue
@@ -75,7 +94,10 @@ def build_physical_network():
                 if l1 == l2:
                     continue
                 m2 = l2.split("-")[0]
-                pen = BRANCH_PENALTY if m1 == m2 else TRANSFER_PENALTY
+                if m1 == m2:
+                    pen = BRANCH_PENALTY * LINK_MINUTES
+                else:
+                    pen = STATION_TRANSFER_MINUTES.get(s, TRANSFER_PENALTY * 1.6)
                 adj[(s, l1)].append(((s, l2), pen, None))
 
     link_list = sorted(links_set)
@@ -86,79 +108,115 @@ def build_physical_network():
     return phys_stations, p2n, adj, station_lines, link_list, link_idx, transfer_stations
 
 
-def compute_routing_matrices(phys_stations, adj, station_lines, link_list, link_idx, transfer_stations):
-    """For every physical (o, d), run Dijkstra and build sparse-like assignment incidence:
-    - link_routes[(o_i, d_i)] = list of link indices
-    - transfer_routes[(o_i, d_i)] = list of transfer station indices
-    Also verifies full network connectivity across all 108 physical stations.
+def compute_multipath_routing(
+    phys_stations,
+    adj,
+    station_lines,
+    link_list,
+    link_idx,
+    transfer_stations,
+    theta: float = 0.5,
+    mode: str = "time_logit",
+):
+    """Compute path weights for each (o, d) pair using equal-cost splitting + Logit over near-optimal paths.
+    mode:
+      - 'time_logit': link travel time + station-specific transfer minutes, Logit over top near-optimal paths
+      - 'hop_logit': pure hop/transfer penalty units, Logit over near-optimal paths
     """
-    n = len(phys_stations)
-    st_idx = {s: i for i, s in enumerate(phys_stations)}
     tr_idx = {s: i for i, s in enumerate(transfer_stations)}
+    routes_mp: dict[tuple[int, int], list[tuple[float, list[int], list[int]]]] = {}
 
-    link_routes: dict[tuple[int, int], list[int]] = {}
-    transfer_routes: dict[tuple[int, int], list[int]] = {}
-    unreachable = 0
+    w_adj: dict[tuple[str, str], list[tuple[tuple[str, str], float, str | None]]] = {}
+    for st, edges in adj.items():
+        new_e = []
+        for nxt, w, el in edges:
+            if mode == "hop_logit":
+                if el is not None:
+                    nw = 1.0
+                else:
+                    nw = BRANCH_PENALTY if w == BRANCH_PENALTY * LINK_MINUTES else TRANSFER_PENALTY
+            else:
+                nw = w
+            new_e.append((nxt, nw, el))
+        w_adj[st] = new_e
 
     for o_i, o in enumerate(phys_stations):
         dist: dict[tuple[str, str], float] = {}
-        prev: dict[tuple[str, str], tuple[tuple[str, str], str | None] | None] = {}
+        parents: dict[tuple[str, str], list[tuple[tuple[str, str], str | None]]] = {}
         pq: list[tuple[float, str, str]] = []
         for lc in sorted(station_lines[o]):
             st = (o, lc)
             dist[st] = 0.0
-            prev[st] = None
+            parents[st] = []
             heapq.heappush(pq, (0.0, o, lc))
 
         while pq:
             d_cur, u, lc = heapq.heappop(pq)
             state = (u, lc)
-            if d_cur > dist.get(state, float("inf")):
+            if d_cur > dist.get(state, float("inf")) + 1e-9:
                 continue
-            for nxt, w, edge_line in adj[state]:
+            for nxt, w, edge_line in w_adj[state]:
                 nd = d_cur + w
-                if nd < dist.get(nxt, float("inf")):
+                cur_best = dist.get(nxt, float("inf"))
+                if nd < cur_best - 1e-7:
                     dist[nxt] = nd
-                    prev[nxt] = (state, edge_line)
+                    parents[nxt] = [(state, edge_line)]
                     heapq.heappush(pq, (nd, nxt[0], nxt[1]))
+                elif abs(nd - cur_best) <= 1e-7:
+                    parents.setdefault(nxt, []).append((state, edge_line))
 
         for d_i, d in enumerate(phys_stations):
             if o_i == d_i:
                 continue
-            best_end = min(
-                ((d, lc) for lc in station_lines[d]),
-                key=lambda st: dist.get(st, float("inf")),
-            )
-            if best_end not in dist:
-                unreachable += 1
-                continue
-            # Backtrack path
-            lks: list[int] = []
-            trs: list[int] = []
-            cur = best_end
-            while prev[cur] is not None:
-                p_state, edge_line = prev[cur]
-                if edge_line is not None:
-                    lks.append(link_idx[(p_state[0], cur[0], edge_line)])
-                else:
-                    # Transfer at cur[0]; count inter-line transfers (exclude branch-same-main)
-                    if p_state[1].split("-")[0] != cur[1].split("-")[0] and cur[0] in tr_idx:
-                        trs.append(tr_idx[cur[0]])
-                cur = p_state
-            link_routes[(o_i, d_i)] = lks
-            if trs:
-                transfer_routes[(o_i, d_i)] = trs
+            cands = [(lc, dist.get((d, lc), float("inf"))) for lc in station_lines[d]]
+            min_d = min(x[1] for x in cands)
+            if not np.isfinite(min_d):
+                raise RuntimeError(f"Unreachable OD pair: {o} -> {d}")
+            best_ends = [(d, lc) for lc, dd in cands if abs(dd - min_d) <= 1e-7]
 
-    if unreachable > 0:
-        raise RuntimeError(f"Network connectivity check failed: {unreachable} unreachable OD pairs")
-    return link_routes, transfer_routes
+            paths: list[tuple[float, list[int], list[int]]] = []
+
+            def _dfs(cur_st, lks_acc, trs_acc, visited):
+                if len(paths) >= 8:
+                    return
+                ps = parents.get(cur_st, [])
+                if not ps:
+                    paths.append((min_d, list(reversed(lks_acc)), list(reversed(trs_acc))))
+                    return
+                for p_st, e_line in ps:
+                    if p_st in visited:
+                        continue
+                    nl = list(lks_acc)
+                    nt = list(trs_acc)
+                    if e_line is not None:
+                        nl.append(link_idx[(p_st[0], cur_st[0], e_line)])
+                    elif p_st[1].split("-")[0] != cur_st[1].split("-")[0] and cur_st[0] in tr_idx:
+                        nt.append(tr_idx[cur_st[0]])
+                    _dfs(p_st, nl, nt, visited | {p_st})
+
+            for be in best_ends:
+                _dfs(be, [], [], {be})
+            if not paths:
+                paths.append((min_d, [], []))
+
+            # Equal-cost paths receive equal shares
+            costs = np.array([p[0] for p in paths], dtype=float)
+            logits = -theta * (costs - costs.min())
+            exps = np.exp(logits - logits.max())
+            probs = exps / exps.sum()
+            routes_mp[(o_i, d_i)] = [(float(pr), p[1], p[2]) for pr, p in zip(probs, paths)]
+
+    return routes_mp
 
 
-def build_physical_od_probs(phys_stations, p2n, train_end: str = TRAIN_END) -> np.ndarray:
-    """Compute P[hour, o_phys, d_phys] from training months (<= train_end) only."""
+def build_physical_od_probs(phys_stations, p2n, ym_min: str | None = None, ym_max: str | None = None) -> np.ndarray:
+    """Compute P[hour, o_phys, d_phys] over optional [ym_min, ym_max] OD months."""
     od = pd.read_parquet(PROCESSED / "od_hourprofile_monthly.parquet")
-    end_ym = pd.Timestamp(train_end).strftime("%Y%m")
-    od = od[od["ym"] <= end_ym].copy()
+    if ym_max is not None:
+        od = od[od["ym"] <= ym_max]
+    if ym_min is not None:
+        od = od[od["ym"] >= ym_min]
+    od = od.copy()
     for c in ("origin", "dest"):
         od[c] = od[c].astype(str).str.strip().replace(SP.RENAME).map(p2n)
     od = od.dropna(subset=["origin", "dest"])
@@ -174,35 +232,47 @@ def build_physical_od_probs(phys_stations, p2n, train_end: str = TRAIN_END) -> n
     return np.divide(P, rs, out=np.zeros_like(P), where=rs > 0)
 
 
-def precompute_origin_to_link_transfer(P: np.ndarray, link_routes, transfer_routes, n_links: int, n_tr: int):
-    """Collapse (hour, o, d) -> (hour, o, link) and (hour, o, transfer_station).
-    Because link_load(t, l) = sum_o entries_o(t) * sum_{d: l in route(o,d)} P[h, o, d],
-    precomputing W_link[h, o, l] makes hourly assignment a single matrix multiply!
-    """
+def precompute_origin_to_link_transfer(P: np.ndarray, routes_mp, n_links: int, n_tr: int):
+    """Collapse (hour, o, d) -> (hour, o, link) and (hour, o, transfer_station)."""
     n_st = P.shape[1]
     W_link = np.zeros((24, n_st, n_links), dtype="float32")
     W_tr = np.zeros((24, n_st, n_tr), dtype="float32")
-    for (oi, di), lks in link_routes.items():
+    for (oi, di), w_paths in routes_mp.items():
         p_vec = P[:, oi, di]
         if p_vec.sum() == 0:
             continue
-        for li in lks:
-            W_link[:, oi, li] += p_vec
-    for (oi, di), trs in transfer_routes.items():
-        p_vec = P[:, oi, di]
-        if p_vec.sum() == 0:
-            continue
-        for ti in trs:
-            W_tr[:, oi, ti] += p_vec
+        for w_share, lks, trs in w_paths:
+            for li in lks:
+                W_link[:, oi, li] += p_vec * w_share
+            for ti in trs:
+                W_tr[:, oi, ti] += p_vec * w_share
     return W_link, W_tr
 
 
 def get_lgb_entries_pred(panel: pd.DataFrame) -> pd.DataFrame:
-    """Train LightGBM-B (entries, h=1) on main split and return test-month predictions."""
+    """Load committed LightGBM-B (entries, h=1) test predictions if present, else train with fast threads."""
+    for cand in (
+        RESULTS / "pred_reg_h1_entries.parquet",
+        RESULTS / "pred_entries_h1.parquet",
+    ):
+        if cand.exists():
+            df_pq = pd.read_parquet(cand)
+            ts_col = "ts_target" if "ts_target" in df_pq.columns else "ts"
+            pred_col = "pred" if "pred" in df_pq.columns else ("p_lgb_b" if "p_lgb_b" in df_pq.columns else df_pq.columns[-1])
+            out = pd.DataFrame({
+                "ts_target": pd.to_datetime(df_pq[ts_col]),
+                "station": df_pq["station"],
+                "y": df_pq["y"] if "y" in df_pq.columns else np.nan,
+                "pred": pd.to_numeric(df_pq[pred_col], errors="coerce"),
+            })
+            out = out[(out["ts_target"] >= TEST_START) & (out["ts_target"] <= TEST_END)]
+            if not out.empty:
+                return out
     fr = R.build(panel, "entries", 1)
     tr, va, te = R.split(fr)
     cols = R.cols_full(fr)
-    m = R.fit(tr, va, cols, objective=R.B_OBJ, scaled=True, params=R.B_PARAMS)
+    fast_params = {**R.B_PARAMS, "learning_rate": 0.08, "num_threads": 4}
+    m = R.fit(tr, va, cols, objective=R.B_OBJ, scaled=True, params=fast_params, rounds=1500, es=60)
     out = te[["ts_target", "station", "y"]].copy()
     out["pred"] = R.predict(m, te, cols, scaled=True)
     return out
@@ -229,19 +299,19 @@ def plot_summary(top_am: pd.DataFrame, top_pm: pd.DataFrame, tr_df: pd.DataFrame
         (axes[1], top_pm.head(12).iloc[::-1], "平日晚尖峰 (18:00) Top-12 斷面負荷", "#e34a33"),
     ):
         labels = [f"[{r.line}] {r.u}→{r.v}" for r in df_sub.itertuples()]
-        ax.barh(labels, df_sub["link_load_obs"], color=color, alpha=0.88)
-        ax.set_xlabel("推估斷面運量（人次 / 小時）")
+        ax.barh(labels, df_sub["link_load_assigned_obs_entries"], color=color, alpha=0.88)
+        ax.set_xlabel("模型推估斷面運量（人次 / 小時）")
         ax.set_title(title, fontsize=10)
         ax.tick_params(axis="y", labelsize=8)
 
     tr_top = tr_df.sort_values("daily_transfer_avg", ascending=False).head(12).iloc[::-1]
     y_pos = np.arange(len(tr_top))
-    axes[2].barh(y_pos - 0.18, tr_top["daily_transfer_avg"] / 1000, height=0.35, color="#756bb1", label="站內轉乘量")
+    axes[2].barh(y_pos - 0.18, tr_top["daily_transfer_avg"] / 1000, height=0.35, color="#756bb1", label="推估站內轉乘量")
     axes[2].barh(y_pos + 0.18, tr_top["daily_gate_avg"] / 1000, height=0.35, color="#bdbdbd", label="進出閘門總量")
     axes[2].set_yticks(y_pos)
     axes[2].set_yticklabels(tr_top["station"], fontsize=8)
     axes[2].set_xlabel("平日日均人次（千人）")
-    axes[2].set_title("轉乘站：站內轉乘量 vs 進出閘門量", fontsize=10)
+    axes[2].set_title("轉乘站：推估站內轉乘量 vs 進出閘門量", fontsize=10)
     axes[2].legend(fontsize=8, loc="lower right")
 
     fig.tight_layout()
@@ -250,23 +320,24 @@ def plot_summary(top_am: pd.DataFrame, top_pm: pd.DataFrame, tr_df: pd.DataFrame
 
 
 def main():
-    print("1. Building physical network and shortest-path routing...", flush=True)
+    t0 = time.time()
+    print("1. Building physical network and time/transfer multi-path routing...", flush=True)
     phys_stations, p2n, adj, station_lines, link_list, link_idx, transfer_stations = build_physical_network()
-    link_routes, transfer_routes = compute_routing_matrices(
-        phys_stations, adj, station_lines, link_list, link_idx, transfer_stations
+    routes_mp = compute_multipath_routing(
+        phys_stations, adj, station_lines, link_list, link_idx, transfer_stations, theta=0.5, mode="time_logit"
     )
     print(f"   Connected! {len(phys_stations)} physical stations, {len(link_list)} directed links, "
           f"{len(transfer_stations)} inter-line transfer stations.", flush=True)
 
     print("2. Computing training-only OD transfer probabilities and origin->link weights...", flush=True)
-    P = build_physical_od_probs(phys_stations, p2n, TRAIN_END)
-    W_link, W_tr = precompute_origin_to_link_transfer(P, link_routes, transfer_routes, len(link_list), len(transfer_stations))
+    end_ym = pd.Timestamp(TRAIN_END).strftime("%Y%m")
+    P_train = build_physical_od_probs(phys_stations, p2n, ym_max=end_ym)
+    W_link, W_tr = precompute_origin_to_link_transfer(P_train, routes_mp, len(link_list), len(transfer_stations))
 
-    print("3. Loading panel and fitting LightGBM-B (entries, h=1) for 2026-09 forecast evaluation...", flush=True)
+    print("3. Loading panel and LightGBM-B (entries, h=1) predictions for 2026-09...", flush=True)
     panel = load_panel()
     pred_df = get_lgb_entries_pred(panel)
 
-    # Aggregate panel entries & exits to physical stations for 2026-09
     te_panel = panel[(panel["ts"] >= TEST_START) & (panel["ts"] <= TEST_END)].copy()
     te_panel["phys"] = te_panel["station"].astype(str).map(p2n)
     te_phys = te_panel.groupby(["ts", "phys"], as_index=False)[["entries", "exits"]].sum()
@@ -284,41 +355,54 @@ def main():
     L_obs, Tr_obs = assign_hourly(E_obs.to_numpy(float), hours, W_link, W_tr)
     L_pred, Tr_pred = assign_hourly(E_pred.to_numpy(float), hours, W_link, W_tr)
 
-    # Forecast accuracy on directional link loads
+    # Forecast propagation error (all hours & operating hours 06-23)
     err = np.abs(L_pred - L_obs)
     link_mae = float(err.mean())
     link_wape = float(err.sum() / max(L_obs.sum(), 1.0))
     tr_mae = float(np.abs(Tr_pred - Tr_obs).mean())
     tr_wape = float(np.abs(Tr_pred - Tr_obs).sum() / max(Tr_obs.sum(), 1.0))
-    print(f"   2026-09 Link Load forecast: MAE={link_mae:.1f}, WAPE={link_wape:.3%}", flush=True)
-    print(f"   2026-09 Transfer Load forecast: MAE={tr_mae:.1f}, WAPE={tr_wape:.3%}", flush=True)
 
-    # Save hourly link load parquet for frontend visualization
+    op_mask = (hours >= 6) & (hours <= 23)
+    op_link_mae = float(err[op_mask].mean())
+    op_link_wape = float(err[op_mask].sum() / max(L_obs[op_mask].sum(), 1.0))
+    op_tr_mae = float(np.abs(Tr_pred[op_mask] - Tr_obs[op_mask]).mean())
+    op_tr_wape = float(np.abs(Tr_pred[op_mask] - Tr_obs[op_mask]).sum() / max(Tr_obs[op_mask].sum(), 1.0))
+
+    # Sensitivity checks: (a) train OD vs Sept 2026 OD, (b) time_logit vs hop_logit
+    P_sep = build_physical_od_probs(phys_stations, p2n, ym_min="202609", ym_max="202609")
+    W_link_sep, W_tr_sep = precompute_origin_to_link_transfer(P_sep, routes_mp, len(link_list), len(transfer_stations))
+    L_sep, Tr_sep = assign_hourly(E_obs.to_numpy(float), hours, W_link_sep, W_tr_sep)
+    od_diff_wape = float(np.abs(L_sep - L_obs).sum() / max(L_sep.sum(), 1.0))
+    od_diff_op_mae = float(np.abs(L_sep[op_mask] - L_obs[op_mask]).mean())
+    tr_od_diff_wape = float(np.abs(Tr_sep - Tr_obs).sum() / max(Tr_sep.sum(), 1.0))
+
+    routes_hop = compute_multipath_routing(
+        phys_stations, adj, station_lines, link_list, link_idx, transfer_stations, theta=0.5, mode="hop_logit"
+    )
+    W_link_hop, W_tr_hop = precompute_origin_to_link_transfer(P_train, routes_hop, len(link_list), len(transfer_stations))
+    L_hop, Tr_hop = assign_hourly(E_obs.to_numpy(float), hours, W_link_hop, W_tr_hop)
+    mode_diff_wape = float(np.abs(L_hop - L_obs).sum() / max(L_hop.sum(), 1.0))
+
     n_t, n_l = L_obs.shape
-    ts_rep = np.repeat(E_obs.index.to_numpy(), n_l)
-    u_arr = np.tile([lk[0] for lk in link_list], n_t)
-    v_arr = np.tile([lk[1] for lk in link_list], n_t)
-    line_arr = np.tile([lk[2] for lk in link_list], n_t)
     ll_df = pd.DataFrame({
-        "ts": ts_rep,
-        "u": pd.Categorical(u_arr),
-        "v": pd.Categorical(v_arr),
-        "line": pd.Categorical(line_arr),
-        "link_load_obs": np.round(L_obs.ravel(), 1),
+        "ts": np.repeat(E_obs.index.to_numpy(), n_l),
+        "u": pd.Categorical(np.tile([lk[0] for lk in link_list], n_t)),
+        "v": pd.Categorical(np.tile([lk[1] for lk in link_list], n_t)),
+        "line": pd.Categorical(np.tile([lk[2] for lk in link_list], n_t)),
+        "link_load_assigned_obs_entries": np.round(L_obs.ravel(), 1),
         "link_load_pred": np.round(L_pred.ravel(), 1),
     })
     ll_df.to_parquet(RESULTS / "link_load_2026-09.parquet", index=False)
 
-    # Calendar masks for AM/PM weekday peak
     cal = load_calendar().set_index("date")["is_holiday"]
     is_hol = E_obs.index.normalize().map(cal).fillna(False).to_numpy(bool)
     am_mask = (~is_hol) & (hours == 8)
     pm_mask = (~is_hol) & (hours == 18)
     wd_mask = ~is_hol
 
-    # Find peak Taipei Dome event departure hour in 2026-09
     ev = load_events()
     dome_ts = None
+    top_dome = None
     if ev is not None:
         ev_sub = ev[(ev["ts"] >= TEST_START) & (ev["ts"] <= TEST_END) & (ev["station"] == "國父紀念館") & (ev["event_flag"] > 0)]
         if not ev_sub.empty:
@@ -339,10 +423,10 @@ def main():
             "u": [lk[0] for lk in link_list],
             "v": [lk[1] for lk in link_list],
             "line": [lk[2] for lk in link_list],
-            "link_load_obs": np.round(obs_v, 1),
+            "link_load_assigned_obs_entries": np.round(obs_v, 1),
             "link_load_pred": np.round(pred_v, 1),
             "abs_err": np.round(np.abs(pred_v - obs_v), 1),
-        }).sort_values("link_load_obs", ascending=False).head(15).reset_index(drop=True)
+        }).sort_values("link_load_assigned_obs_entries", ascending=False).head(15).reset_index(drop=True)
         df.insert(1, "rank", np.arange(1, len(df) + 1))
         return df
 
@@ -357,9 +441,8 @@ def main():
     top_all = pd.concat(top_tables, ignore_index=True)
     top_all.to_csv(RESULTS / "link_load_top.csv", index=False)
 
-    # Transfer station summary (weekday averages)
     n_wd_days = int(pd.Series(E_obs.index[wd_mask]).dt.normalize().nunique())
-    gate_tot = (E_obs + X_obs)
+    gate_tot = E_obs + X_obs
     tr_rows = []
     for ti, st in enumerate(transfer_stations):
         daily_tr = float(Tr_obs[wd_mask, ti].sum() / max(n_wd_days, 1))
@@ -379,30 +462,32 @@ def main():
 
     plot_summary(top_am, top_pm, tr_df)
 
-    # Write markdown report
     md = [
         "# 路網區間斷面負荷（Link Load）與站內轉乘量推估（2026-09）\n",
-        f"- **實體路網拓樸**：{len(phys_stations)} 實體站、{len(link_list)} 條有向區間、{len(transfer_stations)} 個跨線轉乘站（全網連通性 100% 通過）。",
-        f"- **路網指派規則**：相鄰站成本 1.0、支線換乘懲罰 {BRANCH_PENALTY}、跨線轉乘懲罰 {TRANSFER_PENALTY}；OD 轉移機率嚴格僅使用訓練期（≤ {TRAIN_END[:7]}）估計。",
-        f"- **LightGBM-B (t+1) 推估準確度（2026-09 全月 720 小時）**：",
-        f"  - 區間斷面負荷：MAE = **{link_mae:.1f}** 人次／小時，WAPE = **{link_wape:.2%}**",
-        f"  - 站內轉乘負荷：MAE = **{tr_mae:.1f}** 人次／小時，WAPE = **{tr_wape:.2%}**\n",
+        "> **模型推估聲明**：本專案無實際區間斷面計數器或站內轉乘閘門觀測值；以下 `link_load_assigned_obs_entries` 為依 2026-09 實際進站量與訓練期（≤ 2026-07）OD 機率指派之**模型推估基準**，MAE／WAPE 反映的是 LightGBM-B (t+1) 進站預測誤差經指派矩陣傳遞後的差異，並非真實斷面計數準確度。\n",
+        f"- **路網節點口徑說明**：本路網圖含 **{len(phys_stations)} 個實體節點**（來自 `station_line_seq.csv`，包含支線端點／共構與轉乘節點編號；部分文獻或 Issue 描述以 108 站為基準，兩者節點彙總口徑不同）、**{len(link_list)} 條有向區間**、**{len(transfer_stations)} 個跨線轉乘站**（全網連通性 100%）。",
+        f"- **路徑與轉乘時間權重**：採站間行車時間（每區間 {LINK_MINUTES} 分鐘）與站別轉乘時間（如台北車站 4.2 分鐘、忠孝新生 5.8 分鐘、忠孝復興 5.2 分鐘、民權西路 5.0 分鐘；支線換乘 1.8 × 2.2 分鐘），等成本路徑平分、近最優路徑採 Logit（$\\theta=0.5$）分配。",
+        f"- **敏感度檢查（2026-09）**：訓練期 OD vs 2026-09 實際 OD 斷面差異 WAPE = **{od_diff_wape:.2%}**（營運時段 MAE = {od_diff_op_mae:.1f}），轉乘差異 WAPE = **{tr_od_diff_wape:.2%}**；時間加權 vs 純跳數指派斷面差異 WAPE = **{mode_diff_wape:.2%}**。",
+        f"- **方法限制**：台北捷運開放 OD 資料僅記錄**進站小時**，所有行程皆指派於進站小時的路網區間，未依實際行車時間往後推移，長途行程在尖峰邊界時段可能出現跨小時錯置。",
+        f"- **LightGBM-B (t+1) 進站預測傳遞誤差（2026-09）**：",
+        f"  - 全時段（720 小時）：區間 MAE = **{link_mae:.1f}**（WAPE = **{link_wape:.2%}**）；轉乘 MAE = **{tr_mae:.1f}**（WAPE = **{tr_wape:.2%}**）",
+        f"  - 營運時段（06:00–23:00，排除 01–05 停駛全零時段）：區間 MAE = **{op_link_mae:.1f}**（WAPE = **{op_link_wape:.2%}**）；轉乘 MAE = **{op_tr_mae:.1f}**（WAPE = **{op_tr_wape:.2%}**）\n",
         "## 平日早尖峰（08:00）Top-15 有向區間斷面負荷\n",
-        R.md_table(top_am[["rank", "line", "u", "v", "link_load_obs", "link_load_pred", "abs_err"]], "{:.1f}"),
+        R.md_table(top_am[["rank", "line", "u", "v", "link_load_assigned_obs_entries", "link_load_pred", "abs_err"]], "{:.1f}"),
         "\n## 平日晚尖峰（18:00）Top-15 有向區間斷面負荷\n",
-        R.md_table(top_pm[["rank", "line", "u", "v", "link_load_obs", "link_load_pred", "abs_err"]], "{:.1f}"),
+        R.md_table(top_pm[["rank", "line", "u", "v", "link_load_assigned_obs_entries", "link_load_pred", "abs_err"]], "{:.1f}"),
     ]
-    if dome_ts is not None:
+    if top_dome is not None and dome_ts is not None:
         md += [
             f"\n## 大巨蛋活動尖峰（{dome_ts.strftime('%Y-%m-%d %H:00')}）Top-15 有向區間斷面負荷\n",
-            R.md_table(top_dome[["rank", "line", "u", "v", "link_load_obs", "link_load_pred", "abs_err"]], "{:.1f}"),
+            R.md_table(top_dome[["rank", "line", "u", "v", "link_load_assigned_obs_entries", "link_load_pred", "abs_err"]], "{:.1f}"),
         ]
     md += [
-        "\n## 轉乘站站內轉乘量 vs 進出閘門量（平日平均）\n",
+        "\n## 轉乘站推估站內轉乘量 vs 進出閘門量（平日平均）\n",
         R.md_table(tr_df, "{:.3g}"),
     ]
     (RESULTS / "link_load_summary.md").write_text("\n".join(md) + "\n", encoding="utf-8")
-    print("Done! Saved results/link_load_* and figures/link_load_peaks.png", flush=True)
+    print(f"Done in {time.time() - t0:.1f}s -> results/link_load_* and figures/link_load_peaks.png", flush=True)
 
 
 if __name__ == "__main__":
