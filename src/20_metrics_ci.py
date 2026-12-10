@@ -94,12 +94,18 @@ def score(d: pd.DataFrame, target: str, h: int, scale: float, n_boot: int) -> li
             r["rain_MAE"], r["rain_MAE_lo"], r["rain_MAE_hi"] = cluster_ratio_ci(ae[rain], ones[rain],
                                                                                  codes_all[rain], draws)
             r["rain_hours"] = int(d.loc[rain, "ts_target"].nunique())
+            r["rain_days"] = int(np.unique(codes_all[rain]).size)
         if ae_ref is not None and m != REF:
             diff = ae[s] - ae_ref[s]
             r["dMAE_vs_B"], r["dMAE_lo"], r["dMAE_hi"] = cluster_ratio_ci(diff, ones[s], codes_all[s], draws)
             r["dMAE_significant"] = bool(r["dMAE_lo"] > 0 or r["dMAE_hi"] < 0)
             r["share_days_B_better"] = float(np.mean(
                 np.bincount(codes_all[s], weights=diff, minlength=len(days)) > 0))
+            for name, msk in (("peak", peak), ("rain", rain)):     # paired difference on the subsets too
+                if msk.any():
+                    dd = ae[msk] - ae_ref[msk]
+                    r[f"{name}_dMAE_vs_B"], r[f"{name}_dMAE_lo"], r[f"{name}_dMAE_hi"] = \
+                        cluster_ratio_ci(dd, ones[msk], codes_all[msk], draws)
         r["n_rows_service"] = int(s.sum())
         r["n_days"] = len(days)
         rows.append(r)
@@ -120,6 +126,21 @@ def to_md(df: pd.DataFrame) -> str:
                        f"{fmt(r.WAPE, r.WAPE_lo, r.WAPE_hi, 1, pct=True)} | {fmt(r.MASE, r.MASE_lo, r.MASE_hi, 3)} | "
                        f"{fmt(r.peak_MAE, r.peak_MAE_lo, r.peak_MAE_hi)} | {rain} | {dm} |")
         out.append("")
+        if "rain_dMAE_vs_B" in g:
+            out.append(f"相對 LightGBM-B 的成對 ΔMAE（尖峰／雨天子集；雨天 {int(g.rain_hours.iloc[0])} 小時、"
+                       f"分布在 {int(g.rain_days.iloc[0])} 天）：\n")
+            out.append("| 方法 | 尖峰 ΔMAE | 雨天 ΔMAE |")
+            out.append("|---|---:|---:|")
+            for r in g.itertuples():
+                if r.method == REF:
+                    continue
+                cells = []
+                for name in ("peak", "rain"):
+                    v, lo, hi = (getattr(r, f"{name}_dMAE{suf}") for suf in ("_vs_B", "_lo", "_hi"))
+                    sig = " *" if (lo > 0 or hi < 0) else ""
+                    cells.append(fmt(v, lo, hi, 2) + sig)
+                out.append(f"| {r.method} | {cells[0]} | {cells[1]} |")
+            out.append("")
     return "\n".join(out)
 
 
@@ -150,7 +171,7 @@ def main():
         "- **WAPE**＝Σ|誤差| ÷ Σ實際值；**MASE**＝MAE ÷ 訓練期「上週同時段」預測的 MAE（營運時段、全站合併；"
         f"進站 {scales.get('entries', float('nan')):.1f}、出站 {scales.get('exits', float('nan')):.1f} 人次），"
         "< 1 代表優於上週同時段。",
-        "- 尖峰＝平日 7、8、17、18 時；雨天＝目標小時降雨 ≥ 1 mm（測試月只有 36 個雨天小時，區間很寬）。",
+        "- 尖峰＝平日 7、8、17、18 時；雨天＝目標小時降雨 ≥ 1 mm（測試月雨天小時很少且集中在少數幾天，區間很寬）。",
         f"- 方括號為 95% 信賴區間：以「測試日」為單位重抽 {a.n_boot} 次（cluster bootstrap），"
         "同一組重抽套用到所有方法，因此 ΔMAE 是成對比較；`*` 表示區間不含 0。",
         "- ΔMAE = 該方法 − LightGBM-B（營運時段），正值代表比 LightGBM-B 差。", ""]

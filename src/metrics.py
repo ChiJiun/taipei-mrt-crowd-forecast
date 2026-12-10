@@ -81,8 +81,10 @@ def cluster_ratio_ci(num, den, cluster_codes, draws: np.ndarray, alpha: float = 
     k = draws.shape[1]
     nk = np.bincount(cluster_codes, weights=num, minlength=k)
     dk = np.bincount(cluster_codes, weights=den, minlength=k)
-    b = (draws @ nk) / (draws @ dk)
-    lo, hi = np.quantile(b, [alpha / 2, 1 - alpha / 2])
+    den_b = draws @ dk
+    ok = den_b != 0                     # a resample can miss every cluster of a rare subset (e.g. rain hours)
+    b = (draws[ok] @ nk) / den_b[ok]
+    lo, hi = np.quantile(b, [alpha / 2, 1 - alpha / 2]) if ok.any() else (np.nan, np.nan)
     return float(num.sum() / den.sum()), float(lo), float(hi)
 
 
