@@ -5,6 +5,7 @@ from pathlib import Path
 
 import pandas as pd
 
+from .cache import file_sha256
 from .contracts import (TEST_END, TRAIN_END, VALID_END, ContractError,
                         require_locked_manifest, validate_panel)
 
@@ -17,7 +18,9 @@ def load_panel_for_stage(path: Path, split: str = "validation", *,
     elif split == "validation":
         end = VALID_END
     elif split == "test":
-        require_locked_manifest(locked_manifest)
+        manifest = require_locked_manifest(locked_manifest)
+        if file_sha256(path) != manifest["panel_sha256"]:
+            raise ContractError("test panel does not match the locked manifest")
         end = TEST_END
     else:
         raise ContractError("model IO split must be train, validation, or locked test")

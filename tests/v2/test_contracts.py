@@ -19,6 +19,7 @@ from v2.common_input import build_sequence_input, build_tabular_input  # noqa: E
 from v2.contracts import (ContractError, PREDICTION_COLUMNS, RunPaths, masked_mae,  # noqa: E402
                           select_split, validate_panel, validate_prediction_schema)
 from v2.evaluation import service_mask  # noqa: E402
+from v2.future_covariates import build_known_future_covariates  # noqa: E402
 from v2.fitting import fit_crowd_thresholds, fit_standardizer  # noqa: E402
 from v2.graphs import physical_adjacency  # noqa: E402
 from v2.mapping import aggregate_to_physical, load_mapping  # noqa: E402
@@ -91,14 +92,17 @@ class CalendarAndAvailabilityTests(unittest.TestCase):
         storm = pd.DataFrame({
             "date": [target.normalize()], "released_at": [pd.Timestamp("2026-07-31 20:00")],
         })
-        out = build_tabular_input(panel, calendar, mapping, direction="entries", horizon=1,
-                                  forecast_weather=weather, events=events, typhoon=storm)
+        sources = dict(information_mode="deployable_asof", forecast_weather=weather,
+                       events=events, typhoon=storm)
+        out = build_tabular_input(panel, calendar, mapping, direction="entries", horizon=1, **sources)
         row = out[(out.station_id == "A") & out.target_ts.eq(target)].iloc[0]
-        self.assertEqual(row.weather_availability, "unknown_release_time")
+        audit = build_known_future_covariates(out, calendar, **sources).audit_frame()
+        detail = audit[(audit.station_id == "A") & audit.target_ts.eq(target)].iloc[0]
+        self.assertEqual(detail.weather_availability, "unknown_release_time")
         self.assertTrue(pd.isna(row.temp))
-        self.assertEqual(row.event_availability, "known")
+        self.assertTrue(row.event_known)
         self.assertEqual(row.event_flag, 1)
-        self.assertEqual(row.typhoon_availability, "known")
+        self.assertTrue(row.typhoon_known)
         self.assertEqual(row.is_typhoon_day, 1)
 
 
@@ -146,7 +150,7 @@ class LeakageAndBoundaryTests(unittest.TestCase):
         m2 = fit_od_probabilities(od, ["A", "B"], "2026-07-31")
         np.testing.assert_array_equal(m1, m2)
         hourly = od.assign(hour=[8, 8], ym=["202607", "202608"]).drop(columns="date")
-        mh = fit_od_probabilities(hourly, ["A", "B"], "2026-07-31", time_column="ym")
+        mh = fit_od_probabilities(hourly, ["A", "B"], "2026-07-31 23:00", time_column="ym")
         self.assertEqual(mh.shape, (24, 2, 2))
         self.assertEqual(mh[8, 0, 1], 1.0)
 
@@ -184,6 +188,14 @@ class LeakageAndBoundaryTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp:
             manifest = Path(tmp) / "locked_manifest.json"
             manifest.write_text(json.dumps({"locked": True}), encoding="utf-8")
+            with self.assertRaises(ContractError):
+                select_split(frame, "test", locked_manifest=manifest)
+            manifest.write_text(json.dumps({
+                "locked": True, "git_sha": "a" * 40, "panel_sha256": "b" * 64,
+                "cohort_sha256": "c" * 64, "evaluation_config_sha256": "d" * 64,
+                "runs": [{"model_id": "baseline", "seed": 42, "artifact_sha256": "e" * 64,
+                          "config_sha256": "f" * 64}], "alert_thresholds": {},
+            }), encoding="utf-8")
             self.assertEqual(len(select_split(frame, "test", locked_manifest=manifest)), 1)
 
     def test_common_g_h_smoke_and_mask(self):

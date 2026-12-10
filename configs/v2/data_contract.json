@@ -1,5 +1,5 @@
 {
-  "contract_version": "v2-F-1",
+  "contract_version": "v2-F-2",
   "panel_version": "panel_station_hour@main-afd5c74",
   "base_git_sha": "afd5c74da3d92d5bd45b57567d6b8947b01d7255",
   "prediction_key": ["station_id", "origin_ts", "horizon", "direction"],
@@ -16,7 +16,7 @@
   "model_io_policy": "train/validation panel is filtered before feature construction; 2026-09 is excluded",
   "fit_cutoff_policy": "all main-study fit artifacts reject cutoffs after 2026-07-31 23:00 Asia/Taipei",
   "daytype": {"0": "workday_or_makeup", "1": "ordinary_saturday", "2": "sunday_or_special_holiday"},
-  "service_hours": {"excluded_target_hours": [1, 2, 3, 4, 5], "source": "teammate commit 6e9d5aa"},
+  "service_hours": {"excluded_target_hours": [1, 2, 3, 4, 5], "source": "main PR #27 (src/metrics.py)"},
   "information_modes": ["past_only", "deployable_asof", "oracle"],
   "od_modes": ["full_oracle", "delayed_1h", "delayed_2h", "entries_only"],
   "station_views": {
@@ -24,7 +24,7 @@
     "v2_masked": "122 panel names with fixed direction mask",
     "physical": "118 verified network nodes; supplementary only"
   },
-  "joint_origin_policy": "single-horizon G may retain 744 validation origins; joint h1/h2 comparisons use the 743-origin intersection shared with H",
+  "joint_origin_policy": "freeze the model-independent cohort before scoring; 743 validation origins for joint h1/h2 with the 24-hour lookback, before service-hour filtering",
   "crowd_threshold_policy": "v2 total thresholds are estimated only for stations with entries_valid and exits_valid",
   "formal_output_owner": "J"
 }

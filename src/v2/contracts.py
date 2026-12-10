@@ -4,6 +4,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 import json
 from pathlib import Path
+import re
 from typing import Iterable
 
 import numpy as np
@@ -18,7 +19,7 @@ TEST_END = pd.Timestamp("2026-09-30 23:00")
 PREDICTION_COLUMNS = (
     "station_id", "origin_ts", "target_ts", "horizon", "direction",
     "y_true", "y_pred", "valid_mask", "model_id", "seed", "split",
-    "information_mode", "panel_version",
+    "information_mode", "od_information_mode", "panel_version",
 )
 RUN_METADATA_COLUMNS = (
     "run_id", "stage", "model_id", "graph", "seed", "horizon", "direction",
@@ -34,6 +35,8 @@ class ContractError(ValueError):
 def validate_fit_cutoff(fit_cutoff) -> pd.Timestamp:
     """Main-study fitted artifacts may use an earlier fold, never August/September."""
     cutoff = pd.Timestamp(fit_cutoff)
+    if pd.isna(cutoff):
+        raise ContractError("fit cutoff must be a valid timestamp")
     if cutoff.tzinfo is not None:
         cutoff = cutoff.tz_convert("Asia/Taipei").tz_localize(None)
     if cutoff > TRAIN_END:
@@ -70,9 +73,28 @@ def target_split(target_ts: pd.Series | pd.DatetimeIndex) -> pd.Series:
 def require_locked_manifest(path: Path | None) -> dict:
     if path is None or not path.is_file():
         raise ContractError("J must provide an existing locked_manifest.json before test access")
-    manifest = json.loads(path.read_text(encoding="utf-8"))
-    if not (manifest.get("locked") is True or manifest.get("status") == "locked"):
+    try:
+        manifest = json.loads(path.read_text(encoding="utf-8"))
+    except (OSError, ValueError) as exc:
+        raise ContractError("test manifest cannot be read as JSON") from exc
+    if not isinstance(manifest, dict) or manifest.get("locked") is not True:
         raise ContractError("test manifest exists but is not marked locked")
+    hashes = ("panel_sha256", "cohort_sha256", "evaluation_config_sha256")
+    if not re.fullmatch(r"[a-f0-9]{40}", str(manifest.get("git_sha", ""))):
+        raise ContractError("test manifest must contain a full git_sha")
+    if not all(re.fullmatch(r"[a-f0-9]{64}", str(manifest.get(key, ""))) for key in hashes):
+        raise ContractError("test manifest must contain panel, cohort and evaluation config SHA-256 hashes")
+    runs = manifest.get("runs")
+    if not isinstance(runs, list) or not runs:
+        raise ContractError("test manifest must list the frozen models and seeds")
+    for run in runs:
+        if (not isinstance(run, dict) or not isinstance(run.get("model_id"), str)
+                or not run["model_id"].strip() or "seed" not in run
+                or not all(re.fullmatch(r"[a-f0-9]{64}", str(run.get(key, "")))
+                           for key in ("artifact_sha256", "config_sha256"))):
+            raise ContractError("each frozen run needs a model, seed, artifact hash and config hash")
+    if not isinstance(manifest.get("alert_thresholds"), dict):
+        raise ContractError("test manifest must explicitly list the frozen alert thresholds")
     return manifest
 
 

@@ -38,7 +38,8 @@ def causal_spatial_features(panel: pd.DataFrame, calendar: pd.DataFrame, adjacen
     cal = calendar.copy()
     day = classify_daytype(pd.Series(ts), cal, legacy=False)
     hour = ts.hour.to_numpy()
-    train = ts <= validate_fit_cutoff(fit_cutoff)
+    cutoff = validate_fit_cutoff(fit_cutoff)
+    train = ts <= cutoff
     table = np.full((3, 24, n), np.nan)
     for d in range(3):
         for h in range(24):
@@ -65,6 +66,9 @@ def causal_spatial_features(panel: pd.DataFrame, calendar: pd.DataFrame, adjacen
     out = pd.DataFrame({
         "origin_ts": np.tile(ts.to_numpy(), n),
         "station_id": pd.Categorical(np.repeat(stations, len(ts)), categories=stations),
+        "spatial_od_information_mode": od_information_mode,
+        "spatial_fit_cutoff": cutoff,
+        "spatial_horizon": horizon,
     })
     for name, values in features.items():
         out[name] = values.T.ravel().astype("float32")

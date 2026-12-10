@@ -20,7 +20,8 @@ def fit_od_probabilities(od: pd.DataFrame, station_order: list[str], fit_cutoff,
         raise ContractError(f"OD table has no {time_column} column")
     cutoff = validate_fit_cutoff(fit_cutoff)
     raw_time = od[time_column].astype(str)
-    observed_time = (pd.to_datetime(raw_time, format="%Y%m")
+    # A monthly aggregate contains all trips through its last hour.
+    observed_time = (pd.to_datetime(raw_time, format="%Y%m").dt.to_period("M").dt.end_time.dt.floor("h")
                      if time_column == "ym" else pd.to_datetime(od[time_column]))
     x = od.loc[observed_time.le(cutoff)].copy()
     for column in ("origin", "dest"):
@@ -58,8 +59,8 @@ def od_available_at(frame: pd.DataFrame, mode: str) -> pd.Series:
 def od_observations(panel: pd.DataFrame, requests: pd.DataFrame, mode: str) -> pd.DataFrame:
     """Materialize the observation snapshot used to recompute OD-derived features.
 
-    ``requests`` has ``station`` and ``origin_ts``. Delayed modes retrieve both
-    directions from t-1/t-2. ``entries_only`` keeps current entries but withholds
+    ``requests`` has ``station`` and ``origin_ts``. Delayed modes keep current
+    entries and retrieve destinations from t-1/t-2. ``entries_only`` withholds
     destination/exit information. The full mode is explicitly named oracle because
     same-hour destination totals may not be operationally available at t.
     """

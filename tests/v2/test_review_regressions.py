@@ -13,9 +13,10 @@ ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / "src"))
 
 from v2.common_input import (align_common_evaluation_keys, align_common_origins,  # noqa: E402
-                             build_sequence_input, build_tabular_input)
+                             build_sequence_input, build_tabular_input, known_future_tensor)
 from v2.contracts import ContractError, filter_panel_for_stage, masked_mae, validate_fit_cutoff  # noqa: E402
 from v2.fitting import fit_crowd_thresholds, fit_standardizer  # noqa: E402
+from v2.future_covariates import build_known_future_covariates  # noqa: E402
 from v2.io import load_panel_for_stage  # noqa: E402
 from v2.od import fit_od_probabilities  # noqa: E402
 from v2.profiles import fit_profile  # noqa: E402
@@ -52,6 +53,14 @@ def mapping():
 class CutoffRegressionTests(unittest.TestCase):
     def setUp(self):
         self.panel, self.calendar, self.mapping = panel(), calendar(), mapping()
+
+    def test_monthly_od_does_not_include_unfinished_month(self):
+        od = pd.DataFrame({"ym": ["202606", "202607"], "origin": ["A", "A"],
+                           "dest": ["B", "A"], "trips": [10, 90]})
+        partial = fit_od_probabilities(od, ["A", "B"], "2026-07-15 23:00", time_column="ym")
+        complete = fit_od_probabilities(od, ["A", "B"], "2026-07-31 23:00", time_column="ym")
+        np.testing.assert_allclose(partial[0], [0, 1])
+        np.testing.assert_allclose(complete[0], [0.9, 0.1])
 
     def test_august_and_september_fit_cutoffs_are_rejected_everywhere(self):
         od = pd.DataFrame({"date": ["2026-07-01"], "origin": ["A"], "dest": ["B"], "trips": [1]})
@@ -98,6 +107,80 @@ class CutoffRegressionTests(unittest.TestCase):
 
 
 class AvailabilityRegressionTests(unittest.TestCase):
+    def setUp(self):
+        self.panel = panel(end="2026-08-02 23:00")
+        self.calendar, self.mapping = calendar(), mapping()
+        self.target = pd.Timestamp("2026-08-01 13:00")
+        self.weather = pd.DataFrame({
+            "ts": [self.target], "released_at": [self.target - pd.Timedelta(hours=2)], "temp": [99.0],
+        })
+
+    def tabular(self, **kwargs):
+        return build_tabular_input(self.panel, self.calendar, self.mapping, direction="entries", horizon=1,
+                                  **kwargs)
+
+    def test_target_forecast_requires_deployable_asof_or_explicit_oracle(self):
+        past = self.tabular(forecast_weather=self.weather)
+        available = self.tabular(information_mode="deployable_asof", forecast_weather=self.weather)
+        self.assertNotIn("temp", past)
+        valid = available.loc[available.target_ts.eq(self.target)]
+        self.assertEqual(valid.temp.tolist(), [99.0, 99.0])
+        pd.testing.assert_series_equal(past["y"], available["y"])
+        with self.assertRaisesRegex(ContractError, "unknown information_mode"):
+            self.tabular(information_mode="typo")
+
+    def test_h_rejects_answers_audit_columns_and_unchecked_inputs(self):
+        rows = self.tabular()
+        bundle = build_known_future_covariates(rows.assign(y_true=rows["y"]), self.calendar)
+        origins = [self.target - pd.Timedelta(hours=1)]
+        for column in ("y", "y_true", "label", "target_ts", "event_availability"):
+            with self.subTest(column=column):
+                with self.assertRaisesRegex(ContractError, "not permitted"):
+                    build_sequence_input(self.panel, self.mapping, known_future_rows=bundle,
+                                         known_future_columns=(column,))
+                with self.assertRaisesRegex(ContractError, "not permitted"):
+                    known_future_tensor(rows, origins, ["A", "B"], (1,), (column,))
+        with self.assertRaisesRegex(ContractError, "must come from build_known_future_covariates"):
+            build_sequence_input(self.panel, self.mapping, horizons=(1,), known_future_rows=rows,
+                                 known_future_columns=("hour",))
+        with self.assertRaisesRegex(ContractError, "must come from build_known_future_covariates"):
+            known_future_tensor(rows.assign(temp=rows["y"]), origins, ["A", "B"], (1,), ("temp",))
+
+    def test_h_honors_information_mode_of_checked_sources(self):
+        rows = self.tabular()
+        deployable = build_known_future_covariates(
+            rows, self.calendar, information_mode="deployable_asof", forecast_weather=self.weather,
+        )
+        oracle_weather = self.weather.drop(columns="released_at")
+        oracle = build_known_future_covariates(
+            rows, self.calendar, information_mode="oracle", forecast_weather=oracle_weather,
+        )
+        for mode in ("past_only", "deployable_asof"):
+            with self.subTest(mode=mode), self.assertRaisesRegex(ContractError, "does not match"):
+                build_sequence_input(self.panel, self.mapping, information_mode=mode, horizons=(1,),
+                                     known_future_rows=oracle, known_future_columns=("temp",))
+        h = build_sequence_input(self.panel, self.mapping, information_mode="deployable_asof", horizons=(1,),
+                                 known_future_rows=deployable, known_future_columns=("temp",))
+        origin = np.flatnonzero(pd.DatetimeIndex(h["origin_ts"]) == self.target - pd.Timedelta(hours=1))[0]
+        self.assertEqual(h["known_future"][origin, 0, :, 0].tolist(), [99.0, 99.0])
+        self.assertEqual(h["information_mode"], "deployable_asof")
+        with self.assertRaisesRegex(ContractError, "unknown information_mode"):
+            build_sequence_input(self.panel, self.mapping, information_mode="typo")
+
+    def test_model_cannot_distinguish_unpublished_event_from_no_record(self):
+        events = pd.DataFrame({
+            "ts": [self.target], "station": ["A"], "published_at": [self.target],
+            "event_flag": [1], "event_scale": [1000],
+        })
+        args = dict(information_mode="deployable_asof")
+        no_record = self.tabular(events=events.iloc[:0], **args)
+        unpublished = self.tabular(events=events, **args)
+        pd.testing.assert_frame_equal(no_record, unpublished)
+        keys = unpublished.loc[unpublished.target_ts.eq(self.target)]
+        bundle = build_known_future_covariates(keys, self.calendar, events=events, **args)
+        self.assertEqual(bundle.audit_frame().event_availability.tolist(), ["not_yet_published", "unavailable"])
+        self.assertEqual(bundle.model_frame().event_known.tolist(), [False, False])
+
     def test_chained_sources_keep_independent_release_state(self):
         p, cal, m = panel(), calendar(), mapping()
         targets = pd.to_datetime(["2026-08-01 13:00", "2026-08-02 13:00", "2026-08-03 13:00"])
@@ -110,13 +193,16 @@ class AvailabilityRegressionTests(unittest.TestCase):
         storms = pd.DataFrame({
             "date": targets.normalize(), "released_at": releases,
         })
-        out = build_tabular_input(p, cal, m, direction="entries", horizon=1,
-                                  forecast_weather=weather, events=events, typhoon=storms)
+        sources = dict(information_mode="deployable_asof", forecast_weather=weather,
+                       events=events, typhoon=storms)
+        out = build_tabular_input(p, cal, m, direction="entries", horizon=1, **sources)
         rows = out[(out.station_id == "A") & out.target_ts.isin(targets)].sort_values("target_ts")
+        audit = build_known_future_covariates(rows, cal, **sources).audit_frame()
         expected = ["known", "not_yet_published", "unknown_release_time"]
-        self.assertEqual(rows.weather_availability.tolist(), expected)
-        self.assertEqual(rows.event_availability.tolist(), expected)
-        self.assertEqual(rows.typhoon_availability.tolist(), expected)
+        self.assertEqual(audit.weather_availability.tolist(), expected)
+        self.assertEqual(audit.event_availability.tolist(), expected)
+        self.assertEqual(audit.typhoon_availability.tolist(), expected)
+        self.assertFalse(any(c.endswith("_availability") for c in out.columns))
         self.assertEqual(rows.temp.notna().tolist(), [True, False, False])
         self.assertEqual(rows.event_flag.notna().tolist(), [True, False, False])
         self.assertEqual(rows.is_typhoon_day.tolist(), [1, 0, 0])
@@ -135,10 +221,57 @@ class MaskAlignmentAndInformationModeTests(unittest.TestCase):
         self.assertEqual(base.index.astype(str).tolist(), ["A"])
         pd.testing.assert_series_equal(base, altered)
 
+    def test_sequence_horizon_axis_is_ordered_and_unique(self):
+        for horizons in ((2, 1), (1, 1), (2, 2), ()):
+            with self.subTest(horizons=horizons), self.assertRaisesRegex(ContractError, "in that order"):
+                build_sequence_input(self.panel, self.mapping, horizons=horizons)
+        for horizon in (1, 2):
+            with self.subTest(horizon=horizon):
+                h = build_sequence_input(self.panel, self.mapping, horizons=(horizon,))
+                self.assertEqual(h["horizons"].tolist(), [horizon])
+                self.assertEqual(h["y"].shape[1], 1)
+                self.assertEqual(pd.Timestamp(h["target_ts"][0, 0]) - pd.Timestamp(h["origin_ts"][0]),
+                                 pd.Timedelta(hours=horizon))
+
     def test_masked_metric_rejects_missing_prediction_on_valid_sample(self):
         with self.assertRaises(ContractError):
             masked_mae([10, 20], [10, np.nan], [True, True])
         self.assertEqual(masked_mae([10, 20], [10, np.nan], [True, False]), 0.0)
+
+    def test_exit_lags_and_rolling_obey_od_information_mode(self):
+        origin = pd.Timestamp("2026-08-01 12:00")
+        rows = {}
+        for mode in ("entries_only", "delayed_2h", "full_oracle"):
+            frame = build_tabular_input(self.panel, self.calendar, self.mapping, direction="exits",
+                                        horizon=1, od_information_mode=mode)
+            rows[mode] = frame.loc[frame.station_id.eq("A") & frame.origin_ts.eq(origin)].iloc[0]
+        self.assertTrue(rows["entries_only"][["lag_origin", "lag_1", "roll_24", "roll_168"]].isna().all())
+        self.assertEqual(rows["delayed_2h"].lag_origin, rows["full_oracle"].lag_2)
+        self.assertEqual(rows["delayed_2h"].roll_24, rows["full_oracle"].roll_24 - 4)
+        self.assertEqual(rows["delayed_2h"].y, rows["full_oracle"].y)
+
+    def test_g0_daytype_ablation_changes_only_daytype_and_profile(self):
+        args = dict(direction="entries", horizon=1)
+        legacy = build_tabular_input(self.panel, self.calendar, self.mapping, legacy_daytype=True, **args)
+        corrected = build_tabular_input(self.panel, self.calendar, self.mapping, **args)
+        saturday = corrected.target_ts.dt.dayofweek.eq(5)
+        self.assertTrue(legacy.loc[saturday, "daytype"].eq(2).all())
+        self.assertTrue(corrected.loc[saturday, "daytype"].eq(1).all())
+        self.assertFalse(legacy.hist_dt.equals(corrected.hist_dt))
+        cols = corrected.columns.difference(["daytype", "hist_dt"])
+        pd.testing.assert_frame_equal(legacy[cols], corrected[cols])
+
+    def test_oracle_spatial_features_cannot_enter_entries_only_input(self):
+        spatial = causal_spatial_features(self.panel, self.calendar, np.eye(2), np.eye(2),
+                                          horizon=1, fit_cutoff="2026-07-31 23:00",
+                                          od_information_mode="full_oracle")
+        with self.assertRaisesRegex(ContractError, "spatial_od_information_mode"):
+            build_tabular_input(self.panel, self.calendar, self.mapping, direction="exits",
+                                horizon=1, spatial_features=spatial)
+        out = build_tabular_input(self.panel, self.calendar, self.mapping, direction="exits",
+                                  horizon=1, spatial_features=spatial, od_information_mode="full_oracle")
+        self.assertIn("sp_exits_t", out)
+        self.assertNotIn("spatial_od_information_mode", out)
 
     def test_validation_io_excludes_september_and_g_h_share_743_origins(self):
         io = filter_panel_for_stage(self.panel, "validation")
@@ -163,12 +296,12 @@ class MaskAlignmentAndInformationModeTests(unittest.TestCase):
         self.assertEqual([len(x) for x in aligned], [743 * 2, 743 * 2])
         self.assertEqual(pd.DatetimeIndex(h["origin_ts"]).tolist(), origins.tolist())
         self.assertLessEqual(max(x.target_ts.max() for x in aligned), pd.Timestamp("2026-08-31 23:00"))
-        known = pd.concat(aligned, ignore_index=True)[["origin_ts", "horizon", "station_id"]].copy()
-        known["calendar_known"] = pd.to_datetime(known["origin_ts"]).dt.hour.to_numpy()
+        known = build_known_future_covariates(pd.concat(aligned, ignore_index=True), self.calendar)
         h_known = build_sequence_input(
             self.panel, self.mapping, lookback=24, horizons=(1, 2),
-            known_future_rows=known, known_future_columns=("calendar_known",))
+            known_future_rows=known, known_future_columns=("hour",))
         self.assertEqual(h_known["known_future"].shape, (743, 2, 2, 1))
+        self.assertEqual(h_known["known_future"][0, :, 0, 0].tolist(), [0, 1])
 
     def test_od_modes_change_g_exits_and_h_history_with_missing_markers(self):
         origin = pd.Timestamp("2026-08-01 12:00")
