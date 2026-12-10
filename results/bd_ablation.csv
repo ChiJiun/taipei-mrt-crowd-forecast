@@ -1,0 +1,11 @@
+task,target,horizon,model,n_features,best_iter,MAE,RMSE,peak_MAE,rain_MAE,dry_MAE
+regression,entries,1,LightGBM-B,40,,38.48,106.32,68.93,60.71,37.31
+regression,entries,1,LightGBM-BD,74,1248.0,38.18,106.14,68.19,60.24,37.02
+regression,entries,1,LightGBM-BD+EWMA,76,1215.0,38.16,106.35,69.6,60.79,36.97
+regression,entries,1,LightGBM-BD (w=scale^2),74,383.0,39.33,108.26,70.62,61.13,38.18
+regression,exits,1,LightGBM-B,40,,36.95,90.94,72.46,53.56,36.08
+regression,exits,1,LightGBM-BD,74,1996.0,36.97,89.82,73.69,52.72,36.14
+regression,entries,2,LightGBM-B,40,,41.62,119.33,73.6,67.26,40.27
+regression,entries,2,LightGBM-BD,74,1690.0,41.51,118.05,73.93,65.33,40.25
+regression,exits,2,LightGBM-B,40,,41.08,109.19,77.71,60.31,40.06
+regression,exits,2,LightGBM-BD,74,1109.0,41.63,107.73,78.73,61.02,40.61

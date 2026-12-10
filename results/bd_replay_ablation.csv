@@ -1,0 +1,3 @@
+model,tau_star,n_events,prewarn_rate,mean_lead_h,missed_events,fa_per_station_day,n_nonroutine,prewarn_nonroutine,tau1,tau2,any_rate,miss_rate,share_lead2,false_alarm_hours,hour_precision,hour_recall
+D-baseline,0.13,4078,0.9941,1.967,24,0.2626,385,0.9377,,,,,,,,
+BD-classifier,0.16,4078,0.9904,1.948,39,0.2134,385,0.9013,0.16,0.16,0.9904,0.0096,0.9387,781.0,0.8603,0.9587
