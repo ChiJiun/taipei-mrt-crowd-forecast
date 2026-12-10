@@ -27,6 +27,43 @@ def load_calendar() -> pd.DataFrame:
     return cal
 
 
+DAYTYPE_WORKDAY = 0
+DAYTYPE_SATURDAY = 1
+DAYTYPE_SUNDAY_OR_HOLIDAY = 2
+
+
+def classify_daytype(ts: pd.Series, calendar: pd.DataFrame, *, legacy: bool = False) -> np.ndarray:
+    """Classify timestamps into one shared three-class calendar convention.
+
+    ``0`` is a workday (including a make-up workday), ``1`` is an ordinary
+    Saturday, and ``2`` is Sunday or a named/special holiday.  The calendar's
+    ``is_holiday`` flag includes ordinary Saturdays, so it cannot by itself
+    distinguish classes 1 and 2.  ``legacy=True`` reproduces the old v1
+    overwrite behaviour in which every holiday-flagged Saturday became class 2.
+    """
+    cal = calendar.copy()
+    if "date" in cal.columns:
+        cal = cal.set_index("date")
+    cal.index = pd.to_datetime(cal.index).normalize()
+    dates = pd.to_datetime(ts).dt.normalize()
+    dow = pd.to_datetime(ts).dt.dayofweek.to_numpy()
+    holiday = dates.map(cal["is_holiday"]).fillna(False).astype(bool).to_numpy()
+    makeup = dates.map(cal["is_makeup_workday"]).fillna(False).astype(bool).to_numpy()
+    if "holiday_name" in cal:
+        names = dates.map(cal["holiday_name"])
+        named_holiday = names.fillna("").astype(str).str.strip().ne("").to_numpy()
+    else:
+        named_holiday = np.zeros(len(dates), dtype=bool)
+
+    out = np.full(len(dates), DAYTYPE_WORKDAY, dtype="int8")
+    out[(dow == 5) & ~makeup] = DAYTYPE_SATURDAY
+    out[(dow == 6) & ~makeup] = DAYTYPE_SUNDAY_OR_HOLIDAY
+    special = holiday if legacy else holiday & ((dow != 5) | named_holiday)
+    out[special] = DAYTYPE_SUNDAY_OR_HOLIDAY
+    out[makeup] = DAYTYPE_WORKDAY
+    return out
+
+
 def load_weather(kind: str = "obs") -> pd.DataFrame | None:
     """Hourly Taipei weather. kind='obs' -> weather_hourly.csv, 'forecast' -> weather_forecast_hourly.csv.
     Expected columns: ts, temp, precip, rh (+ optional extras). Returns None if not yet available."""

@@ -1,0 +1,13 @@
+{
+  "panel_names": 122,
+  "physical_nodes": 118,
+  "network_nodes": 118,
+  "kmeans_units": 108,
+  "invalid_entries": 3,
+  "invalid_exits": 14,
+  "mean_entries_before": 88243.40000000001,
+  "mean_entries_after": 88243.4,
+  "mean_exits_before": 88242.1,
+  "mean_exits_after": 88242.1,
+  "conservation_source": "data/processed/stations.csv; full panel is checked by aggregate_to_physical at runtime"
+}
