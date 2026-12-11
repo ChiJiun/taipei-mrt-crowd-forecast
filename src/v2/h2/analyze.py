@@ -4,6 +4,7 @@ from __future__ import annotations
 import argparse
 from itertools import combinations
 import json
+from pathlib import Path
 import re
 
 import numpy as np
@@ -16,8 +17,19 @@ from ..h1.trainer import SEEDS
 from .run import ROOT, _sha
 
 
+def _run_directory(prefix, model, seed):
+    return RunPaths(ROOT, "validation", f"{prefix}-{model}-s{seed}").directory()
+
+
+def _align_mapping(mapping, station_order):
+    indexed = mapping.set_index("panel_station", verify_integrity=True)
+    if len(station_order) != len(indexed) or set(station_order) != set(indexed.index):
+        raise ContractError("saved station order does not match the F station mapping")
+    return indexed.loc[list(station_order)].reset_index()
+
+
 def _load_run(prefix, model, seed, order):
-    directory = RunPaths(ROOT, "validation", f"{prefix}-{model}-s{seed}").directory()
+    directory = _run_directory(prefix, model, seed)
     run = json.loads((directory / "run.json").read_text(encoding="utf-8"))
     graph = json.loads((directory / "graph.json").read_text(encoding="utf-8"))
     matrix_path = directory / "seed_adjacency.npy"
@@ -91,8 +103,10 @@ def main():
     mapping_path = ROOT / "data/processed/v2/station_mapping.csv"
     lines_path = ROOT / "data/external/station_line_seq.csv"
     clusters_path = ROOT / "results/cluster_assignments.csv"
-    mapping = load_mapping(mapping_path)
-    order = tuple(mapping["panel_station"])
+    first_run_path = _run_directory(args.run_id, "H6", SEEDS[0]) / "run.json"
+    first_run = json.loads(first_run_path.read_text(encoding="utf-8"))
+    order = tuple(first_run["station_order"])
+    mapping = _align_mapping(load_mapping(mapping_path), order)
     if args.top_k >= len(order):
         parser.error("Top-k must be smaller than the station count")
     files = {"station_mapping": _sha(mapping_path), "line_sequence": _sha(lines_path),
@@ -143,6 +157,8 @@ def main():
     )
     record = {
         "run_id": args.run_id, "top_k": args.top_k, "station_order": order,
+        "training_git_sha": first_run["git_sha"],
+        "analysis_source_sha256": _sha(Path(__file__)),
         "cohort_sha256": runs["H6", SEEDS[0]][1]["cohort_sha256"],
         "reference_file_sha256": files,
         "adjacency_sha256": {f"{model}-s{seed}": digest

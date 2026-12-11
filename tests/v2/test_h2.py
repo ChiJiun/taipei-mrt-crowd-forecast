@@ -23,6 +23,7 @@ from test_contracts import synthetic_calendar, synthetic_mapping, synthetic_pane
 from v2.contracts import ContractError, RunPaths
 from v2.h1.data import prepare_data
 from v2.h1.trainer import TrainConfig, fit, masked_loss, restore_model
+from v2.h2.analyze import _align_mapping
 from v2.h2.graphs import SUPPORT_COUNT, AdaptiveGraph, FixedODGraph, bidirectional_supports
 from v2.h2.models import GraphWaveNet
 from v2.h2.run import persist_graph_artifacts
@@ -142,6 +143,16 @@ class H2Tests(unittest.TestCase):
                          ("past_only", "entries_only"))
         self.assertEqual(config["external_features"],
                          {"weather": "off", "events": "off", "typhoon": "off"})
+
+    def test_graph_analysis_aligns_mapping_to_saved_tensor_order(self):
+        mapping = synthetic_mapping()
+        reverse_order = tuple(reversed(mapping["panel_station"].tolist()))
+        aligned = _align_mapping(mapping, reverse_order)
+        self.assertEqual(tuple(aligned["panel_station"]), reverse_order)
+        self.assertEqual(aligned["physical_station_id"].tolist(),
+                         list(reversed(mapping["physical_station_id"].tolist())))
+        with self.assertRaisesRegex(ContractError, "station order"):
+            _align_mapping(mapping, (reverse_order[0], reverse_order[0]))
 
 
 if __name__ == "__main__":
