@@ -1,0 +1,27 @@
+{
+  "run_id": "g0-validation-f3-3000",
+  "status": "current_g0_validation",
+  "supersedes": "g0-validation-f3",
+  "fit_through": "2026-07-31 23:00 Asia/Taipei",
+  "validation_month": "2026-08",
+  "cohort": "Same fixed F-3 evaluation cohort as the previous run, with 743 joint origins and 266952 scored rows per arm.",
+  "budget": "Predeclared 3000 rounds and 100 rounds of patience for every arm and task. One of 12 models exhausted patience before the cap. Eleven reached the cap with lower MAE at round 3000 than at round 2750, so convergence remains unverified for them.",
+  "metric_limitations": [
+    "August operating-hour MAE is used both to choose the best iteration and to report performance, so validation estimates can be optimistic.",
+    "The Saturday and Sunday/special-holiday strata each contain five target dates. Their paired percentile bootstrap intervals are exploratory.",
+    "The fixed historical profile is trained through July and can include a training row's own target."
+  ],
+  "paired_summary": {
+    "delta_definition": "G0b MAE minus G0a MAE, in original trip units.",
+    "equal_task_mean_delta": -0.362961,
+    "overall": "The four task-level 95% paired intervals all include zero.",
+    "workday": "Entries h=1 is higher by 0.32, with 95% CI [0.06, 0.59]. The other three intervals include zero.",
+    "saturday": "All four point estimates are higher by 0.36 to 1.19. All four intervals include zero.",
+    "sunday_or_holiday": "All four point estimates are lower by 1.75 to 6.50. All four intervals are below zero."
+  },
+  "information_scope": {
+    "g0": "past_only and entries_only. The only non-flow features are target hour and calendar day type. The observation stream is entries, including for exits targets. Historical exits can contribute to fixed train-only profiles and target labels.",
+    "history_only": "Station identity and at most 24 hours of observed entry history. Weekly lags, 168-hour rolling history, and calendar-derived features are omitted.",
+    "v1_comparison": "The original v1 regression table reports September under the v1 feature and sample conventions, including the target direction's own lag/rolling history. This August result uses a fixed direction mask, shared origins, and operating target hours. Compare G0a and G0b here for the day-type change; the v1 and v2 metrics have different sampling and availability assumptions."
+  }
+}
