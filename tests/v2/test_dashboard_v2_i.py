@@ -375,6 +375,86 @@ class DashboardV2ITest(unittest.TestCase):
             sc_test, _ = self.mod.load_v2_predictions(test_path, test_run, self.panel, self.stations, locked_manifest=ok_manifest)
             self.assertEqual(sc_test["start"], "2026-09-01 08:00:00")
 
+            # Strict integer seed checks (reject bool, float, str)
+            for bad_seed in (True, False, 42.0, "42"):
+                bs_meta = tdir / "bad_seed_type.json"
+                bs_meta.write_text(json.dumps(_synthetic_run_meta(seed=bad_seed)), encoding="utf-8")
+                with self.assertRaises(ContractError):
+                    self.mod.load_v2_predictions(pred_path, bs_meta, self.panel, self.stations)
+            bool_manifest = tdir / "manifest_bool.json"
+            bool_manifest.write_text(json.dumps(_synthetic_locked_manifest(seed=True)), encoding="utf-8")
+            with self.assertRaises(ContractError):
+                self.mod.load_v2_predictions(test_path, test_run, self.panel, self.stations, locked_manifest=bool_manifest)
+
+            # Reject numeric timestamps, sub-hourly timestamps, non-bool valid_mask, non-numeric y_true, partial bounds
+            bad_num_ts = tdir / "bad_num_ts.parquet"
+            df_nt = df.copy()
+            df_nt["origin_ts"] = 123456789
+            df_nt.to_parquet(bad_num_ts, index=False)
+            with self.assertRaises(ContractError):
+                self.mod.load_v2_predictions(bad_num_ts, run_path, self.panel, self.stations)
+
+            bad_subh = tdir / "bad_subh.parquet"
+            df_sh = df.copy()
+            df_sh["origin_ts"] = df_sh["origin_ts"] + pd.Timedelta(minutes=30)
+            df_sh["target_ts"] = df_sh["target_ts"] + pd.Timedelta(minutes=30)
+            df_sh.to_parquet(bad_subh, index=False)
+            with self.assertRaises(ContractError):
+                self.mod.load_v2_predictions(bad_subh, run_path, self.panel, self.stations)
+
+            bad_vm = tdir / "bad_vm.parquet"
+            df_vm = df.copy()
+            df_vm["valid_mask"] = np.where(df_vm["valid_mask"], "true", "false")
+            df_vm.to_parquet(bad_vm, index=False)
+            with self.assertRaises(ContractError):
+                self.mod.load_v2_predictions(bad_vm, run_path, self.panel, self.stations)
+
+            bad_yt_str = tdir / "bad_yt_str.parquet"
+            df_ys = df.copy()
+            df_ys["y_true"] = df_ys["y_true"].astype(str)
+            df_ys.loc[0, "y_true"] = "oops"
+            df_ys.to_parquet(bad_yt_str, index=False)
+            with self.assertRaises(ContractError):
+                self.mod.load_v2_predictions(bad_yt_str, run_path, self.panel, self.stations)
+
+            bad_partial = tdir / "bad_partial.parquet"
+            df.drop(columns=["upper"]).to_parquet(bad_partial, index=False)
+            with self.assertRaises(ContractError):
+                self.mod.load_v2_predictions(bad_partial, run_path, self.panel, self.stations)
+
+            # Reference panel routing: main-study 2026-08 keeps 122-station panel even when hist_panel is passed
+            hist = self.mod.load_panel(hist=True)
+            sc_with_hist, _ = self.mod.load_v2_predictions(
+                pred_path, run_path, self.panel, self.stations, hist_panel=hist
+            )
+            obs_e = self.mod.unpack_array(sc_with_hist["arrays"]["obs_e"])
+            for st_name in ("中原", "板新", "橋和"):
+                self.assertTrue(np.isfinite(obs_e[self.stations.index(st_name), 0]), msg=f"{st_name} obs_e is NaN")
+            self.assertEqual(sc_with_hist["thr"], sc["thr"])
+            np.testing.assert_allclose(
+                self.mod.unpack_array(sc_with_hist["arrays"]["ha_e"]),
+                self.mod.unpack_array(sc["arrays"]["ha_e"]),
+                equal_nan=True,
+            )
+            bad_zy = tdir / "bad_zy.parquet"
+            df_zy = df.copy()
+            df_zy.loc[(df_zy["station_id"] == "中原") & (df_zy["direction"] == "entries"), "y_true"] = 99999.0
+            df_zy.to_parquet(bad_zy, index=False)
+            with self.assertRaises(ContractError):
+                self.mod.load_v2_predictions(bad_zy, run_path, self.panel, self.stations, hist_panel=hist)
+
+            # panel_hist and pre-2025-10 route to hist_panel (and require hist_panel)
+            self.assertIs(
+                self.mod.select_v2_reference_panel("panel_hist", pd.Timestamp("2026-08-01 08:00"), self.panel, hist),
+                hist,
+            )
+            self.assertIs(
+                self.mod.select_v2_reference_panel("panel_v1", pd.Timestamp("2025-07-01 08:00"), self.panel, hist),
+                hist,
+            )
+            with self.assertRaises(ContractError):
+                self.mod.select_v2_reference_panel("panel_hist", pd.Timestamp("2026-08-01 08:00"), self.panel, None)
+
     def test_built_dashboard_offline_integrity(self):
         html_path = ROOT / "dashboard" / "index.html"
         text = html_path.read_text(encoding="utf-8")

@@ -103,14 +103,59 @@ def _sanitize_json(obj: Any) -> Any:
     return obj
 
 
+def _require_strict_int(value, label: str) -> int:
+    """Accept only true integer scalars (reject bool, float, str, and None)."""
+    if isinstance(value, (bool, np.bool_)) or not isinstance(value, (int, np.integer)):
+        raise ContractError(f"{label} must be an integer, got {value!r} ({type(value).__name__})")
+    return int(value)
+
+
+def _require_strict_bool_series(series: pd.Series, label: str) -> np.ndarray:
+    """Require a non-null boolean column without coercing strings or NaNs to True."""
+    if not pd.api.types.is_bool_dtype(series.dtype) or series.isna().any():
+        raise ContractError(f"{label} must be a non-null boolean column")
+    return series.to_numpy(dtype=bool)
+
+
+def select_v2_reference_panel(
+    panel_version: str,
+    min_target_ts: pd.Timestamp,
+    panel: pd.DataFrame,
+    hist_panel: pd.DataFrame | None = None,
+) -> pd.DataFrame:
+    """Use the 122-station main-study panel for >= panel start; route panel_hist / earlier slices to hist."""
+    needs_hist = panel_version.strip().lower() == "panel_hist" or min_target_ts < pd.Timestamp(panel["ts"].min())
+    if needs_hist:
+        if hist_panel is None:
+            raise ContractError(
+                f"hist_panel is required for panel_version={panel_version!r} starting at {min_target_ts}"
+            )
+        return hist_panel
+    return panel
+
+
 def _normalize_taipei_naive(ts_values: pd.Series) -> pd.Series:
     """Parse timestamps and convert tz-aware values to Asia/Taipei wall-clock naive timestamps."""
+    if pd.api.types.is_numeric_dtype(ts_values.dtype) or pd.api.types.is_bool_dtype(ts_values.dtype):
+        raise ContractError("v2 predictions timestamps must not be numeric or boolean")
+    if ts_values.dtype == object and any(
+        isinstance(x, (int, float, bool, np.number, np.bool_)) and not pd.isna(x) for x in ts_values
+    ):
+        raise ContractError("v2 predictions timestamps must not contain numeric or boolean values")
     try:
-        parsed = pd.to_datetime(ts_values)
+        if pd.api.types.is_datetime64_any_dtype(ts_values.dtype):
+            parsed = ts_values
+        else:
+            parsed = pd.to_datetime(ts_values, format="mixed")
     except (TypeError, ValueError) as exc:
         raise ContractError(f"v2 predictions contain unparseable timestamps: {exc}") from exc
     if parsed.isna().any():
         raise ContractError("v2 predictions contain null/NaT timestamps")
+    if parsed.dtype == object:
+        try:
+            parsed = pd.to_datetime(parsed, utc=True)
+        except (TypeError, ValueError) as exc:
+            raise ContractError(f"v2 predictions contain incompatible mixed timestamps: {exc}") from exc
     if parsed.dt.tz is not None:
         parsed = parsed.dt.tz_convert("Asia/Taipei").dt.tz_localize(None)
     return parsed
@@ -587,6 +632,7 @@ def load_v2_predictions(
     panel: pd.DataFrame,
     stations: list[str],
     *,
+    hist_panel: pd.DataFrame | None = None,
     model_id: str | None = None,
     seed: int | None = None,
     locked_manifest: Path | None = None,
@@ -609,11 +655,18 @@ def load_v2_predictions(
     if "target_ts" in df.columns:
         df["target_ts"] = _normalize_taipei_naive(df["target_ts"])
     validate_prediction_schema(df)
+    if (df["origin_ts"] != df["origin_ts"].dt.floor("h")).any() or (
+        df["target_ts"] != df["target_ts"].dt.floor("h")
+    ).any():
+        raise ContractError("v2 predictions origin_ts and target_ts must be aligned to whole hours")
+    if not pd.api.types.is_integer_dtype(df["seed"].dtype) or pd.api.types.is_bool_dtype(df["seed"].dtype) or df["seed"].isna().any():
+        raise ContractError("v2 predictions seed column must contain non-null integers")
 
     if model_id is not None:
         df = df[df["model_id"].astype(str) == model_id].copy()
     if seed is not None:
-        df = df[df["seed"].astype(int) == int(seed)].copy()
+        seed_val = _require_strict_int(seed, "seed filter")
+        df = df[df["seed"].astype(int) == seed_val].copy()
     if df.empty:
         raise ContractError("no prediction rows left after filtering by model_id/seed")
 
@@ -632,16 +685,13 @@ def load_v2_predictions(
     if len(combos) != 1:
         raise ContractError(f"v2 prediction parquet must select one (model_id, seed, split), got {len(combos)}")
     sel_model = str(combos["model_id"].iloc[0])
-    sel_seed = int(combos["seed"].iloc[0])
+    sel_seed = _require_strict_int(combos["seed"].iloc[0], "predictions seed")
     sel_split = str(combos["split"].iloc[0])
     if str(run_meta["split"]) != sel_split:
         raise ContractError(f"run.json split ({run_meta['split']!r}) != predictions split ({sel_split!r})")
     if str(run_meta["model_id"]) != sel_model:
         raise ContractError(f"run.json model_id ({run_meta['model_id']!r}) != predictions model_id ({sel_model!r})")
-    try:
-        meta_seed = int(run_meta["seed"])
-    except (TypeError, ValueError) as exc:
-        raise ContractError(f"run.json seed is not an integer: {run_meta['seed']!r}") from exc
+    meta_seed = _require_strict_int(run_meta["seed"], "run.json seed")
     if meta_seed != sel_seed:
         raise ContractError(f"run.json seed ({meta_seed}) != predictions seed ({sel_seed})")
 
@@ -649,12 +699,21 @@ def load_v2_predictions(
         uniq = df[meta_col].astype(str).unique().tolist()
         if len(uniq) != 1:
             raise ContractError(f"v2 predictions must have a single unique {meta_col}, got {uniq}")
+    info_mode = str(df["information_mode"].iloc[0])
+    od_mode = str(df["od_information_mode"].iloc[0])
+    panel_ver = str(df["panel_version"].iloc[0])
+
+    if ("lower" in df.columns) != ("upper" in df.columns):
+        raise ContractError("v2 predictions must provide both 'lower' and 'upper' columns together")
 
     stage = str(run_meta["stage"])
     ts_splits = set(target_split(df["target_ts"]).tolist())
     if "test" in ts_splits or stage == "final" or sel_split == "test":
         manifest = require_locked_manifest(locked_manifest)
-        allowed_runs = {(str(r["model_id"]), int(r["seed"])) for r in manifest["runs"]}
+        allowed_runs = {
+            (str(r["model_id"]), _require_strict_int(r["seed"], "locked_manifest run seed"))
+            for r in manifest["runs"]
+        }
         if (sel_model, sel_seed) not in allowed_runs:
             raise ContractError(
                 f"run (model_id={sel_model!r}, seed={sel_seed}) is not registered in locked_manifest.json"
@@ -667,15 +726,16 @@ def load_v2_predictions(
     row_si = df["station_id"].astype(str).map(st_idx_map).to_numpy()
     row_di = df["direction"].astype(str).map(dir_idx_map).to_numpy()
     auth_valid = dmask[row_si, row_di]
-    row_valid = df["valid_mask"].astype(bool).to_numpy()
+    row_valid = _require_strict_bool_series(df["valid_mask"], "v2 predictions valid_mask")
     if np.any(row_valid & ~auth_valid):
         bad_rows = df.loc[row_valid & ~auth_valid, ["station_id", "direction"]].drop_duplicates()
         pairs = [f"{r.station_id}:{r.direction}" for r in bad_rows.itertuples(index=False)]
         raise ContractError(f"v2 predictions set valid_mask=True on invalid station directions: {pairs}")
 
+    ref_panel = select_v2_reference_panel(panel_ver, df["target_ts"].min(), panel, hist_panel)
     start = str(df["target_ts"].min().floor("h"))
     end = str(df["target_ts"].max().floor("h"))
-    ts, mi, arr, thr, hol_days = observed_block(panel, stations, start, end, str(fit_cutoff_ts))
+    ts, mi, arr, thr, hol_days = observed_block(ref_panel, stations, start, end, str(fit_cutoff_ts))
     # Do not expose bidirectional P95 threshold for single-direction-invalid stations
     both_valid = dmask[:, 0] & dmask[:, 1]
     thr = np.where(both_valid, thr, np.nan)
@@ -689,9 +749,12 @@ def load_v2_predictions(
             sub = df[(df["horizon"] == h) & (df["direction"] == direction)].rename(columns={"station_id": "station"})
             if sub.empty:
                 continue
-            sub_valid = sub["valid_mask"].astype(bool).to_numpy()
+            sub_valid = _require_strict_bool_series(sub["valid_mask"], "v2 predictions valid_mask")
             valid_grid = wide(sub.assign(_v=sub_valid.astype(float)), "_v", mi, ts_col="target_ts", strict=True) == 1.0
-            yt = wide(sub, "y_true", mi, ts_col="target_ts", strict=True)
+            yt_num = pd.to_numeric(sub["y_true"], errors="coerce")
+            if np.any(sub["y_true"].notna() & yt_num.isna()):
+                raise ContractError(f"v2 y_true contains non-numeric values for {direction} h={h}")
+            yt = wide(sub.assign(_yt=yt_num.to_numpy(dtype=float)), "_yt", mi, ts_col="target_ts", strict=True)
             obs_ref = arr[f"obs_{k}"]
             if np.any(valid_grid & np.isfinite(obs_ref) & ~np.isfinite(yt)):
                 raise ContractError(f"v2 y_true is non-finite where panel is finite for {direction} h={h}")
@@ -712,9 +775,6 @@ def load_v2_predictions(
                 arr[f"q{h}_{k}_lo"] = wide(sub_lo, "_lo", mi, ts_col="target_ts", strict=True)
                 arr[f"q{h}_{k}_hi"] = wide(sub_hi, "_hi", mi, ts_col="target_ts", strict=True)
 
-    info_mode = str(df["information_mode"].iloc[0])
-    od_mode = str(df["od_information_mode"].iloc[0])
-    panel_ver = str(df["panel_version"].iloc[0])
     run_id = str(run_meta["run_id"])
     evs, flags = listed_events(start, end)
     data = {k: pack(v, "uint16") for k, v in arr.items()}
@@ -1022,8 +1082,9 @@ def main(argv: list[str] | None = None) -> None:
         v2_sc, v2_run = load_v2_predictions(
             args.v2_predictions,
             args.v2_run_json,
-            hist,
+            panel,
             stations,
+            hist_panel=hist,
             model_id=args.v2_model_id,
             seed=args.v2_seed,
             locked_manifest=args.locked_manifest,
@@ -1055,7 +1116,7 @@ def main(argv: list[str] | None = None) -> None:
     })
     js = (json.dumps(payload, ensure_ascii=False, separators=(",", ":"), allow_nan=False)
           .replace("</", r"<\/")
-          .replace("<!--", r"<\!--"))
+          .replace("<!--", r"\u003c!--"))
     html = TEMPLATE.read_text(encoding="utf-8").replace("/*__DATA__*/null", js)
     if "/*__DATA__*/" in html:
         raise SystemExit("template placeholder not replaced")

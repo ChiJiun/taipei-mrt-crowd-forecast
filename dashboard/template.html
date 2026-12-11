@@ -987,7 +987,9 @@ function renderAboutDynamic() {
     if (st.svc && fin(st.svc.mae) && fin(st.svc.wape)) parts.push(`service_mask（排除 01–05）區間 MAE ${fmt(st.svc.mae, 1)}（WAPE ${pct(st.svc.wape, 2)}）`);
     const statTxt = parts.length ? `依目前內嵌檔案實算之誤差傳遞：${parts.join("；")}。` : "";
     const trTxt = Array.isArray(L.transfers) && L.transfers.length ? `另附 ${L.transfers.length} 個跨線轉乘站平日日均推估站內轉乘量（於「推估區間負荷」圖層清單可切換檢視）。` : "";
-    linkEl.textContent = `${L.method || "模型推估區間負荷"}，僅提供 t+1 進站預測指派（${L.n_nodes} 個實體節點、${L.n_links} 條有向區間）。${statTxt}${trTxt}「實際進站量推估負荷」與「預測進站量推估負荷」共用同一套指派權重，兩者差異只反映進站預測誤差的傳遞；本專案沒有區間或轉乘的實際計數可以驗證，因此不代表真實載客率。`;
+    const hs = Array.isArray(L.horizons) && L.horizons.length ? L.horizons : [1];
+    const hDesc = hs.length === 1 && hs[0] === 1 ? "僅提供 t+1 進站預測指派" : `提供 ${hs.map(h => `t+${h}`).join("／")} 進站預測指派`;
+    linkEl.textContent = `${L.method || "模型推估區間負荷"}，${hDesc}（${L.n_nodes} 個實體節點、${L.n_links} 條有向區間）。${statTxt}${trTxt}「實際進站量推估負荷」與「預測進站量推估負荷」共用同一套指派權重，兩者差異只反映進站預測誤差的傳遞；本專案沒有區間或轉乘的實際計數可以驗證，因此不代表真實載客率。`;
   } else if (linkEl) {
     linkEl.textContent = "目前未內嵌區間負荷檔案。";
   }
