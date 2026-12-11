@@ -1,0 +1,19 @@
+{
+  "lookback": 24,
+  "batch_size": 8,
+  "hidden": 32,
+  "epochs": 20,
+  "patience": 5,
+  "learning_rate": 0.001,
+  "weight_decay": 0.0001,
+  "information_mode": "past_only",
+  "od_information_mode": "entries_only",
+  "external_features": {
+    "weather": "off",
+    "events": "off",
+    "typhoon": "off"
+  },
+  "od_top_k": 8,
+  "seeds": [42, 123, 2026],
+  "models": ["H0", "H1", "H2", "H3", "H4"]
+}

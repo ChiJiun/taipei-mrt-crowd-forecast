@@ -6,4 +6,5 @@ __pycache__/
 .DS_Store
 results/pred_*.parquet
 results/v2/quick/
+/results/v2/validation/h1-*/
 *.log
