@@ -1,0 +1,697 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>台北捷運擁擠預警儀表板（v1 demo）</title>
+<style>
+:root{
+  --bg:#f5f6f8; --card:#fff; --ink:#1d232b; --muted:#5d6773; --line:#dde1e6; --accent:#0a6fc2;
+  --alert:#d4472f; --alert-lo:#f3a35c; --ok:#2f8f5b; --miss:#8b1e3f; --idle:#cfd5dc; --event:#7b5cc4;
+  --shadow:0 1px 2px rgba(16,24,40,.06),0 1px 3px rgba(16,24,40,.08);
+  font-family:"Noto Sans TC","PingFang TC","Microsoft JhengHei","Heiti TC",system-ui,sans-serif;
+}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font-size:14px;line-height:1.45}
+header{display:flex;flex-wrap:wrap;align-items:baseline;gap:.6rem 1rem;padding:14px 20px 8px}
+header h1{font-size:20px;margin:0;font-weight:700}
+.badge{display:inline-block;padding:2px 8px;border-radius:999px;font-size:12px;font-weight:600;background:#fff4d6;color:#7a5200;border:1px solid #f1d58a}
+.meta{color:var(--muted);font-size:12px}
+nav.tabs{display:flex;gap:4px;padding:0 20px;border-bottom:1px solid var(--line)}
+nav.tabs button{border:0;background:none;padding:9px 14px;font:inherit;color:var(--muted);cursor:pointer;border-bottom:2px solid transparent}
+nav.tabs button[aria-selected="true"]{color:var(--ink);font-weight:600;border-bottom-color:var(--accent)}
+main{padding:14px 20px 28px}
+.tab{display:none}.tab.active{display:block}
+.card{background:var(--card);border:1px solid var(--line);border-radius:10px;box-shadow:var(--shadow);padding:12px 14px}
+.card h2{font-size:15px;margin:0 0 8px}
+.controls{display:flex;flex-wrap:wrap;gap:10px 16px;align-items:center;margin-bottom:10px}
+.controls label{font-size:12px;color:var(--muted);display:flex;flex-direction:column;gap:3px}
+select,input[type=search]{font:inherit;padding:5px 8px;border:1px solid var(--line);border-radius:6px;background:#fff;min-width:150px}
+.seg{display:inline-flex;border:1px solid var(--line);border-radius:6px;overflow:hidden}
+.seg button{border:0;background:#fff;padding:5px 12px;font:inherit;cursor:pointer}
+.seg button[aria-pressed="true"]{background:var(--accent);color:#fff}
+.chk{flex-direction:row!important;align-items:center;gap:6px!important;color:var(--ink)!important;font-size:13px!important}
+.timebar{display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px;margin-bottom:12px}
+.timebar button{font:inherit;border:1px solid var(--line);background:#fff;border-radius:6px;padding:4px 9px;cursor:pointer;min-width:34px}
+.timebar input[type=range]{flex:1 1 320px;accent-color:var(--accent)}
+.timelabel{font-variant-numeric:tabular-nums;font-size:13px}
+.timelabel b{font-size:15px}
+.grid{display:grid;grid-template-columns:minmax(0,1.55fr) minmax(320px,1fr);gap:12px}
+@media (max-width:1100px){.grid{grid-template-columns:1fr}}
+.notice{font-size:12px;color:#6a4b00;background:#fff8e6;border:1px solid #f3dfa6;border-radius:6px;padding:6px 9px;margin:0 0 8px}
+.notice.info{color:#14466e;background:#eef5fc;border-color:#c9def3}
+svg text{font-family:inherit}
+#map{width:100%;height:auto;display:block}
+.st{cursor:pointer}
+.st:focus{outline:none}
+.st:focus circle.dot,.st:hover circle.dot{stroke:#111;stroke-width:2.2}
+.legend{display:flex;flex-wrap:wrap;gap:6px 14px;font-size:12px;color:var(--muted);margin-top:6px}
+.legend span{display:inline-flex;align-items:center;gap:5px}
+.sw{width:12px;height:12px;border-radius:50%;display:inline-block;border:1px solid rgba(0,0,0,.15)}
+.kv{display:grid;grid-template-columns:auto 1fr;gap:3px 10px;font-size:13px;margin:6px 0 8px}
+.kv dt{color:var(--muted)}.kv dd{margin:0;font-variant-numeric:tabular-nums}
+.pill{display:inline-block;padding:1px 7px;border-radius:999px;font-size:12px;font-weight:600}
+.pill.alert{background:#fde3dd;color:#9d2a17}.pill.none{background:#eceff2;color:#4a535d}
+.pill.routine{background:#e8eefc;color:#2a4a9d}.pill.nonroutine{background:#f1e8fb;color:#5b3596}
+.pill.tp{background:#ddf2e6;color:#1d6b40}.pill.fa{background:#fff0d6;color:#8a5a00}.pill.miss{background:#f7dbe3;color:#8b1e3f}
+.lines{display:flex;gap:4px;flex-wrap:wrap;margin:2px 0 4px}
+.lc{font-size:11px;padding:1px 6px;border-radius:4px;color:#fff}
+.chart{width:100%;height:auto;display:block}
+.twins{display:flex;gap:6px;margin:4px 0}
+.twins button{font:inherit;font-size:12px;border:1px solid var(--line);background:#fff;border-radius:5px;padding:2px 8px;cursor:pointer}
+.twins button[aria-pressed="true"]{border-color:var(--accent);color:var(--accent);font-weight:600}
+.lists{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-top:12px}
+@media (max-width:900px){.lists{grid-template-columns:1fr}}
+table{border-collapse:collapse;width:100%;font-size:12.5px}
+th,td{padding:5px 7px;border-bottom:1px solid var(--line);text-align:left;vertical-align:top}
+th{color:var(--muted);font-weight:600;background:#fafbfc;position:sticky;top:0}
+td.num,th.num{text-align:right;font-variant-numeric:tabular-nums}
+.scroll{max-height:330px;overflow:auto}
+tr.click{cursor:pointer}tr.click:hover{background:#f3f7fc}
+.muted{color:var(--muted)}
+.small{font-size:12px}
+.tbl-note{font-size:12px;color:var(--muted);margin:4px 0 12px}
+.doc p,.doc li{max-width:900px}
+footer{padding:10px 20px 24px;color:var(--muted);font-size:12px;border-top:1px solid var(--line)}
+footer a{color:var(--accent)}
+#loading{position:fixed;inset:0;background:rgba(245,246,248,.92);display:flex;align-items:center;justify-content:center;font-size:15px;z-index:10}
+.tip{position:fixed;pointer-events:none;background:#1d232b;color:#fff;font-size:12px;padding:6px 8px;border-radius:6px;max-width:260px;z-index:20;display:none;line-height:1.4}
+</style>
+</head>
+<body>
+<div id="loading">載入資料中…</div>
+<div class="tip" id="tip"></div>
+<header>
+  <h1>台北捷運站點擁擠預警儀表板</h1>
+  <span class="badge">v1 demo · 非最終結果</span>
+  <span class="meta" id="buildmeta"></span>
+</header>
+<nav class="tabs" role="tablist">
+  <button role="tab" aria-selected="true" data-tab="replay">預警回放</button>
+  <button role="tab" aria-selected="false" data-tab="models">模型比較</button>
+  <button role="tab" aria-selected="false" data-tab="about">資料與限制</button>
+</nav>
+<main>
+<section class="tab active" id="tab-replay">
+  <div class="controls">
+    <label>情境<select id="scenario"></select></label>
+    <label>預警規則（驗證月選定門檻）<select id="policy"></select></label>
+    <label>預測時距<span class="seg" id="horizon"><button data-h="1" aria-pressed="true">t+1</button><button data-h="2" aria-pressed="false">t+2</button></span></label>
+    <label>地圖圖層<select id="layer"><option value="alert">站點預警</option><option value="link">推估區間負荷</option></select></label>
+    <label>搜尋車站<input type="search" id="search" list="stlist" placeholder="輸入站名"></label>
+    <datalist id="stlist"></datalist>
+    <label class="chk"><input type="checkbox" id="reveal">顯示事後實際值</label>
+  </div>
+  <div class="timebar">
+    <button id="tStart" title="期間開始" aria-label="期間開始">⏮</button>
+    <button id="tPrevDay" title="前一天" aria-label="前一天">−1日</button>
+    <button id="tPrev" title="前一小時（←）" aria-label="前一小時">◀</button>
+    <button id="tPlay" title="播放／暫停（空白鍵）" aria-label="播放">▶</button>
+    <button id="tNext" title="下一小時（→）" aria-label="下一小時">▶|</button>
+    <button id="tNextDay" title="下一天" aria-label="下一天">+1日</button>
+    <input type="range" id="slider" min="0" max="0" value="0" aria-label="發布時間">
+    <div class="timelabel" id="timelabel"></div>
+  </div>
+  <div id="scenarioNote" class="notice"></div>
+  <div class="grid">
+    <div class="card">
+      <h2 id="mapTitle">路網預警</h2>
+      <p class="notice info" style="margin-top:0">路網為<b>依真實站序繪製的各線路示意圖</b>，站距與相對位置不代表地理位置；支線（新北投、小碧潭、蘆洲）自分岔站延伸。轉乘站在每條線上各出現一次，點任一個都會選到同一站。</p>
+      <svg id="map" role="img" aria-label="捷運路網示意圖"></svg>
+      <div class="legend" id="legend"></div>
+    </div>
+    <div class="card" id="detail">
+      <h2>單站詳細資訊</h2>
+      <p class="muted">點選地圖上的車站，或用上方搜尋。</p>
+    </div>
+  </div>
+  <div class="lists">
+    <div class="card"><h2 id="alertListTitle">此刻全網預警</h2><div class="scroll" id="alertList"></div></div>
+    <div class="card"><h2>事件（點選可跳到該站與時間）</h2>
+      <div class="seg" id="evtab" style="margin-bottom:8px"><button data-k="listed" aria-pressed="true">已收錄活動</button><button data-k="nonroutine" aria-pressed="false">非例行擁擠事件（回測）</button></div>
+      <div class="scroll" id="eventList"></div></div>
+  </div>
+</section>
+
+<section class="tab" id="tab-models">
+  <div class="card doc" id="modelTables"></div>
+</section>
+
+<section class="tab" id="tab-about">
+  <div class="card doc">
+    <h2>這個儀表板顯示什麼</h2>
+    <ul>
+      <li><b>v1 demo 資料</b>：目前內嵌的是 v1 已產出的結果（LightGBM-B 迴歸、LightGBM 擁擠分類、驗證月選定的預警門檻）。v2 鎖定（工作流 J）後會改接正式結果；這裡的數字不是最終報告數字。</li>
+      <li><b>回放不偷看未來</b>：時間軸選的是「發布時間 t」。地圖只顯示在 t 已發布的 t+1／t+2 預警；實際值預設只畫到 t 為止，勾選「顯示事後實際值」才會顯示目標時段的實際結果與命中／誤報／漏報。</li>
+      <li><b>擁擠的定義</b>：目標小時的「進站＋出站」人次 ≥ 該站訓練期的 P95（相對門檻）。這是閘門流量的代理指標，不等於月台或車廂的實際擁擠程度。</li>
+      <li><b>出站的時間</b>：開放 OD 資料只有進站時間，因此「出站(t)」是在 t 小時<b>進站</b>、目的地為該站的旅次，不是實際刷卡出站的時間。</li>
+      <li><b>預警分數</b>：分類器輸出未經機率校準，因此稱為「預警分數」，不是擁擠機率。分數 ≥ 規則門檻就發出預警；各規則的門檻都在驗證月（2026-08，或各回測折的前一個月）選定，沒有用測試月調整。</li>
+      <li><b>例行／非例行</b>：若只用歷史平均（站 × 日別 × 小時）就會超過門檻，該小時為「例行」擁擠（固定尖峰）；其餘為「非例行」（活動、天氣、連假前後等）。</li>
+      <li><b>推估區間負荷</b>：由進站量與訓練期 OD 機率、最短路徑指派得到的<b>模型推估</b>。「實際進站量推估負荷」和「預測進站量推估負荷」使用同一套指派權重，兩者差異只反映進站預測誤差的傳遞；本專案沒有區間或轉乘的實際計數可以驗證，因此不代表真實載客率。</li>
+      <li><b>沒有逐時輸出的期間</b>（2026-07 颱風、跨年）：v1 的回測只保存了事件級結果，因此只顯示實際觀測、該折門檻、歷史平均，以及每個擁擠事件是否被提前預警；不會補上任何預測數值。</li>
+    </ul>
+    <h2>資料來源與授權</h2>
+    <ul>
+      <li>捷運起訖站人次：臺北大眾捷運股份有限公司，政府資料開放平臺 dataset 128506，依「政府資料開放授權條款」使用。</li>
+      <li>天氣：Weather data by <a href="https://open-meteo.com/" target="_blank" rel="noopener">Open-Meteo.com</a>（CC BY 4.0）。</li>
+      <li>日曆（國定假日、補班）：TaiwanCalendar／行政院人事行政總處。</li>
+      <li>大型活動清單：工作流 A 整理（events.csv，含各活動來源網址）。</li>
+    </ul>
+    <h2>重新產生</h2>
+    <pre class="small">python src/20_regression.py          # 產生逐筆預測（gitignored）
+python dashboard/build_dashboard.py  # 重新產生 dashboard/index.html</pre>
+  </div>
+</section>
+</main>
+<footer>
+  資料來源：臺北大眾捷運股份有限公司（政府資料開放平臺 dataset 128506，政府資料開放授權條款）· Weather data by <a href="https://open-meteo.com/" target="_blank" rel="noopener">Open-Meteo.com</a>（CC BY 4.0）· 日曆：TaiwanCalendar／行政院人事行政總處。本頁為離線單一檔案，不會載入任何外部資源。
+</footer>
+
+<script>
+"use strict";
+const DATA = /*__DATA__*/null;
+const DOW = ["日","一","二","三","四","五","六"];
+const $ = s => document.querySelector(s);
+const el = (tag, attrs = {}, ...kids) => { const e = document.createElement(tag); for (const [k, v] of Object.entries(attrs)) { if (k === "class") e.className = v; else if (k.startsWith("on")) e.addEventListener(k.slice(2), v); else e.setAttribute(k, v); } for (const c of kids) e.append(c); return e; };
+const NS = "http://www.w3.org/2000/svg";
+const sv = (tag, attrs = {}) => { const e = document.createElementNS(NS, tag); for (const [k, v] of Object.entries(attrs)) e.setAttribute(k, v); return e; };
+const fmt = (v, d = 0) => v == null || Number.isNaN(v) ? "—" : Number(v).toLocaleString("zh-TW", {minimumFractionDigits: d, maximumFractionDigits: d});
+const COLS = {period: "測試月", policy: "規則", alert_hours_per_day: "預警小時／日", fa_hours_per_day: "誤報小時／日", fa_hours_day_median: "誤報／日 中位數", fa_hours_day_p90: "誤報／日 P90", fa_hours_day_max: "誤報／日 最大", episode_precision: "預警段 Precision", routine_alert_share: "例行預警占比", nonroutine_precision: "非例行 Precision", nonroutine_recall: "非例行 Recall", nonroutine_hour_precision: "非例行小時 Precision", nonroutine_hour_recall: "非例行小時 Recall", label: "擁擠定義", method: "方法", subset: "子集", thr: "門檻", pos_rate: "擁擠比例", positives: "擁擠小時", n: "樣本數", n_alerts: "預警數", true_alerts: "正確預警"};
+const LABELS = {relative: "相對（P95）", dual: "雙門檻"};
+const cell = (c, v) => typeof v !== "number" ? String(c === "label" ? (LABELS[v] || v) : v) : Number.isInteger(v) ? fmt(v) : fmt(v, Math.abs(v) < 1 ? 3 : 1);
+const pct = (v, d = 1) => v == null || Number.isNaN(v) ? "—" : (100 * v).toFixed(d) + "%";
+
+// ---------------------------------------------------------------- decoding
+async function unpack(p) {
+  const bin = Uint8Array.from(atob(p.b64), c => c.charCodeAt(0));
+  const stream = new Blob([bin]).stream().pipeThrough(new DecompressionStream("gzip"));
+  const buf = await new Response(stream).arrayBuffer();
+  const arr = p.dtype === "uint16" ? new Uint16Array(buf) : new Uint8Array(buf);
+  return {arr, n: p.shape[1], missing: p.missing};
+}
+const val = (a, s, k) => { if (!a || k < 0 || k >= a.n) return null; const v = a.arr[s * a.n + k]; return v === a.missing ? null : v; };
+
+// ---------------------------------------------------------------- time helpers (all in local wall-clock, encoded as UTC)
+function parseTs(s) { const [d, t] = s.split(" "); const [Y, M, D] = d.split("-").map(Number); const [h] = t.split(":").map(Number); return Date.UTC(Y, M - 1, D, h); }
+function tsLabel(ms, withDow = true) { const d = new Date(ms); const p = n => String(n).padStart(2, "0"); return `${d.getUTCFullYear()}-${p(d.getUTCMonth() + 1)}-${p(d.getUTCDate())}${withDow ? `（${DOW[d.getUTCDay()]}）` : ""} ${p(d.getUTCHours())}:00`; }
+function hourLabel(ms) { const d = new Date(ms); return String(d.getUTCHours()).padStart(2, "0") + ":00"; }
+const dayKey = ms => new Date(ms).toISOString().slice(0, 10);
+
+// ---------------------------------------------------------------- state
+const S = {sc: null, cache: {}, t: 0, h: 1, policy: 0, layer: "alert", reveal: false, phys: null, panel: null, playing: null, evtab: "listed", view: "total"};
+const stations = DATA.stations;
+const NET = DATA.network;
+const physIdx = Object.fromEntries(NET.phys.map((p, i) => [p.name, i]));
+const lineColor = Object.fromEntries(NET.lines.map(l => [l.code, l.color]));
+const lineName = Object.fromEntries(NET.lines.map(l => [l.code, l.name]));
+
+async function loadScenario(i) {
+  const sc = DATA.scenarios[i];
+  if (!S.cache[sc.id]) {
+    $("#loading").style.display = "flex";
+    const out = {};
+    for (const [k, p] of Object.entries(sc.arrays)) out[k] = await unpack(p);
+    if (sc.link) { out.link_obs = await unpack(sc.link.obs); out.link_pred = await unpack(sc.link.pred); }
+    S.cache[sc.id] = out;
+    $("#loading").style.display = "none";
+  }
+  S.sc = sc; S.A = S.cache[sc.id]; S.t0 = parseTs(sc.start);
+  S.policy = 0;
+  $("#policy").replaceChildren(...sc.policies.map((p, j) => el("option", {value: j}, `${p.label}　τ₁=${p.tau1.toFixed(3)}／τ₂=${p.tau2.toFixed(3)}`)));
+  $("#slider").max = sc.n - 1;
+  const firstPeak = 7 + 24 * 1;  // a weekday-ish morning to start
+  S.t = Math.min(sc.n - 3, firstPeak);
+  $("#slider").value = S.t;
+  $("#scenarioNote").textContent = sc.note;
+  $("#layer").querySelector('option[value="link"]').disabled = !sc.link;
+  if (!sc.link && S.layer === "link") { S.layer = "alert"; $("#layer").value = "alert"; }
+  document.querySelectorAll("#horizon button").forEach(b => b.disabled = !sc.has_pred);
+  renderAll();
+}
+
+// ---------------------------------------------------------------- per-station quantities
+function scoreAt(s, k, h) { const a = S.A["p" + h]; const v = val(a, s, k); return v == null ? null : v / DATA.meta.score_scale; }
+function tau(h) { const p = S.sc.policies[S.policy]; return h === 1 ? p.tau1 : p.tau2; }
+function totalObs(s, k) { const e = val(S.A.obs_e, s, k), x = val(S.A.obs_x, s, k); return e == null || x == null ? null : e + x; }
+function totalPred(s, k, h) { const e = val(S.A["pred" + h + "_e"], s, k), x = val(S.A["pred" + h + "_x"], s, k); return e == null || x == null ? null : e + x; }
+function totalHA(s, k) { const e = val(S.A.ha_e, s, k), x = val(S.A.ha_x, s, k); return e == null || x == null ? null : e + x; }
+function knownAt(k) { return S.reveal || k <= S.t; }   // replay: actuals known up to origin t
+
+function stationStatus(s) {
+  const k = S.t + S.h;
+  if (S.sc.has_pred) {
+    const sc = scoreAt(s, k, S.h); const tt = tau(S.h);
+    const alert = sc != null && sc >= tt;
+    let outcome = null;
+    if (S.reveal && k < S.sc.n) { const lab = val(S.A.label, s, k); if (lab != null) outcome = alert ? (lab ? "tp" : "fa") : (lab ? "miss" : "tn"); }
+    return {score: sc, alert, outcome, routine: val(S.A.routine, s, k), k};
+  }
+  const tot = totalObs(s, S.t); const thr = S.sc.thr[s];
+  return {ratio: tot == null ? null : tot / thr, k: S.t};
+}
+
+function physStatus(pi) {
+  const sts = NET.phys[pi].panel.map(stationStatus);
+  if (!sts.length) return null;
+  if (S.sc.has_pred) {
+    const best = sts.reduce((a, b) => (b.score ?? -1) > (a.score ?? -1) ? b : a);
+    const order = {miss: 3, tp: 2, fa: 1, tn: 0};
+    const outcome = sts.map(x => x.outcome).filter(Boolean).sort((a, b) => order[b] - order[a])[0] || null;
+    return {...best, alert: sts.some(x => x.alert), outcome};
+  }
+  return sts.reduce((a, b) => (b.ratio ?? -1) > (a.ratio ?? -1) ? b : a);
+}
+
+function lerpColor(a, b, t) { const pa = a.match(/\w\w/g).map(x => parseInt(x, 16)), pb = b.match(/\w\w/g).map(x => parseInt(x, 16)); return "#" + pa.map((v, i) => Math.round(v + (pb[i] - v) * Math.max(0, Math.min(1, t))).toString(16).padStart(2, "0")).join(""); }
+function fillFor(st) {
+  if (!st) return "#ffffff";
+  if (S.sc.has_pred) {
+    if (st.score == null) return "#ffffff";
+    if (!st.alert) return lerpColor("eef1f4", "c3cad3", st.score / Math.max(tau(S.h), 1e-6));
+    return lerpColor("f3a35c", "b8321e", (st.score - tau(S.h)) / Math.max(1 - tau(S.h), 1e-6));
+  }
+  if (st.ratio == null) return "#ffffff";
+  if (st.ratio < 0.6) return "#e4e8ec";
+  if (st.ratio < 1) return lerpColor("f6e3a1", "f3a35c", (st.ratio - 0.6) / 0.4);
+  return "#c0392b";
+}
+
+// ---------------------------------------------------------------- map layout
+const MAP = {W: 1180, dx: 40, x0: 70};
+function layout() {
+  const rows = [{main: "BL"}, {main: "BR"}, {main: "R", spur: "R-XB"}, {main: "G", spur: "G-XB"}, {main: "O", spur: "O-LZ"}, {main: "Y"}];
+  const pos = []; let y = 64; const rowY = {};
+  const byCode = Object.fromEntries(NET.lines.map(l => [l.code, l]));
+  for (const r of rows) {
+    const L = byCode[r.main]; rowY[r.main] = y;
+    L.stations.forEach((s, i) => pos.push({line: r.main, name: s, x: MAP.x0 + i * MAP.dx, y, spur: false}));
+    if (r.spur) {
+      const Ls = byCode[r.spur]; const j0 = L.stations.indexOf(Ls.stations[0]);
+      const xj = MAP.x0 + j0 * MAP.dx;
+      Ls.stations.forEach((s, i) => { if (i > 0) pos.push({line: r.spur, name: s, x: xj + i * MAP.dx * 0.95 + 8, y: y + 34, spur: true, from: i === 1 ? {x: xj, y} : null}); });
+      rowY[r.spur] = y + 34;
+    }
+    y += r.spur ? 150 : 96;
+  }
+  return {pos, H: y - 20, rowY};
+}
+const LAY = layout();
+
+function drawMap() {
+  const svg = $("#map"); svg.replaceChildren();
+  svg.setAttribute("viewBox", `0 0 ${MAP.W} ${LAY.H}`);
+  const byLine = {};
+  for (const p of LAY.pos) (byLine[p.line] ||= []).push(p);
+  const gLines = sv("g"), gLinks = sv("g"), gSt = sv("g");
+  svg.append(gLines, gLinks, gSt);
+  // line labels + tracks
+  for (const L of NET.lines) {
+    const pts = byLine[L.code]; if (!pts) continue;
+    const isSpur = pts[0].spur;
+    const path = (isSpur && pts[0].from ? [pts[0].from] : []).concat(pts).map((p, i) => `${i ? "L" : "M"}${p.x},${p.y}`).join(" ");
+    gLines.append(sv("path", {d: path, stroke: L.color, "stroke-width": 6, fill: "none", "stroke-linecap": "round", opacity: S.layer === "link" ? 0.18 : 0.9}));
+    if (!isSpur) { const t = sv("text", {x: 8, y: pts[0].y + 4, "font-size": 12, "font-weight": 700, fill: L.color}); t.textContent = L.name.replace("線", ""); gLines.append(t); }
+  }
+  if (S.layer === "link" && S.sc.link) drawLinks(gLinks);
+  // stations
+  for (const p of LAY.pos) {
+    const pi = physIdx[p.name]; const ph = NET.phys[pi];
+    const st = S.layer === "alert" ? physStatus(pi) : null;
+    const g = sv("g", {class: "st", tabindex: 0, role: "button", "aria-label": p.name});
+    const r = ph.transfer ? 7.5 : 6;
+    const sel = S.phys === pi;
+    if (sel) g.append(sv("circle", {cx: p.x, cy: p.y, r: r + 5, fill: "none", stroke: "#0a6fc2", "stroke-width": 2.5}));
+    const ringColor = st && st.outcome === "miss" ? "#8b1e3f" : st && st.outcome === "fa" ? "#b07a00" : st && st.outcome === "tp" ? "#1d6b40" : (ph.transfer ? "#1d232b" : "#5d6773");
+    const ringDash = st && st.outcome === "fa" ? "3 2" : null;
+    const c = sv("circle", {class: "dot", cx: p.x, cy: p.y, r, fill: S.layer === "alert" ? fillFor(st) : "#fff", stroke: ringColor, "stroke-width": st && st.outcome && st.outcome !== "tn" ? 2.6 : 1.4});
+    if (ringDash) c.setAttribute("stroke-dasharray", ringDash);
+    g.append(c);
+    if (st && S.sc.has_pred && st.alert && st.routine === 0) g.append(sv("circle", {cx: p.x + r - 1, cy: p.y - r + 1, r: 2.8, fill: "#7b3fc4", stroke: "#fff", "stroke-width": 1}));
+    const lbl = sv("text", p.spur ? {x: p.x + 2, y: p.y + 20, "font-size": 11, fill: "#38414b", transform: `rotate(35 ${p.x + 2} ${p.y + 20})`} : {x: p.x - 2, y: p.y - 12, "font-size": 11, fill: "#38414b", transform: `rotate(-40 ${p.x - 2} ${p.y - 12})`});
+    lbl.textContent = p.name;
+    g.append(lbl);
+    g.addEventListener("click", () => selectPhys(pi));
+    g.addEventListener("keydown", e => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); selectPhys(pi); } });
+    g.addEventListener("mousemove", e => showTip(e, tipText(pi)));
+    g.addEventListener("mouseleave", hideTip);
+    gSt.append(g);
+  }
+  drawLegend();
+}
+
+function linkLoads() {
+  const L = S.sc.link; const k = S.t + S.h;
+  const usePred = !S.reveal;
+  const A = usePred ? S.A.link_pred : S.A.link_obs;
+  return {k, usePred, get: li => val(A, li, k)};
+}
+function drawLinks(g) {
+  const L = S.sc.link; const {get} = linkLoads();
+  const posKey = Object.fromEntries(LAY.pos.map(p => [p.line + "|" + p.name, p]));
+  // a junction station of a spur sits on the parent row
+  const parent = {"R-XB": "R", "G-XB": "G", "O-LZ": "O"};
+  const find = (line, name) => posKey[line + "|" + name] || (parent[line] && posKey[parent[line] + "|" + name]);
+  let vmax = 1; L.links.forEach((_, li) => { const v = get(li); if (v != null) vmax = Math.max(vmax, v); });
+  vmax = Math.max(vmax, 15000);
+  L.links.forEach(([u, v, line], li) => {
+    const a = find(line, u), b = find(line, v); const load = get(li);
+    if (!a || !b || load == null) return;
+    const dx = b.x - a.x, dy = b.y - a.y, len = Math.hypot(dx, dy) || 1;
+    const off = 3.2, ox = -dy / len * off, oy = dx / len * off;   // right-hand offset per direction
+    const t = Math.sqrt(load / vmax);
+    g.append(sv("line", {x1: a.x + ox, y1: a.y + oy, x2: b.x + ox, y2: b.y + oy, stroke: lerpColor("cfe3f5", "08306b", t), "stroke-width": 1.5 + 5 * t, "stroke-linecap": "round"}));
+  });
+}
+
+function drawLegend() {
+  const lg = $("#legend"); lg.replaceChildren();
+  const item = (html) => { const s = el("span"); s.innerHTML = html; lg.append(s); };
+  if (S.layer === "link") {
+    const {usePred} = linkLoads();
+    item(`<span class="sw" style="background:#cfe3f5"></span>低 → <span class="sw" style="background:#08306b"></span>高（線寬同步）`);
+    item(`目前顯示：<b>${usePred ? "預測進站量推估負荷" : "實際進站量推估負荷"}</b>（目標時段，雙向各一線，右側通行）`);
+    item(`模型推估，非實際區間計數`);
+    return;
+  }
+  if (S.sc.has_pred) {
+    item(`<span class="sw" style="background:#eef1f4"></span>未達門檻（深淺＝分數/門檻）`);
+    item(`<span class="sw" style="background:#f3a35c"></span>→<span class="sw" style="background:#b8321e"></span>發出預警（分數越高越深）`);
+    item(`<span class="sw" style="background:#7b3fc4;width:7px;height:7px"></span>非例行預警`);
+    if (S.reveal) { item(`<span class="sw" style="border:2.5px solid #1d6b40;background:#fff"></span>命中`); item(`<span class="sw" style="border:2.5px dashed #b07a00;background:#fff"></span>誤報`); item(`<span class="sw" style="border:2.5px solid #8b1e3f;background:#fff"></span>漏報`); }
+  } else {
+    item(`<b>實際觀測（非預測）</b>：發布時間 t 的進＋出站 ÷ 該站 P95 門檻`);
+    item(`<span class="sw" style="background:#e4e8ec"></span>&lt; 0.6`); item(`<span class="sw" style="background:#f6e3a1"></span>0.6–1`); item(`<span class="sw" style="background:#c0392b"></span>≥ 1（擁擠）`);
+  }
+  item(`大圓＝轉乘站`);
+}
+
+// ---------------------------------------------------------------- tooltip
+const tip = $("#tip");
+function showTip(e, html) { tip.innerHTML = html; tip.style.display = "block"; const x = Math.min(e.clientX + 14, innerWidth - 270); tip.style.left = x + "px"; tip.style.top = (e.clientY + 14) + "px"; }
+function hideTip() { tip.style.display = "none"; }
+function tipText(pi) {
+  const ph = NET.phys[pi]; let s = `<b>${ph.name}</b>`;
+  for (const si of ph.panel) {
+    const st = stationStatus(si);
+    if (S.sc.has_pred) s += `<br>${stations[si] !== ph.name ? stations[si] + "：" : ""}t+${S.h} 分數 ${st.score == null ? "—" : st.score.toFixed(3)}${st.alert ? "（預警）" : ""}`;
+    else s += `<br>${stations[si] !== ph.name ? stations[si] + "：" : ""}實際／門檻 ${st.ratio == null ? "—" : st.ratio.toFixed(2)}`;
+  }
+  return s;
+}
+
+// ---------------------------------------------------------------- detail panel
+function selectPhys(pi, panelIdx) {
+  S.phys = pi; const ph = NET.phys[pi];
+  S.panel = panelIdx != null && ph.panel.includes(panelIdx) ? panelIdx : (ph.panel.includes(S.panel) ? S.panel : ph.panel[0]);
+  drawMap(); renderDetail();
+}
+
+function renderDetail() {
+  const box = $("#detail");
+  if (S.phys == null) return;
+  const ph = NET.phys[S.phys]; const s = S.panel; const sc = S.sc;
+  const kids = [el("h2", {}, ph.name)];
+  const lc = el("div", {class: "lines"}); ph.lines.forEach(c => lc.append(el("span", {class: "lc", style: `background:${lineColor[c]}`}, lineName[c]))); if (ph.transfer) lc.append(el("span", {class: "pill none"}, "轉乘站"));
+  kids.push(lc);
+  if (ph.panel.length > 1) {
+    const tw = el("div", {class: "twins"});
+    kids.push(el("div", {class: "small muted"}, "開放資料把這個實體站拆成多個代碼（進／出站可能記在不同代碼），分別預測："));
+    ph.panel.forEach(si => tw.append(el("button", {"aria-pressed": String(si === s), onclick: () => selectPhys(S.phys, si)}, stations[si])));
+    kids.push(tw);
+  }
+  const thr = sc.thr[s];
+  const dl = el("dl", {class: "kv"});
+  const add = (k, v) => { dl.append(el("dt", {}, k)); const dd = el("dd"); if (v instanceof Node) dd.append(v); else dd.textContent = v; dl.append(dd); };
+  add("擁擠門檻（P95）", `${fmt(thr)} 人次／小時（進＋出）`);
+  add("發布時間 t", tsLabel(S.t0 + S.t * 3.6e6));
+  if (sc.has_pred) {
+    for (const h of [1, 2]) {
+      const k = S.t + h; if (k >= sc.n) continue;
+      const score = scoreAt(s, k, h); const tt = tau(h); const alert = score != null && score >= tt;
+      const wrap = el("span");
+      wrap.append(el("span", {class: "pill " + (alert ? "alert" : "none")}, alert ? "預警" : "未達門檻"), ` 分數 ${score == null ? "—" : score.toFixed(3)}／門檻 ${tt.toFixed(3)}`);
+      const rt = val(S.A.routine, s, k);
+      if (rt != null) wrap.append(" ", el("span", {class: "pill " + (rt ? "routine" : "nonroutine")}, rt ? "例行時段" : "非例行時段"));
+      add(`t+${h}（${hourLabel(S.t0 + k * 3.6e6)}–）`, wrap);
+      add(`　預測進＋出`, `${fmt(totalPred(s, k, h))}（LightGBM-B）`);
+      if (S.reveal) {
+        const lab = val(S.A.label, s, k);
+        const o = lab == null ? null : alert ? (lab ? "tp" : "fa") : (lab ? "miss" : null);
+        const ow = el("span"); ow.append(`${fmt(totalObs(s, k))}`);
+        if (o) ow.append(" ", el("span", {class: "pill " + o}, {tp: "命中", fa: "誤報", miss: "漏報"}[o]));
+        add(`　實際進＋出`, ow);
+      }
+    }
+  } else {
+    add("t 時實際進＋出", `${fmt(totalObs(s, S.t))}（÷門檻 ${totalObs(s, S.t) == null ? "—" : (totalObs(s, S.t) / thr).toFixed(2)}）`);
+    add("預測", "此期間無逐時預測輸出");
+  }
+  kids.push(dl);
+  // view toggle
+  const vt = el("span", {class: "seg"});
+  [["total", "進＋出"], ["e", "進站"], ["x", "出站"]].forEach(([k, lab]) => vt.append(el("button", {"aria-pressed": String(S.view === k), onclick: () => { S.view = k; renderDetail(); }}, lab)));
+  kids.push(el("div", {class: "small muted", style: "margin:2px 0 4px"}, "曲線：", vt));
+  kids.push(chart(s));
+  if (sc.has_pred) kids.push(scoreChart(s));
+  kids.push(stationEvents(s));
+  box.replaceChildren(...kids);
+}
+
+function seriesFor(kind, s, k) {
+  const v = S.view;
+  if (kind === "obs") return v === "total" ? totalObs(s, k) : val(S.A["obs_" + v], s, k);
+  if (kind === "ha") return v === "total" ? totalHA(s, k) : val(S.A["ha_" + v], s, k);
+  if (kind === "pred") return v === "total" ? totalPred(s, k, S.h) : val(S.A[`pred${S.h}_${v}`], s, k);
+  if (kind === "qlo") return v === "total" ? null : val(S.A[`q${S.h}_${v}_lo`], s, k);
+  if (kind === "qhi") return v === "total" ? null : val(S.A[`q${S.h}_${v}_hi`], s, k);
+}
+
+function chart(s) {
+  const W = 520, H = 220, m = {l: 46, r: 10, t: 14, b: 28};
+  const k0 = Math.max(0, S.t - 47), k1 = Math.min(S.sc.n - 1, S.t + 24);
+  const ks = []; for (let k = k0; k <= k1; k++) ks.push(k);
+  const svg = sv("svg", {viewBox: `0 0 ${W} ${H}`, class: "chart", role: "img", "aria-label": "人流曲線"});
+  const ymaxCand = [S.view === "total" ? S.sc.thr[s] : 0];
+  for (const k of ks) { for (const kind of ["obs", "ha", "pred", "qhi"]) { const v = seriesFor(kind, s, k); if (v != null && (kind !== "obs" || knownAt(k))) ymaxCand.push(v); } }
+  const ymax = Math.max(...ymaxCand, 10) * 1.08;
+  const X = k => m.l + (k - k0) / Math.max(1, k1 - k0) * (W - m.l - m.r), Y = v => H - m.b - v / ymax * (H - m.t - m.b);
+  // event shading
+  for (const k of ks) if (val(S.A.evflag, s, k)) svg.append(sv("rect", {x: X(k) - 2, y: m.t, width: Math.max(2, X(k + 1) - X(k)), height: H - m.t - m.b, fill: "#7b5cc4", opacity: 0.12}));
+  // axes / day ticks
+  for (let i = 0; i <= 4; i++) { const v = ymax / 1.08 * i / 4; const y = Y(v); svg.append(sv("line", {x1: m.l, x2: W - m.r, y1: y, y2: y, stroke: "#eceff2"})); const t = sv("text", {x: m.l - 6, y: y + 4, "font-size": 10, fill: "#5d6773", "text-anchor": "end"}); t.textContent = fmt(v); svg.append(t); }
+  for (const k of ks) { const ms = S.t0 + k * 3.6e6; const hr = new Date(ms).getUTCHours(); if (hr === 0 || k === k0) { const x = X(k); svg.append(sv("line", {x1: x, x2: x, y1: m.t, y2: H - m.b, stroke: "#dde1e6"})); const t = sv("text", {x: x + 3, y: H - 10, "font-size": 10, fill: "#5d6773"}); const d = new Date(ms); t.textContent = `${d.getUTCMonth() + 1}/${d.getUTCDate()}（${DOW[d.getUTCDay()]}）`; svg.append(t); } }
+  // quantile band
+  const band = ks.filter(k => k <= S.t + S.h).map(k => [k, seriesFor("qlo", s, k), seriesFor("qhi", s, k)]).filter(r => r[1] != null && r[2] != null);
+  if (band.length > 1) svg.append(sv("path", {d: band.map((r, i) => `${i ? "L" : "M"}${X(r[0])},${Y(r[2])}`).join(" ") + band.slice().reverse().map(r => `L${X(r[0])},${Y(r[1])}`).join(" ") + "Z", fill: "#0a6fc2", opacity: 0.12}));
+  const line = (pts, attrs) => { const segs = []; let cur = []; for (const p of pts) { if (p[1] == null) { if (cur.length) segs.push(cur); cur = []; } else cur.push(p); } if (cur.length) segs.push(cur); for (const sg of segs) svg.append(sv("path", {d: sg.map((p, i) => `${i ? "L" : "M"}${X(p[0])},${Y(p[1])}`).join(" "), fill: "none", ...attrs})); };
+  line(ks.map(k => [k, seriesFor("ha", s, k)]), {stroke: "#9aa5b1", "stroke-width": 1.2, "stroke-dasharray": "2 3"});
+  if (S.view === "total") { const y = Y(S.sc.thr[s]); svg.append(sv("line", {x1: m.l, x2: W - m.r, y1: y, y2: y, stroke: "#d4472f", "stroke-dasharray": "5 4", "stroke-width": 1.2})); }
+  if (S.sc.has_pred) line(ks.filter(k => k <= S.t + S.h).map(k => [k, seriesFor("pred", s, k)]), {stroke: "#0a6fc2", "stroke-width": 1.8});
+  line(ks.filter(knownAt).map(k => [k, seriesFor("obs", s, k)]), {stroke: "#1d232b", "stroke-width": 1.8});
+  // now marker
+  const xn = X(S.t); svg.append(sv("line", {x1: xn, x2: xn, y1: m.t, y2: H - m.b, stroke: "#0a6fc2", "stroke-width": 1.2}));
+  const tn = sv("text", {x: xn + 3, y: m.t + 9, "font-size": 10, fill: "#0a6fc2"}); tn.textContent = "發布時間 t"; svg.append(tn);
+  const wrap = el("div");
+  wrap.append(svg);
+  const lg = el("div", {class: "legend"});
+  lg.innerHTML = `<span><svg width="18" height="6"><line x1="0" y1="3" x2="18" y2="3" stroke="#1d232b" stroke-width="2"/></svg>實際${S.reveal ? "" : "（只到 t）"}</span>` +
+    (S.sc.has_pred ? `<span><svg width="18" height="6"><line x1="0" y1="3" x2="18" y2="3" stroke="#0a6fc2" stroke-width="2"/></svg>LightGBM-B t+${S.h} 預測（只到 t+${S.h}）</span>` : "") +
+    `<span><svg width="18" height="6"><line x1="0" y1="3" x2="18" y2="3" stroke="#9aa5b1" stroke-dasharray="2 3"/></svg>歷史平均（訓練期）</span>` +
+    (S.view === "total" ? `<span><svg width="18" height="6"><line x1="0" y1="3" x2="18" y2="3" stroke="#d4472f" stroke-dasharray="5 4"/></svg>P95 門檻</span>` : "") +
+    `<span><span class="sw" style="background:#7b5cc4;opacity:.35;border-radius:2px"></span>已收錄活動時段</span>` +
+    (S.sc.has_quantile && S.view !== "total" ? `<span><span class="sw" style="background:#0a6fc2;opacity:.25;border-radius:2px"></span>P10–P90 區間（分組 CQR）</span>` : "") +
+    (!S.sc.has_quantile && S.sc.has_pred ? `<span class="muted">未內嵌預測區間</span>` : "");
+  wrap.append(lg);
+  return wrap;
+}
+
+function scoreChart(s) {
+  const W = 520, H = 92, m = {l: 46, r: 10, t: 8, b: 16};
+  const k0 = Math.max(0, S.t - 47), k1 = Math.min(S.sc.n - 1, S.t + 24);
+  const X = k => m.l + (k - k0) / Math.max(1, k1 - k0) * (W - m.l - m.r), Y = v => H - m.b - v * (H - m.t - m.b);
+  const svg = sv("svg", {viewBox: `0 0 ${W} ${H}`, class: "chart", role: "img", "aria-label": "預警分數"});
+  for (const v of [0, 0.5, 1]) { svg.append(sv("line", {x1: m.l, x2: W - m.r, y1: Y(v), y2: Y(v), stroke: "#eceff2"})); const t = sv("text", {x: m.l - 6, y: Y(v) + 3, "font-size": 10, fill: "#5d6773", "text-anchor": "end"}); t.textContent = v; svg.append(t); }
+  const tt = tau(S.h); svg.append(sv("line", {x1: m.l, x2: W - m.r, y1: Y(tt), y2: Y(tt), stroke: "#d4472f", "stroke-dasharray": "5 4"}));
+  const pts = []; for (let k = k0; k <= Math.min(k1, S.t + S.h); k++) { const v = scoreAt(s, k, S.h); if (v != null) pts.push([k, v]); }
+  if (pts.length) svg.append(sv("path", {d: pts.map((p, i) => `${i ? "L" : "M"}${X(p[0])},${Y(p[1])}`).join(" "), fill: "none", stroke: "#b8321e", "stroke-width": 1.5}));
+  for (const [k, v] of pts) if (v >= tt) svg.append(sv("circle", {cx: X(k), cy: Y(v), r: 2.2, fill: "#b8321e"}));
+  if (S.reveal) for (let k = k0; k <= k1; k++) if (val(S.A.label, s, k) === 1) svg.append(sv("rect", {x: X(k) - 1.5, y: H - m.b + 3, width: 3, height: 6, fill: "#1d232b"}));
+  const xn = X(S.t); svg.append(sv("line", {x1: xn, x2: xn, y1: m.t, y2: H - m.b, stroke: "#0a6fc2"}));
+  const wrap = el("div"); wrap.append(svg);
+  const lg = el("div", {class: "legend"});
+  lg.innerHTML = `<span>t+${S.h} 預警分數（以目標時段對齊）</span><span><svg width="18" height="6"><line x1="0" y1="3" x2="18" y2="3" stroke="#d4472f" stroke-dasharray="5 4"/></svg>門檻 τ=${tt.toFixed(3)}</span>${S.reveal ? '<span><span class="sw" style="background:#1d232b;border-radius:1px;width:4px"></span>實際擁擠小時</span>' : ""}`;
+  wrap.append(lg);
+  return wrap;
+}
+
+function stationEvents(s) {
+  const name = stations[s]; const phName = NET.phys[S.phys].name;
+  const evs = S.sc.events.filter(e => e.stations.includes(name) || e.stations.includes(phName));
+  const box = el("div", {style: "margin-top:8px"});
+  box.append(el("div", {class: "small", style: "font-weight:600"}, `此站相關的已收錄活動（${evs.length}）`));
+  if (!evs.length) { box.append(el("div", {class: "small muted"}, "此期間無")); return box; }
+  const ul = el("ul", {class: "small", style: "margin:4px 0;padding-left:18px"});
+  evs.slice(0, 12).forEach(e => ul.append(el("li", {}, `${e.date} ${e.start}${e.end ? "–" + e.end : ""} ${e.name}（${e.venue}${e.scale ? "，約 " + fmt(e.scale) + " 人" : ""}）`)));
+  box.append(ul);
+  return box;
+}
+
+// ---------------------------------------------------------------- lists
+function renderAlertList() {
+  const box = $("#alertList"); const sc = S.sc;
+  if (S.layer === "link" && sc.link) { renderLinkList(box); return; }
+  const rows = stations.map((n, s) => ({s, n, st: stationStatus(s)}));
+  if (sc.has_pred) {
+    const al = rows.filter(r => r.st.alert).sort((a, b) => b.st.score - a.st.score);
+    const nr = al.filter(r => r.st.routine === 0).length;
+    $("#alertListTitle").textContent = `此刻發布的 t+${S.h} 預警：${al.length} 站（例行 ${al.length - nr}／非例行 ${nr}）`;
+    if (!al.length) { box.replaceChildren(el("p", {class: "muted small"}, "此刻沒有車站達到門檻。")); return; }
+    const tb = el("table"); tb.append(el("tr", {}, el("th", {}, "車站"), el("th", {class: "num"}, "分數"), el("th", {class: "num"}, "預測進＋出"), el("th", {class: "num"}, "門檻"), el("th", {}, "類型"), ...(S.reveal ? [el("th", {}, "結果")] : [])));
+    for (const r of al) {
+      const k = r.st.k;
+      const tr = el("tr", {class: "click", onclick: () => selectPhys(physIdx[NET.phys_of_panel[r.s]], r.s)},
+        el("td", {}, r.n), el("td", {class: "num"}, r.st.score.toFixed(3)), el("td", {class: "num"}, fmt(totalPred(r.s, k, S.h))), el("td", {class: "num"}, fmt(sc.thr[r.s])),
+        el("td", {}, el("span", {class: "pill " + (r.st.routine ? "routine" : "nonroutine")}, r.st.routine ? "例行" : "非例行")));
+      if (S.reveal) tr.append(el("td", {}, r.st.outcome && r.st.outcome !== "tn" ? el("span", {class: "pill " + r.st.outcome}, {tp: "命中", fa: "誤報", miss: "漏報"}[r.st.outcome]) : ""));
+      tb.append(tr);
+    }
+    if (S.reveal) {
+      const miss = rows.filter(r => r.st.outcome === "miss");
+      if (miss.length) { tb.append(el("tr", {}, el("td", {colspan: 6, class: "small muted"}, `漏報（實際擁擠但未預警）：${miss.map(r => r.n).join("、")}`))); }
+    }
+    box.replaceChildren(tb);
+  } else {
+    const hot = rows.filter(r => r.st.ratio != null && r.st.ratio >= 0.8).sort((a, b) => b.st.ratio - a.st.ratio);
+    $("#alertListTitle").textContent = `t 時實際接近或超過門檻的車站：${hot.filter(r => r.st.ratio >= 1).length} 站擁擠`;
+    const tb = el("table"); tb.append(el("tr", {}, el("th", {}, "車站"), el("th", {class: "num"}, "實際進＋出"), el("th", {class: "num"}, "門檻"), el("th", {class: "num"}, "比值")));
+    hot.forEach(r => tb.append(el("tr", {class: "click", onclick: () => selectPhys(physIdx[NET.phys_of_panel[r.s]], r.s)}, el("td", {}, r.n), el("td", {class: "num"}, fmt(totalObs(r.s, S.t))), el("td", {class: "num"}, fmt(sc.thr[r.s])), el("td", {class: "num"}, r.st.ratio.toFixed(2)))));
+    box.replaceChildren(hot.length ? tb : el("p", {class: "muted small"}, "此刻沒有車站超過門檻的 80%。"));
+  }
+}
+
+function renderLinkList(box) {
+  const L = S.sc.link; const {get, usePred, k} = linkLoads();
+  const rows = L.links.map((lk, li) => ({lk, v: get(li)})).filter(r => r.v != null).sort((a, b) => b.v - a.v).slice(0, 15);
+  $("#alertListTitle").textContent = `目標時段 ${hourLabel(S.t0 + k * 3.6e6)} 推估負荷最高的 15 個區間（${usePred ? "預測進站量" : "實際進站量"}推估）`;
+  const tb = el("table"); tb.append(el("tr", {}, el("th", {}, "路線"), el("th", {}, "區間"), el("th", {class: "num"}, "推估人次／小時")));
+  rows.forEach(r => tb.append(el("tr", {}, el("td", {}, el("span", {class: "lc", style: `background:${lineColor[r.lk[2]]}`}, lineName[r.lk[2]] || r.lk[2])), el("td", {}, `${r.lk[0]} → ${r.lk[1]}`), el("td", {class: "num"}, fmt(r.v)))));
+  box.replaceChildren(tb, el("p", {class: "tbl-note"}, "推估負荷＝進站量 × 訓練期 OD 機率，依最短路徑指派；不是實際區間計數。"));
+}
+
+function renderEventList() {
+  const box = $("#eventList"); const sc = S.sc;
+  if (S.evtab === "listed") {
+    if (!sc.events.length) { box.replaceChildren(el("p", {class: "muted small"}, "此期間無已收錄活動。")); return; }
+    const tb = el("table"); tb.append(el("tr", {}, el("th", {}, "日期時間"), el("th", {}, "活動"), el("th", {}, "場館（車站）"), el("th", {class: "num"}, "規模")));
+    for (const e of sc.events) {
+      const st = e.stations.find(n => physIdx[n] != null || stations.includes(n));
+      const startH = e.start ? Number(e.start.split(":")[0]) : 18;
+      const kk = Math.round((parseTs(e.date + " 00:00") - S.t0) / 3.6e6) + startH - 2;
+      const tr = el("tr", {class: st ? "click" : "", onclick: () => { if (!st) return; jumpTo(kk); const si = stations.indexOf(st); selectPhys(physIdx[NET.phys_of_panel[si >= 0 ? si : 0]] ?? physIdx[st], si >= 0 ? si : undefined); }},
+        el("td", {}, `${e.date.slice(5)} ${e.start}${e.end ? "–" + e.end : ""}`), el("td", {}, e.name), el("td", {}, `${e.venue}${e.stations.length ? "（" + e.stations.slice(0, 2).join("、") + "）" : ""}`), el("td", {class: "num"}, e.scale ? fmt(e.scale) : "—"));
+      tb.append(tr);
+    }
+    box.replaceChildren(tb);
+  } else {
+    const evs = sc.backtest_events.filter(e => e[3] === 0);
+    const hit = evs.filter(e => e[4] > 0).length;
+    const head = el("p", {class: "tbl-note"}, `回測規則：${sc.has_pred ? "此表為 43_alert_backtest 保存的事件結果（小時 Recall ≥ 0.7 規則）" : "小時 Recall ≥ 0.7（43_alert_backtest 只保存了這條規則的事件明細）"}。非例行事件 ${evs.length} 件，提前預警 ${hit} 件（${pct(evs.length ? hit / evs.length : null)}）。`);
+    const tb = el("table"); tb.append(el("tr", {}, el("th", {}, "開始"), el("th", {}, "車站"), el("th", {class: "num"}, "時數"), el("th", {}, "提前預警")));
+    for (const e of evs.slice(0, 400)) {
+      const [si, k, len, , lead] = e;
+      tb.append(el("tr", {class: "click", onclick: () => { jumpTo(Math.max(0, k - 2)); selectPhys(physIdx[NET.phys_of_panel[si]], si); }},
+        el("td", {}, tsLabel(S.t0 + k * 3.6e6)), el("td", {}, stations[si]), el("td", {class: "num"}, len), el("td", {}, el("span", {class: "pill " + (lead > 0 ? "tp" : "miss")}, lead > 0 ? `提前 ${lead} 小時` : "未提前"))));
+    }
+    box.replaceChildren(head, tb);
+  }
+}
+
+// ---------------------------------------------------------------- time
+function jumpTo(k) { S.t = Math.max(0, Math.min(S.sc.n - 1, k)); $("#slider").value = S.t; renderAll(); }
+function renderTime() {
+  const ms = S.t0 + S.t * 3.6e6; const k = S.t + S.h;
+  const dk = dayKey(ms); const flags = [];
+  if (S.sc.holidays?.includes(dk)) flags.push("假日");
+  if (S.sc.typhoon_days?.includes(dk)) flags.push("颱風停班停課");
+  const tgt = k < S.sc.n ? `${hourLabel(S.t0 + k * 3.6e6)}–${hourLabel(S.t0 + (k + 1) * 3.6e6)}` : "（超出期間）";
+  $("#timelabel").innerHTML = `發布時間 t：<b>${tsLabel(ms)}</b>${flags.length ? "　<span class='pill fa'>" + flags.join("・") + "</span>" : ""}<br><span class="muted">${S.sc.has_pred ? `目標時段（t+${S.h}）：${tgt}；警報在 t 時整點發布` : "此期間無預測：地圖顯示 t 時的實際觀測"}</span>`;
+}
+function renderAll() {
+  renderTime();
+  $("#mapTitle").textContent = S.layer === "link" ? "推估區間負荷" : (S.sc.has_pred ? `路網預警（t+${S.h}，${S.sc.policies[S.policy].label}）` : "路網實際觀測（非預測）");
+  drawMap(); renderAlertList(); renderEventList();
+  if (S.phys != null) renderDetail();
+}
+
+// ---------------------------------------------------------------- model tables
+function renderModels() {
+  const T = DATA.tables; const box = $("#modelTables"); const kids = [];
+  kids.push(el("p", {class: "notice"}, "以下為 v1 結果（測試集 2026-09；事件級回測含 2026-01／02／04／06／07 滾動折）。v2 鎖定後由工作流 J 統一更新；不同口徑的數字不要混在同一張表比較。"));
+  if (T.reg) {
+    kids.push(el("h2", {}, "1. 迴歸：營運時段 MAE、尺度無關指標與 95% 信賴區間"));
+    kids.push(el("p", {class: "tbl-note"}, "營運時段＝目標小時不在 01–05 時；WAPE＝Σ|誤差|÷Σ實際；MASE＝MAE÷訓練期「上週同時段」MAE。信賴區間以測試日為單位重抽 2000 次；ΔMAE＝方法 − LightGBM-B（正值較差），所有方法共用同一組重抽，因此是成對比較。"));
+    const tb = el("table"); tb.append(el("tr", {}, ...["目標", "方法", "MAE（全部）", "MAE（營運）", "95% CI", "WAPE", "MASE", "ΔMAE vs B", "95% CI"].map((h, i) => el("th", {class: i >= 2 ? "num" : ""}, h))));
+    const keep = new Set(["Seasonal Naive", "Historical Average", "LightGBM", "LightGBM-scaled", "LightGBM-B", "LightGBM-B (no weather)", "LightGBM-B (no events)"]);
+    for (const r of T.reg.filter(r => keep.has(r.method))) {
+      const sig = r.dMAE_lo != null && (r.dMAE_lo > 0 || r.dMAE_hi < 0);
+      tb.append(el("tr", {}, el("td", {}, `${r.target === "entries" ? "進站" : "出站"} t+${r.horizon}`), el("td", {}, r.method), el("td", {class: "num"}, fmt(r.MAE_all, 1)), el("td", {class: "num"}, fmt(r.MAE, 1)), el("td", {class: "num"}, `[${fmt(r.MAE_lo, 1)}, ${fmt(r.MAE_hi, 1)}]`), el("td", {class: "num"}, pct(r.WAPE)), el("td", {class: "num"}, fmt(r.MASE, 3)),
+        el("td", {class: "num"}, r.dMAE_vs_B == null ? "—" : fmt(r.dMAE_vs_B, 2) + (sig ? " *" : "")), el("td", {class: "num"}, r.dMAE_lo == null ? "—" : `[${fmt(r.dMAE_lo, 2)}, ${fmt(r.dMAE_hi, 2)}]`)));
+    }
+    kids.push(el("div", {class: "scroll", style: "max-height:420px"}, tb), el("p", {class: "tbl-note"}, "* 信賴區間不含 0。天氣、活動特徵在四個組合的 ΔMAE 區間都包含 0。"));
+  }
+  kids.push(el("h2", {}, "2. 事件級預警回放（擁擠事件＝同站連續擁擠小時）"));
+  kids.push(el("p", {class: "tbl-note"}, "提前偵測率＝在事件開始前就有 t+1 或 t+2 預警的事件比例；非例行＝歷史平均不會超過門檻的事件。誤報／站／日＝不擁擠卻發出預警的目標小時數。門檻都在各折驗證月選定。"));
+  const tb2 = el("table"); tb2.append(el("tr", {}, ...["測試月", "規則", "事件數", "提前偵測率", "非例行事件", "非例行偵測率", "平均提前（h）", "誤報／站／日", "小時 Precision"].map((h, i) => el("th", {class: i >= 2 ? "num" : ""}, h))));
+  for (const r of T.backtest) tb2.append(el("tr", {}, el("td", {}, r.period), el("td", {}, r.policy), el("td", {class: "num"}, fmt(r.n_events)), el("td", {class: "num"}, pct(r.prewarn_rate)), el("td", {class: "num"}, fmt(r.n_nonroutine)), el("td", {class: "num"}, pct(r.prewarn_nonroutine)), el("td", {class: "num"}, fmt(r.mean_lead_h, 2)), el("td", {class: "num"}, fmt(r.fa_per_station_day, 3)), el("td", {class: "num"}, fmt(r.hour_precision, 3))));
+  kids.push(el("div", {class: "scroll", style: "max-height:420px"}, tb2));
+  if (T.clf_alert_load) {
+    kids.push(el("h2", {}, "3. 全網每日預警負擔"));
+    kids.push(el("p", {class: "tbl-note"}, "全網 122 站合計：每天的預警小時、誤報小時（中位數／P90／最大）與例行預警占比。預警段＝同站連續的預警小時。"));
+    const cols = Object.keys(T.clf_alert_load[0]);
+    const want = ["period", "policy", "alert_hours_per_day", "fa_hours_per_day", "fa_hours_day_median", "fa_hours_day_p90", "fa_hours_day_max", "episode_precision", "routine_alert_share", "nonroutine_precision", "nonroutine_recall"].filter(c => cols.includes(c));
+    const use = want.length >= 4 ? want : cols;
+    const tb3 = el("table"); tb3.append(el("tr", {}, ...use.map(c => el("th", {class: typeof T.clf_alert_load[0][c] === "number" ? "num" : ""}, COLS[c] || c))));
+    for (const r of T.clf_alert_load) tb3.append(el("tr", {}, ...use.map(c => el("td", {class: typeof r[c] === "number" ? "num" : ""}, cell(c, r[c])))));
+    kids.push(el("div", {class: "scroll"}, tb3));
+  }
+  if (T.clf_nonroutine) {
+    kids.push(el("h2", {}, "4. 小時層級：例行與非例行子集（t+1，2026-09）"));
+    kids.push(el("p", {class: "tbl-note"}, "同一門檻下拆成兩個子集計分：例行尖峰靠歷史平均就能抓到，非例行擁擠才是模型真正要貢獻的部分。"));
+    const cols = Object.keys(T.clf_nonroutine[0]);
+    const tb4 = el("table"); tb4.append(el("tr", {}, ...cols.map(c => el("th", {class: typeof T.clf_nonroutine[0][c] === "number" ? "num" : ""}, COLS[c] || c))));
+    for (const r of T.clf_nonroutine) tb4.append(el("tr", {}, ...cols.map(c => el("td", {class: typeof r[c] === "number" ? "num" : ""}, cell(c, r[c])))));
+    kids.push(el("div", {class: "scroll"}, tb4));
+  }
+  box.replaceChildren(...kids);
+}
+
+// ---------------------------------------------------------------- wiring
+function init() {
+  $("#buildmeta").textContent = `資料版本 ${DATA.meta.version} · git ${DATA.meta.git} · 產生於 ${DATA.meta.built}`;
+  $("#scenario").replaceChildren(...DATA.scenarios.map((s, i) => el("option", {value: i}, s.label)));
+  $("#stlist").replaceChildren(...NET.phys.filter(p => p.panel.length).map(p => el("option", {value: p.name})).concat(stations.filter(n => !physIdx[n] && physIdx[n] !== 0).map(n => el("option", {value: n}))));
+  $("#scenario").addEventListener("change", e => loadScenario(+e.target.value));
+  $("#policy").addEventListener("change", e => { S.policy = +e.target.value; renderAll(); });
+  $("#layer").addEventListener("change", e => { S.layer = e.target.value; renderAll(); });
+  $("#reveal").addEventListener("change", e => { S.reveal = e.target.checked; renderAll(); });
+  document.querySelectorAll("#horizon button").forEach(b => b.addEventListener("click", () => { S.h = +b.dataset.h; document.querySelectorAll("#horizon button").forEach(x => x.setAttribute("aria-pressed", String(x === b))); renderAll(); }));
+  document.querySelectorAll("#evtab button").forEach(b => b.addEventListener("click", () => { S.evtab = b.dataset.k; document.querySelectorAll("#evtab button").forEach(x => x.setAttribute("aria-pressed", String(x === b))); renderEventList(); }));
+  $("#slider").addEventListener("input", e => { S.t = +e.target.value; renderAll(); });
+  $("#tPrev").addEventListener("click", () => jumpTo(S.t - 1));
+  $("#tNext").addEventListener("click", () => jumpTo(S.t + 1));
+  $("#tPrevDay").addEventListener("click", () => jumpTo(S.t - 24));
+  $("#tNextDay").addEventListener("click", () => jumpTo(S.t + 24));
+  $("#tStart").addEventListener("click", () => jumpTo(0));
+  const togglePlay = () => { if (S.playing) { clearInterval(S.playing); S.playing = null; $("#tPlay").textContent = "▶"; } else { S.playing = setInterval(() => { if (S.t >= S.sc.n - 1) togglePlay(); else jumpTo(S.t + 1); }, 650); $("#tPlay").textContent = "⏸"; } };
+  $("#tPlay").addEventListener("click", togglePlay);
+  document.addEventListener("keydown", e => { if (e.target.tagName === "INPUT" && e.target.type !== "range" || e.target.tagName === "SELECT") return; if (e.key === "ArrowLeft") { e.preventDefault(); jumpTo(S.t - 1); } else if (e.key === "ArrowRight") { e.preventDefault(); jumpTo(S.t + 1); } else if (e.key === " " && e.target.tagName !== "BUTTON") { e.preventDefault(); togglePlay(); } });
+  $("#search").addEventListener("change", e => { const v = e.target.value.trim(); if (physIdx[v] != null) selectPhys(physIdx[v]); else { const si = stations.indexOf(v); if (si >= 0) selectPhys(physIdx[NET.phys_of_panel[si]], si); } });
+  document.querySelectorAll("nav.tabs button").forEach(b => b.addEventListener("click", () => { document.querySelectorAll("nav.tabs button").forEach(x => x.setAttribute("aria-selected", String(x === b))); document.querySelectorAll(".tab").forEach(t => t.classList.toggle("active", t.id === "tab-" + b.dataset.tab)); }));
+  renderModels();
+  if (typeof DecompressionStream === "undefined") { $("#loading").textContent = "此瀏覽器不支援 DecompressionStream，請改用新版 Chrome、Edge、Firefox 或 Safari 開啟。"; return; }
+  loadScenario(0).then(() => selectPhys(physIdx["台北車站"]));
+}
+init();
+</script>
+</body>
+</html>
