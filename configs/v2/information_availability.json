@@ -1,0 +1,31 @@
+{
+  "weather_observation": {
+    "path": "data/external/weather_hourly.csv",
+    "release_timestamp": null,
+    "deployable_rule": "only observations with observation ts <= origin_ts",
+    "target_hour_usage": "oracle only"
+  },
+  "weather_forecast": {
+    "path": "data/external/weather_forecast_hourly.csv",
+    "release_timestamp": null,
+    "status": "unknown_release_time",
+    "deployable": false,
+    "fallback": "past_only"
+  },
+  "events": {
+    "path": "data/external/events.csv",
+    "release_timestamp": null,
+    "status": "unknown_release_time",
+    "deployable": false,
+    "rule": "do not treat attendance or schedule as known unless published_at is supplied"
+  },
+  "typhoon": {
+    "path": "data/processed/v2/typhoon_release_times.csv",
+    "rule": "known only when released_at <= origin_ts; blanks remain unknown"
+  },
+  "od": {
+    "fit_cutoff": "2026-07-31 23:00:00+08:00",
+    "fit_scope": "training only",
+    "modes": ["full_oracle", "delayed_1h", "delayed_2h", "entries_only"]
+  }
+}

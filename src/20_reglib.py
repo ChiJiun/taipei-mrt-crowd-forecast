@@ -20,7 +20,8 @@ import pandas as pd
 sys.path.insert(0, str(Path(__file__).parent))
 from config import (EXTERNAL, RAIN_MM, TEST_END, TEST_START, TRAIN_END, VALID_END,  # noqa: E402,F401
                     VALID_START)
-from features import feature_columns, load_calendar, load_events, load_weather, make_features  # noqa: E402
+from features import (classify_daytype, feature_columns, load_calendar, load_events,  # noqa: E402
+                      load_weather, make_features)
 
 LGB_PARAMS = dict(learning_rate=0.05, num_leaves=127, min_data_in_leaf=100, feature_fraction=0.8,
                   bagging_fraction=0.8, bagging_freq=1, lambda_l2=1.0, verbose=-1, num_threads=0, seed=42)
@@ -36,21 +37,15 @@ ALWAYS_DROP = {"n_points"}  # bookkeeping columns of the weather file, not featu
 B_ONLY = set()  # filled by add_features (names of the B-specific columns)
 
 
-def _daytype(ts: pd.Series, cal: pd.DataFrame) -> np.ndarray:
-    """0 = workday, 1 = Saturday (non-holiday-block), 2 = Sunday / holiday."""
-    d = ts.dt.normalize()
-    hol = d.map(cal["is_holiday"]).fillna(False).astype(bool).to_numpy()
-    mk = d.map(cal["is_makeup_workday"]).fillna(False).astype(bool).to_numpy()
-    dow = ts.dt.dayofweek.to_numpy()
-    out = np.zeros(len(ts), dtype="int8")
-    out[(dow == 5) & ~mk] = 1
-    out[(dow == 6) & ~mk] = 2
-    out[hol] = 2
-    out[mk] = 0
-    return out
+def _daytype(ts: pd.Series, cal: pd.DataFrame, mode: str = "legacy") -> np.ndarray:
+    """Shared day type; legacy remains the default for exact v1 reproduction."""
+    if mode not in {"legacy", "v2"}:
+        raise ValueError("daytype mode must be 'legacy' or 'v2'")
+    return classify_daytype(ts, cal, legacy=(mode == "legacy"))
 
 
-def profile_table(panel: pd.DataFrame, target: str, hist_end, hist_start=None) -> pd.DataFrame:
+def profile_table(panel: pd.DataFrame, target: str, hist_end, hist_start=None,
+                  daytype_mode: str = "legacy") -> pd.DataFrame:
     """Mean of target by station x hol(0/1) x hour and station x daytype x hour using ts <= hist_end."""
     cal = load_calendar().set_index("date")
     m = panel["ts"] <= pd.Timestamp(hist_end)
@@ -59,25 +54,25 @@ def profile_table(panel: pd.DataFrame, target: str, hist_end, hist_start=None) -
     p = panel.loc[m]
     df = pd.DataFrame({"station": p["station"], "hour": p["ts"].dt.hour.astype("int8"),
                        "is_holiday": p["ts"].dt.normalize().map(cal["is_holiday"]).fillna(False).astype("int8"),
-                       "daytype": _daytype(p["ts"], cal), "v": p[target].astype(float)})
+                       "daytype": _daytype(p["ts"], cal, daytype_mode), "v": p[target].astype(float)})
     ha = df.groupby(["station", "is_holiday", "hour"], observed=True)["v"].mean().rename("hist_avg").reset_index()
     hd = df.groupby(["station", "daytype", "hour"], observed=True)["v"].mean().rename("hist_dt").reset_index()
     return ha, hd
 
 
 def add_features(fr: pd.DataFrame, panel: pd.DataFrame, target: str, h: int, hist_end=TRAIN_END,
-                 hist_start=None) -> pd.DataFrame:
+                 hist_start=None, daytype_mode: str = "legacy") -> pd.DataFrame:
     """Recompute hist_avg with `hist_end` and add B features. Returns a new frame (same row order)."""
     cal = load_calendar().set_index("date")
-    ha, hd = profile_table(panel, target, hist_end, hist_start)
+    ha, hd = profile_table(panel, target, hist_end, hist_start, daytype_mode)
     fr = fr.drop(columns=["hist_avg"]).reset_index(drop=True)
     n = len(fr)
-    fr["daytype"] = _daytype(fr["ts_target"], cal)
+    fr["daytype"] = _daytype(fr["ts_target"], cal, daytype_mode)
     fr = fr.merge(ha, on=["station", "is_holiday", "hour"], how="left")
     fr = fr.merge(hd, on=["station", "daytype", "hour"], how="left")
     # profile at origin hour t (to measure the current anomaly)
     o = pd.DataFrame({"station": fr["station"], "hour": fr["ts"].dt.hour.astype("int8"),
-                      "daytype": _daytype(fr["ts"], cal)})
+                      "daytype": _daytype(fr["ts"], cal, daytype_mode)})
     o = o.merge(hd.rename(columns={"hist_dt": "hist_dt_origin"}), on=["station", "daytype", "hour"], how="left")
     fr["hist_dt_origin"] = o["hist_dt_origin"].to_numpy()
     assert len(fr) == n
@@ -122,9 +117,9 @@ def typhoon_dates():
 
 
 def build(panel: pd.DataFrame, target: str, h: int, weather="auto", events="auto", hist_end=TRAIN_END,
-          hist_start=None) -> pd.DataFrame:
+          hist_start=None, daytype_mode: str = "legacy") -> pd.DataFrame:
     fr = make_features(panel, target=target, horizon=h, weather=weather, events=events)
-    return add_features(fr, panel, target, h, hist_end, hist_start)
+    return add_features(fr, panel, target, h, hist_end, hist_start, daytype_mode)
 
 
 def split(fr: pd.DataFrame, train_end=TRAIN_END, valid=(VALID_START, VALID_END), test=(TEST_START, TEST_END),

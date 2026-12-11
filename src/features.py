@@ -27,6 +27,56 @@ def load_calendar() -> pd.DataFrame:
     return cal
 
 
+DAYTYPE_WORKDAY = 0
+DAYTYPE_SATURDAY = 1
+DAYTYPE_SUNDAY_OR_HOLIDAY = 2
+
+
+def classify_daytype(ts: pd.Series, calendar: pd.DataFrame, *, legacy: bool = False) -> np.ndarray:
+    """Classify timestamps into one shared three-class calendar convention.
+
+    ``0`` is a workday (including a make-up workday), ``1`` is an ordinary
+    Saturday, and ``2`` is Sunday or a named/special holiday.  The calendar's
+    ``is_holiday`` flag includes ordinary Saturdays, so it cannot by itself
+    distinguish classes 1 and 2.  A Saturday inside the Lunar New Year holiday
+    block (a run of consecutive holidays containing a day named 春節 or 除夕)
+    is also class 2, even when that Saturday itself has no holiday name.
+    ``legacy=True`` reproduces the old v1 overwrite behaviour in which every
+    holiday-flagged Saturday became class 2.
+    """
+    cal = calendar.copy()
+    if "date" in cal.columns:
+        cal = cal.set_index("date")
+    cal.index = pd.to_datetime(cal.index).normalize()
+    cal = cal.sort_index()
+    dates = pd.to_datetime(ts).dt.normalize()
+    dow = pd.to_datetime(ts).dt.dayofweek.to_numpy()
+    holiday = dates.map(cal["is_holiday"]).fillna(False).astype(bool).to_numpy()
+    makeup = dates.map(cal["is_makeup_workday"]).fillna(False).astype(bool).to_numpy()
+    if "holiday_name" in cal:
+        cal_names = cal["holiday_name"].fillna("").astype(str).str.strip()
+        named_holiday = dates.map(cal_names).fillna("").ne("").to_numpy()
+        # Lunar New Year block: consecutive calendar days with is_holiday that
+        # contain a day named 春節／除夕 (unnamed Saturdays inside it count as holidays).
+        cal_hol = cal["is_holiday"].fillna(False).astype(bool)
+        gap = cal.index.to_series().diff().ne(pd.Timedelta(days=1))
+        block = (cal_hol.ne(cal_hol.shift()) | gap).cumsum()
+        is_lny_day = cal_hol & cal_names.str.contains("春節|除夕", regex=True)
+        lny_block = cal_hol & is_lny_day.groupby(block).transform("any")
+        in_lny_block = dates.map(lny_block).fillna(False).astype(bool).to_numpy()
+    else:
+        named_holiday = np.zeros(len(dates), dtype=bool)
+        in_lny_block = np.zeros(len(dates), dtype=bool)
+
+    out = np.full(len(dates), DAYTYPE_WORKDAY, dtype="int8")
+    out[(dow == 5) & ~makeup] = DAYTYPE_SATURDAY
+    out[(dow == 6) & ~makeup] = DAYTYPE_SUNDAY_OR_HOLIDAY
+    special = holiday if legacy else holiday & ((dow != 5) | named_holiday | in_lny_block)
+    out[special] = DAYTYPE_SUNDAY_OR_HOLIDAY
+    out[makeup] = DAYTYPE_WORKDAY
+    return out
+
+
 def load_weather(kind: str = "obs") -> pd.DataFrame | None:
     """Hourly Taipei weather. kind='obs' -> weather_hourly.csv, 'forecast' -> weather_forecast_hourly.csv.
     Expected columns: ts, temp, precip, rh (+ optional extras). Returns None if not yet available."""

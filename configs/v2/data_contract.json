@@ -1,0 +1,30 @@
+{
+  "contract_version": "v2-F-3",
+  "panel_version": "panel_station_hour@main-afd5c74",
+  "base_git_sha": "afd5c74da3d92d5bd45b57567d6b8947b01d7255",
+  "prediction_key": ["station_id", "origin_ts", "horizon", "direction"],
+  "horizons": [1, 2],
+  "directions": ["entries", "exits"],
+  "target_time_splits": {
+    "train_end": "2026-07-31 23:00:00+08:00",
+    "validation_start": "2026-08-01 00:00:00+08:00",
+    "validation_end": "2026-08-31 23:00:00+08:00",
+    "test_start": "2026-09-01 00:00:00+08:00",
+    "test_end": "2026-09-30 23:00:00+08:00"
+  },
+  "test_policy": "locked; only J may load target values after results/v2/locked_manifest.json is frozen",
+  "model_io_policy": "train/validation panel is filtered before feature construction; 2026-09 is excluded",
+  "fit_cutoff_policy": "all main-study fit artifacts reject cutoffs after 2026-07-31 23:00 Asia/Taipei",
+  "daytype": {"0": "workday_or_makeup", "1": "ordinary_saturday", "2": "sunday_or_special_holiday"},
+  "service_hours": {"excluded_target_hours": [1, 2, 3, 4, 5], "source": "main PR #27 (src/metrics.py)"},
+  "information_modes": ["past_only", "deployable_asof", "oracle"],
+  "od_modes": ["full_oracle", "delayed_1h", "delayed_2h", "entries_only"],
+  "station_views": {
+    "v1_compatible": "122 panel names, no v1 result overwrite",
+    "v2_masked": "122 panel names with fixed direction mask",
+    "physical": "118 verified network nodes; supplementary only"
+  },
+  "joint_origin_policy": "freeze the model-independent cohort before scoring; 743 validation origins for joint h1/h2 with the 24-hour lookback, before service-hour filtering",
+  "crowd_threshold_policy": "v2 total thresholds are estimated only for stations with entries_valid and exits_valid",
+  "formal_output_owner": "J"
+}
