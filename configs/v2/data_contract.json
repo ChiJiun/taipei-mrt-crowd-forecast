@@ -1,5 +1,5 @@
 {
-  "contract_version": "v2-F-2",
+  "contract_version": "v2-F-3",
   "panel_version": "panel_station_hour@main-afd5c74",
   "base_git_sha": "afd5c74da3d92d5bd45b57567d6b8947b01d7255",
   "prediction_key": ["station_id", "origin_ts", "horizon", "direction"],

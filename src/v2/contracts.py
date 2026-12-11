@@ -10,6 +10,9 @@ from typing import Iterable
 import numpy as np
 import pandas as pd
 
+_CONFIG_PATH = Path(__file__).resolve().parents[2] / "configs" / "v2" / "data_contract.json"
+CONTRACT_VERSION = json.loads(_CONFIG_PATH.read_text(encoding="utf-8"))["contract_version"]
+
 TRAIN_END = pd.Timestamp("2026-07-31 23:00")
 VALID_START = pd.Timestamp("2026-08-01 00:00")
 VALID_END = pd.Timestamp("2026-08-31 23:00")
@@ -23,7 +26,7 @@ PREDICTION_COLUMNS = (
 )
 RUN_METADATA_COLUMNS = (
     "run_id", "stage", "model_id", "graph", "seed", "horizon", "direction",
-    "split", "data_version", "information_mode", "fit_cutoff", "git_sha",
+    "split", "data_version", "contract_version", "information_mode", "fit_cutoff", "git_sha",
     "config_hash", "runtime_seconds", "artifact_path",
 )
 
@@ -175,6 +178,9 @@ def validate_run_metadata(metadata: dict) -> None:
     missing = set(RUN_METADATA_COLUMNS) - set(metadata)
     if missing:
         raise ContractError(f"run metadata missing fields: {sorted(missing)}")
+    version = metadata["contract_version"]
+    if not isinstance(version, str) or not version.strip():
+        raise ContractError("run metadata must record its contract_version")
     if metadata["stage"] == "final" and metadata["split"] != "test":
         raise ContractError("final stage is reserved for the locked test split")
 

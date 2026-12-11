@@ -5,6 +5,8 @@ import hashlib
 import json
 from pathlib import Path
 
+from .contracts import CONTRACT_VERSION
+
 
 def file_sha256(path: Path) -> str:
     h = hashlib.sha256()
@@ -16,10 +18,11 @@ def file_sha256(path: Path) -> str:
 
 def cache_key(*, data_hash: str, fit_cutoff: str, horizon: int, graph: str,
               feature_set: str, weather_mode: str, mask_version: str,
-              code_version: str) -> str:
+              code_version: str, contract_version: str = CONTRACT_VERSION) -> str:
     payload = dict(data_hash=data_hash, fit_cutoff=fit_cutoff, horizon=horizon, graph=graph,
                    feature_set=feature_set, weather_mode=weather_mode,
-                   mask_version=mask_version, code_version=code_version)
+                   mask_version=mask_version, code_version=code_version,
+                   contract_version=contract_version)
     return hashlib.sha256(json.dumps(payload, sort_keys=True).encode()).hexdigest()[:20]
 
 

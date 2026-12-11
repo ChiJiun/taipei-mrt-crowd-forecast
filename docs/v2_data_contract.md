@@ -40,7 +40,9 @@ The v2 total-flow crowd threshold is defined only where both directions are vali
 
 F owns these contracts and transformations. G owns model-specific feature selection and must call the OD/spatial mode before fitting; H1 owns model consumption of `x_observed_mask`, fixed target masks, and `known_future`; I consumes only exported prediction rows. This F change does not train G/H, choose a feature mode, or claim that a future-known source is deployable when its release time is unknown.
 
-Quick, validation, and backtest runs write only below their own `results/v2/<stage>/<run_id>` and `data/interim/v2/{quick|formal}` locations. F/G/H cannot write `results/v2/final`; J owns it. Cache keys include data hash, fit cutoff, horizon, graph and feature settings, weather mode, mask version, and code version.
+Quick, validation, and backtest runs write only below their own `results/v2/<stage>/<run_id>` and `data/interim/v2/{quick|formal}` locations. F/G/H cannot write `results/v2/final`; J owns it. Cache keys include data hash, fit cutoff, horizon, graph and feature settings, weather mode, mask version, code version, and the data contract version from `configs/v2/data_contract.json`.
+
+`v2-F-3` identifies the Lunar New Year Saturday classification and the target-relative seasonal lag fix. Set run metadata's `contract_version` to `v2.contracts.CONTRACT_VERSION` for new runs. Regenerate features produced under the earlier contract before using them in a v2-F-3 comparison.
 
 The evaluator uses PR #27's service mask and metric functions from `src/metrics.py`: target hours 01–05 are excluded, and hour 00 is retained. MASE scales use only eligible stations and training hours, with the same 168-hour seasonal naïve definition. Preserve separate results for v1 PR #14 and any later v2 Link Load run; the observed-input estimate is “actual-entry-imputed load.”
 

@@ -16,8 +16,9 @@ from features import classify_daytype  # noqa: E402
 from v2.availability import asof_information_join  # noqa: E402
 from v2.cache import cache_directory, cache_key  # noqa: E402
 from v2.common_input import build_sequence_input, build_tabular_input  # noqa: E402
-from v2.contracts import (ContractError, PREDICTION_COLUMNS, RunPaths, masked_mae,  # noqa: E402
-                          select_split, validate_panel, validate_prediction_schema)
+from v2.contracts import (CONTRACT_VERSION, RUN_METADATA_COLUMNS, ContractError,  # noqa: E402
+                          PREDICTION_COLUMNS, RunPaths, masked_mae, select_split, validate_panel,
+                          validate_prediction_schema, validate_run_metadata)
 from v2.evaluation import service_mask  # noqa: E402
 from v2.future_covariates import build_known_future_covariates  # noqa: E402
 from v2.fitting import fit_crowd_thresholds, fit_standardizer  # noqa: E402
@@ -323,6 +324,21 @@ class MappingGraphOutputTests(unittest.TestCase):
             RunPaths(ROOT, "final", "forbidden").directory()
         frame = pd.DataFrame({"hour": range(24)})
         self.assertEqual(np.flatnonzero(~service_mask(frame)).tolist(), [1, 2, 3, 4, 5])
+
+    def test_contract_version_separates_cache_keys_and_is_recorded_per_run(self):
+        settings = dict(data_hash="a", fit_cutoff="2026-07-31", horizon=1, graph="physical",
+                        feature_set="g0", weather_mode="past_only", mask_version="1", code_version="x")
+        self.assertEqual(CONTRACT_VERSION, "v2-F-3")
+        self.assertEqual(cache_key(**settings), cache_key(**settings, contract_version=CONTRACT_VERSION))
+        self.assertNotEqual(cache_key(**settings), cache_key(**settings, contract_version="v2-F-2"))
+        metadata = dict.fromkeys(RUN_METADATA_COLUMNS)
+        metadata.update(stage="validation", split="validation", contract_version=CONTRACT_VERSION)
+        validate_run_metadata(metadata)
+        with self.assertRaisesRegex(ContractError, "contract_version"):
+            validate_run_metadata({**metadata, "contract_version": ""})
+        metadata.pop("contract_version")
+        with self.assertRaisesRegex(ContractError, "contract_version"):
+            validate_run_metadata(metadata)
 
     def test_od_modes(self):
         frame = pd.DataFrame({"origin_ts": pd.to_datetime(["2026-08-01 10:00"])})
