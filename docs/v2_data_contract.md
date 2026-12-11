@@ -10,7 +10,7 @@ All splits use `target_ts`, never origin time: train ends 2026-07-31 23:00, vali
 
 ## Calendar and information availability
 
-The shared v2 day type is: 0 workday or make-up workday; 1 ordinary Saturday; 2 Sunday or named/special holiday. `features.classify_daytype` is authoritative. The old Saturday overwrite is still available with `legacy=True`, and v1 `20_reglib.build` defaults to legacy for exact reproduction.
+The shared v2 day type is: 0 workday or make-up workday; 1 ordinary Saturday; 2 Sunday, named/special holiday, or a Saturday inside the Lunar New Year holiday block (a run of consecutive holidays containing a day named 春節 or 除夕, e.g. 2026-02-14 and 2026-02-21). Saturdays of other long weekends without their own holiday name stay class 1. `features.classify_daytype` is authoritative. The old Saturday overwrite is still available with `legacy=True`, and v1 `20_reglib.build` defaults to legacy for exact reproduction.
 
 `past_only` omits all target-hour weather columns, including issued forecasts. `deployable_asof` accepts target-hour forecasts with a verified publication timestamp at or before the forecast origin. Target-hour weather observations and historical forecasts without issuance timestamps require explicit `oracle` mode. Events and typhoon closures in the two conservative modes require a verifiable publication time. The committed forecast and event files lack issuance timestamps, and only three committed typhoon records document an exact announcement time.
 

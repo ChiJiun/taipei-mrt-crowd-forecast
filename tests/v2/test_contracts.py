@@ -66,6 +66,16 @@ class CalendarAndAvailabilityTests(unittest.TestCase):
         self.assertEqual(classify_daytype(ts, cal).tolist(), [1, 2, 2, 0, 0])
         self.assertEqual(classify_daytype(ts.iloc[:1], cal, legacy=True).tolist(), [2])
 
+    def test_lunar_new_year_saturdays_are_holidays(self):
+        cal = pd.read_csv(ROOT / "data" / "external" / "calendar.csv", parse_dates=["date"])
+        # Unnamed Saturdays inside the Lunar New Year blocks -> 2; Saturdays of other
+        # long weekends without a holiday name (Qingming, Mid-Autumn) stay ordinary -> 1.
+        lny = pd.Series(pd.to_datetime(["2025-01-25", "2025-02-01", "2026-02-14", "2026-02-21"]))
+        other = pd.Series(pd.to_datetime(["2025-04-05", "2026-09-26", "2026-01-31", "2026-02-07"]))
+        self.assertEqual(classify_daytype(lny, cal).tolist(), [2, 2, 2, 2])
+        self.assertEqual(classify_daytype(other, cal).tolist(), [1, 1, 1, 1])
+        self.assertEqual(classify_daytype(lny, cal, legacy=True).tolist(), [2, 2, 2, 2])
+
     def test_asof_masks_unknown_and_future_release(self):
         rows = pd.DataFrame({
             "origin_ts": pd.to_datetime(["2026-08-01 10:00"] * 3),
