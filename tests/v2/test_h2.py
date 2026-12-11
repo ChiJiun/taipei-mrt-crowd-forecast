@@ -1,0 +1,145 @@
+"""H6/H7 Graph WaveNet CPU, graph, mask and checkpoint regression tests."""
+from __future__ import annotations
+
+import json
+from pathlib import Path
+import sys
+import tempfile
+import unittest
+
+import numpy as np
+try:
+    import torch
+except ModuleNotFoundError as exc:
+    if exc.name != "torch":
+        raise
+    raise unittest.SkipTest("H2 tests require PyTorch") from exc
+
+ROOT = Path(__file__).resolve().parents[2]
+sys.path.insert(0, str(ROOT / "src"))
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+
+from test_contracts import synthetic_calendar, synthetic_mapping, synthetic_panel
+from v2.contracts import ContractError, RunPaths
+from v2.h1.data import prepare_data
+from v2.h1.trainer import TrainConfig, fit, masked_loss, restore_model
+from v2.h2.graphs import SUPPORT_COUNT, AdaptiveGraph, FixedODGraph, bidirectional_supports
+from v2.h2.models import GraphWaveNet
+from v2.h2.run import persist_graph_artifacts
+
+
+class H2Tests(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        torch.set_num_threads(2)
+        cls.data = prepare_data(
+            synthetic_panel(start="2026-07-20", periods=320),
+            synthetic_mapping(), synthetic_calendar(), panel_version="synthetic",
+        )
+        cls.fixed = torch.tensor([[0.75, 0.25], [0.60, 0.40]], dtype=torch.float32)
+
+    def factory(self, model_id: str):
+        return lambda: GraphWaveNet(
+            self.data.feature_sizes, 8, nodes=len(self.data.station_order),
+            fixed_adjacency=self.fixed if model_id == "H6" else None,
+            adaptive=model_id == "H7", residual_channels=4, skip_channels=8,
+            diffusion_order=2, embedding_dim=3, dropout=0,
+        )
+
+    def test_bidirectional_supports_and_graph_modes(self):
+        supports = bidirectional_supports(self.fixed)
+        self.assertEqual(tuple(supports.shape), (SUPPORT_COUNT, 2, 2))
+        torch.testing.assert_close(supports.sum(dim=-1), torch.ones((2, 2)))
+        torch.testing.assert_close(supports[0], self.fixed)
+        expected_backward = self.fixed.T / self.fixed.T.sum(dim=-1, keepdim=True)
+        torch.testing.assert_close(supports[1], expected_backward)
+        self.assertEqual(tuple(FixedODGraph(self.fixed).supports().shape), (2, 2, 2))
+        adaptive = AdaptiveGraph(2, 3)
+        self.assertEqual(tuple(adaptive.supports().shape), (2, 2, 2))
+        torch.testing.assert_close(adaptive.adjacency().sum(dim=-1), torch.ones(2))
+        with self.assertRaisesRegex(ContractError, "empty receiver"):
+            bidirectional_supports(torch.tensor([[1., 0.], [0., 0.]]))
+
+    def test_both_graphs_shape_gradients_and_mask(self):
+        history, decoder, target = (tensor[:2] for tensor in self.data.train.tensors.tensors)
+        invalid_station = int(torch.where(~self.data.valid_mask)[0][0])
+        invalid_direction = int(torch.where(~self.data.valid_mask)[1][0])
+        for model_id in ("H6", "H7"):
+            with self.subTest(model_id=model_id):
+                model = self.factory(model_id)()
+                output = model(history, decoder, self.data.static)
+                self.assertEqual(output.shape, target.shape)
+                output.retain_grad()
+                loss = masked_loss(output, target, self.data.valid_mask)
+                loss.backward()
+                gradients = [parameter.grad for parameter in model.parameters()]
+                self.assertTrue(all(value is not None and torch.isfinite(value).all()
+                                    for value in gradients))
+                self.assertGreater(sum(float(value.abs().sum()) for value in gradients), 0)
+                self.assertEqual(
+                    output.grad[:, :, invalid_station, invalid_direction].abs().sum().item(), 0
+                )
+
+    def test_same_core_architecture_and_station_axis_guard(self):
+        fixed = self.factory("H6")()
+        adaptive = self.factory("H7")()
+        fixed_shapes = {name: value.shape for name, value in fixed.named_parameters()
+                        if not name.startswith("graph.")}
+        adaptive_shapes = {name: value.shape for name, value in adaptive.named_parameters()
+                           if not name.startswith("graph.")}
+        self.assertEqual(fixed_shapes, adaptive_shapes)
+        graph_parameters = sum(value.numel() for name, value in adaptive.named_parameters()
+                               if name.startswith("graph."))
+        self.assertEqual(graph_parameters, 2 * len(self.data.station_order) * 3)
+        history, decoder, _ = self.data.train.tensors.tensors
+        with self.assertRaisesRegex(ContractError, "station axis"):
+            fixed(history[:1, :, :1], decoder[:1, :, :1], self.data.static[:1])
+        with self.assertRaisesRegex(ContractError, "station order"):
+            GraphWaveNet(self.data.feature_sizes, 8, nodes=3, fixed_adjacency=self.fixed)
+
+    def test_checkpoint_restore_and_station_order_artifacts_for_both_graphs(self):
+        config = TrainConfig(batch_size=4, epochs=1, patience=1)
+        with tempfile.TemporaryDirectory() as temporary:
+            base = Path(temporary)
+            for model_id in ("H6", "H7"):
+                with self.subTest(model_id=model_id):
+                    run_id = f"h2-test-{model_id.lower()}"
+                    output = RunPaths(base, "quick", run_id).directory()
+                    factory = self.factory(model_id)
+                    summary = fit(
+                        factory, self.data, config, model_id=model_id,
+                        graph="od_bidirectional" if model_id == "H6" else "adaptive_bidirectional",
+                        seed=42, device="cpu", output=output, max_train_batches=1,
+                        run_metadata={
+                            "stage": "quick", "run_id": run_id, "git_sha": "synthetic",
+                            "model_config": {"support_count": SUPPORT_COUNT},
+                        },
+                    )
+                    restored = factory()
+                    checkpoint = restore_model(output / "best.pt", restored)
+                    for name, value in restored.state_dict().items():
+                        torch.testing.assert_close(value, checkpoint["model"][name], atol=0, rtol=0)
+                    audit = persist_graph_artifacts(
+                        output, restored, model_id=model_id, seed=42,
+                        station_order=self.data.station_order,
+                        parameter_count=summary["parameter_count"],
+                        run_signature=summary["run_signature"],
+                    )
+                    self.assertEqual(audit["support_count"], SUPPORT_COUNT)
+                    self.assertEqual(tuple(audit["station_order"]), self.data.station_order)
+                    saved = np.load(output / "seed_adjacency.npy", allow_pickle=False)
+                    self.assertEqual(saved.shape, (2, 2))
+                    self.assertEqual(json.loads((output / "graph.json").read_text())["seed"], 42)
+
+    def test_committed_configuration_matches_h1_information_contract(self):
+        config = json.loads((ROOT / "configs/v2/h2.json").read_text(encoding="utf-8"))
+        self.assertEqual(config["models"], ["H6", "H7"])
+        self.assertEqual(config["seeds"], [42, 123, 2026])
+        self.assertEqual((config["information_mode"], config["od_information_mode"]),
+                         ("past_only", "entries_only"))
+        self.assertEqual(config["external_features"],
+                         {"weather": "off", "events": "off", "typhoon": "off"})
+
+
+if __name__ == "__main__":
+    unittest.main()
