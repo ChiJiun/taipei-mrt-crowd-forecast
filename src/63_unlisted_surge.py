@@ -14,12 +14,17 @@ Also includes:
   - Same false-alarm budget threshold selection on validation
   - Non-routine event split into with-event_flag vs without-event_flag + events=None ablation
   - Multi-month backtest (2026-01, 2026-02, 2026-04, 2026-06, 2026-07, 2026-09) + pooled summary
-  - Event-start-date cluster bootstrap CIs and causal perturbation leakage test
+  - Paired event-level differences (surge - base, same events) with cluster bootstrap CIs over
+    (month, event-start day), per month and pooled; causal perturbation leakage test
 
 Outputs:
-  results/unlisted_surge.csv
+  results/unlisted_surge.csv            per month x policy x variant
+  results/unlisted_surge_paired.csv     paired non-routine prewarn differences (per month + pooled)
+  results/unlisted_surge_events.parquet event-level hits for base / surge (min cost) / surge (same FA)
   results/unlisted_surge.md
   figures/unlisted_surge.png
+
+  python src/63_unlisted_surge.py [--quick] [--report-only]
 """
 from __future__ import annotations
 
@@ -33,7 +38,7 @@ import numpy as np
 import pandas as pd
 
 sys.path.insert(0, str(Path(__file__).parent))
-from config import FIGURES, RESULTS, TEST_END, TEST_START, TRAIN_END, VALID_END, VALID_START  # noqa: E402
+from config import FIGURES, INTERIM, RESULTS, TEST_END, TEST_START, TRAIN_END, VALID_END, VALID_START  # noqa: E402
 from features import load_calendar, load_events, load_panel  # noqa: E402
 from plotting import plt  # noqa: E402
 
@@ -41,6 +46,8 @@ lib = importlib.import_module("40_crowd_lib")
 SP = importlib.import_module("41_spatial_features")
 AB = importlib.import_module("43_alert_backtest")
 R = importlib.import_module("20_reglib")
+
+EVENT_ROWS: list[pd.DataFrame] = []
 
 SURGE_COLS = [
     "exits_rel_ha_t",
@@ -211,7 +218,7 @@ def _eval_with_subsets(df: pd.DataFrame, tau: float, ev: pd.DataFrame) -> dict:
 
 
 def _cluster_bootstrap_nonroutine_ci(df: pd.DataFrame, tau: float, ev: pd.DataFrame,
-                                     n_boot: int = 300, seed: int = 42) -> tuple[float, float]:
+                                     n_boot: int = 1000, seed: int = 42) -> tuple[float, float]:
     """Cluster bootstrap over event start dates for non-routine prewarn rate."""
     if ev.empty or "routine" not in ev.columns:
         return np.nan, np.nan
@@ -317,7 +324,6 @@ def run_month_pair(
             best_cost_b, best_tau_b = c, float(tau)
     r_te_b = _eval_with_subsets(te_b, best_tau_b, ev_te_b)
     ci_b_lo, ci_b_hi = _cluster_bootstrap_nonroutine_ci(te_b, best_tau_b, ev_te_b)
-    val_fa_budget = r_te_b["false_alarm_hours"]
     val_fa_cap = AB.evaluate(va_b, best_tau_b, ev=ev_va_b)["false_alarm_hours"]
 
     best_tau_s, best_cost_s = 0.2, float("inf")
@@ -340,6 +346,20 @@ def run_month_pair(
     r_te_s_iso = _eval_with_subsets(te_s, tau_iso, ev_te_s)
     ci_iso_lo, ci_iso_hi = _cluster_bootstrap_nonroutine_ci(te_s, tau_iso, ev_te_s)
 
+    # Event-level hits (identical events for both variants: labels do not depend on features)
+    assert ev_te_b[["station", "start"]].astype(str).equals(ev_te_s[["station", "start"]].astype(str))
+    _, e_b = AB.evaluate(te_b, best_tau_b, ev=ev_te_b, return_events=True)
+    _, e_s = AB.evaluate(te_s, best_tau_s, ev=ev_te_s, return_events=True)
+    _, e_i = AB.evaluate(te_s, tau_iso, ev=ev_te_s, return_events=True)
+    ev_out = ev_te_b[["station", "start", "length", "routine", "has_event_flag"]].copy()
+    ev_out["station"] = ev_out["station"].astype(str)
+    ev_out["hit_base"] = (e_b["lead_h"].to_numpy() > 0).astype("int8")
+    ev_out["hit_surge"] = (e_s["lead_h"].to_numpy() > 0).astype("int8")
+    ev_out["hit_surge_iso"] = (e_i["lead_h"].to_numpy() > 0).astype("int8")
+    ev_out.insert(0, "period", ym)
+    ev_out.insert(1, "events_mode", events_mode)
+    EVENT_ROWS.append(ev_out)
+
     tag = f" ({events_mode})" if events_mode != "auto" else ""
     return [
         {
@@ -349,7 +369,9 @@ def run_month_pair(
             "fa_per_station_day": r_te_b["fa_per_station_day"], "n_nonroutine": r_te_b["n_nonroutine"],
             "prewarn_nonroutine": r_te_b["prewarn_nonroutine"],
             "nonroutine_ci95": f"[{ci_b_lo:.3f}, {ci_b_hi:.3f}]" if np.isfinite(ci_b_lo) else "",
+            "n_nr_with_ev": r_te_b["n_nonroutine_with_ev"],
             "prewarn_nr_with_ev": r_te_b["prewarn_nonroutine_with_ev"],
+            "n_nr_no_ev": r_te_b["n_nonroutine_no_ev"],
             "prewarn_nr_no_ev": r_te_b["prewarn_nonroutine_no_ev"],
         },
         {
@@ -359,7 +381,9 @@ def run_month_pair(
             "fa_per_station_day": r_te_s["fa_per_station_day"], "n_nonroutine": r_te_s["n_nonroutine"],
             "prewarn_nonroutine": r_te_s["prewarn_nonroutine"],
             "nonroutine_ci95": f"[{ci_s_lo:.3f}, {ci_s_hi:.3f}]" if np.isfinite(ci_s_lo) else "",
+            "n_nr_with_ev": r_te_s["n_nonroutine_with_ev"],
             "prewarn_nr_with_ev": r_te_s["prewarn_nonroutine_with_ev"],
+            "n_nr_no_ev": r_te_s["n_nonroutine_no_ev"],
             "prewarn_nr_no_ev": r_te_s["prewarn_nonroutine_no_ev"],
         },
         {
@@ -369,16 +393,172 @@ def run_month_pair(
             "fa_per_station_day": r_te_s_iso["fa_per_station_day"], "n_nonroutine": r_te_s_iso["n_nonroutine"],
             "prewarn_nonroutine": r_te_s_iso["prewarn_nonroutine"],
             "nonroutine_ci95": f"[{ci_iso_lo:.3f}, {ci_iso_hi:.3f}]" if np.isfinite(ci_iso_lo) else "",
+            "n_nr_with_ev": r_te_s_iso["n_nonroutine_with_ev"],
             "prewarn_nr_with_ev": r_te_s_iso["prewarn_nonroutine_with_ev"],
+            "n_nr_no_ev": r_te_s_iso["n_nonroutine_no_ev"],
             "prewarn_nr_no_ev": r_te_s_iso["prewarn_nonroutine_no_ev"],
         },
     ]
 
 
+def _paired_row(ev: pd.DataFrame, new_col: str, label: str, n_boot: int = 2000, seed: int = 42) -> dict:
+    """Paired difference new - base over the same events, cluster bootstrap over (month, start day)."""
+    d = (ev[new_col] - ev["hit_base"]).to_numpy(dtype=float)
+    cl = (ev["period"].astype(str) + "|" + pd.to_datetime(ev["start"]).dt.strftime("%Y-%m-%d")).to_numpy()
+    uniq, inv = np.unique(cl, return_inverse=True)
+    sums = np.bincount(inv, weights=d, minlength=len(uniq))
+    cnts = np.bincount(inv, minlength=len(uniq)).astype(float)
+    rng = np.random.default_rng(seed)
+    W = rng.multinomial(len(uniq), np.full(len(uniq), 1.0 / len(uniq)), size=n_boot).astype(float)
+    boots = (W @ sums) / np.maximum(W @ cnts, 1.0)
+    lo, hi = np.percentile(boots, [2.5, 97.5])
+    return {
+        "comparison": label, "n_nonroutine": len(ev), "n_clusters": len(uniq),
+        "base_rate": round(float(ev["hit_base"].mean()), 4), "new_rate": round(float(ev[new_col].mean()), 4),
+        "delta": round(float(d.mean()), 4), "ci95_lo": round(float(lo), 4), "ci95_hi": round(float(hi), 4),
+        "only_new_hit": int((d > 0).sum()), "only_base_hit": int((d < 0).sum()),
+    }
+
+
+def paired_table(evs: pd.DataFrame) -> pd.DataFrame:
+    rows = []
+    nr = evs[evs["routine"] == 0]
+    for mode, g_mode in nr.groupby("events_mode", sort=False):
+        months = list(dict.fromkeys(g_mode["period"]))
+        for ym in months + ["pooled"]:
+            g = g_mode if ym == "pooled" else g_mode[g_mode["period"] == ym]
+            if ym == "pooled" and len(months) < 2:
+                continue
+            subsets = [("全部非例行", g)]
+            if ym == "pooled":
+                subsets += [("有活動清單", g[g["has_event_flag"]]), ("無活動清單", g[~g["has_event_flag"]])]
+            for sub_name, gs in subsets:
+                if gs.empty:
+                    continue
+                for col, lab in (("hit_surge_iso", "same_fa_budget"), ("hit_surge", "min_cost_10:1")):
+                    rows.append({"events_mode": mode, "period": ym, "subset": sub_name, **_paired_row(gs, col, lab)})
+    return pd.DataFrame(rows)
+
+
+def plot_report(df: pd.DataFrame, pt: pd.DataFrame, out_fig: Path) -> None:
+    per = pt[(pt["events_mode"] == "auto") & (pt["subset"] == "全部非例行") & (pt["comparison"] == "same_fa_budget")]
+    fig, axes = plt.subplots(1, 2, figsize=(12, 4.3))
+    x = np.arange(len(per))
+    dlt = per["delta"].to_numpy() * 100
+    err = np.vstack([dlt - per["ci95_lo"].to_numpy() * 100, per["ci95_hi"].to_numpy() * 100 - dlt])
+    cols = ["#1d232b" if p == "pooled" else "#2166ac" for p in per["period"]]
+    axes[0].bar(x, dlt, color=cols, width=0.6)
+    axes[0].errorbar(x, dlt, yerr=err, fmt="none", ecolor="#555", capsize=3, lw=1)
+    axes[0].axhline(0, color="#999", lw=0.8)
+    axes[0].set_xticks(x)
+    axes[0].set_xticklabels([("6 個月合併" if p == "pooled" else p) for p in per["period"]])
+    axes[0].set_ylabel("Δ 非例行事件提前偵測率（百分點）")
+    axes[0].set_title("surge − 基準（驗證月相同誤報預算；成對差異 95% CI）")
+
+    months = [p for p in per["period"] if p != "pooled"]
+    b = df[(df["policy"] == "min_cost_10:1") & (df["variant"] == "D-fair-base")].set_index("period")
+    s_iso = df[(df["policy"] == "same_fa_budget")].set_index("period")
+    s_mc = df[(df["policy"] == "min_cost_10:1") & (df["variant"] == "I-unlisted-surge")].set_index("period")
+    xm = np.arange(len(months))
+    w = 0.27
+    axes[1].bar(xm - w, b.loc[months, "fa_per_station_day"], w, label="基準（10:1）", color="#9aa5b1")
+    axes[1].bar(xm, s_iso.loc[months, "fa_per_station_day"], w, label="surge（同誤報預算）", color="#2166ac")
+    axes[1].bar(xm + w, s_mc.loc[months, "fa_per_station_day"], w, label="surge（10:1）", color="#d6604d")
+    axes[1].set_xticks(xm)
+    axes[1].set_xticklabels(months)
+    axes[1].set_ylabel("測試月誤報小時／站／日")
+    axes[1].set_title("測試月誤報率（門檻都在驗證月選定）")
+    axes[1].legend(fontsize=8)
+    fig.tight_layout()
+    fig.savefig(out_fig, dpi=150)
+    plt.close(fig)
+
+
+def write_report(suffix: str = "") -> None:
+    df = pd.read_csv(RESULTS / f"unlisted_surge{suffix}.csv")
+    evs = pd.read_parquet(RESULTS / f"unlisted_surge_events{suffix}.parquet")
+    pt = paired_table(evs)
+    pt.to_csv(RESULTS / f"unlisted_surge_paired{suffix}.csv", index=False)
+    plot_report(df, pt, FIGURES / f"unlisted_surge{suffix}.png")
+
+    def _get(mode, period, subset, comp):
+        r = pt[(pt["events_mode"] == mode) & (pt["period"] == period) & (pt["subset"] == subset) & (pt["comparison"] == comp)]
+        return r.iloc[0] if len(r) else None
+
+    def _fmt(r):
+        return (f"基準 {r.base_rate:.3f} → surge {r.new_rate:.3f}，Δ {r.delta * 100:+.1f} pp "
+                f"[{r.ci95_lo * 100:+.1f}, {r.ci95_hi * 100:+.1f}]（n = {r.n_nonroutine:,}；只有 surge 抓到 {r.only_new_hit}、只有基準抓到 {r.only_base_hit}）")
+
+    per = pt[(pt["events_mode"] == "auto") & (pt["subset"] == "全部非例行") & (pt["comparison"] == "same_fa_budget") & (pt["period"] != "pooled")]
+    sig_m = [f"{r.period}（{r.delta * 100:+.1f} pp）" for r in per.itertuples() if r.ci95_lo > 0 or r.ci95_hi < 0]
+    pooled_key = "pooled" if (pt["period"] == "pooled").any() else per["period"].iloc[0]
+    p_iso = _get("auto", pooled_key, "全部非例行", "same_fa_budget")
+    p_mc = _get("auto", pooled_key, "全部非例行", "min_cost_10:1")
+    base_rows = df[(df["policy"] == "min_cost_10:1") & (df["variant"] == "D-fair-base")]
+    iso_rows = df[df["policy"] == "same_fa_budget"]
+    mc_rows = df[(df["policy"] == "min_cost_10:1") & (df["variant"] == "I-unlisted-surge")]
+    concl = ["## 結論\n"]
+    if p_iso is not None:
+        no_effect = p_iso.ci95_lo <= 0 <= p_iso.ci95_hi
+        concl.append(f"1. **在驗證月相同誤報預算下（主要比較）**，{('6 個月合併' if pooled_key == 'pooled' else pooled_key)}：{_fmt(p_iso)}。"
+                     f"測試月平均誤報 基準 {base_rows['fa_per_station_day'].mean():.3f}、surge {iso_rows['fa_per_station_day'].mean():.3f} 次／站／日。"
+                     + ("**surge 特徵沒有改善非例行事件的提前偵測**；Issue #13 的驗收標準（不拉高誤報的前提下提升偵測率）未達成。" if no_effect
+                        else ("surge 特徵顯著提升偵測率。" if p_iso.delta > 0 else "surge 特徵顯著降低偵測率。")))
+        concl.append(f"2. 各月份成對 Δ 的 95% CI 不含 0 的月份：{('、'.join(sig_m) or '無')}。單月非例行事件只有 {per.n_nonroutine.min()}–{per.n_nonroutine.max()} 件，各月 Δ 為 " + "、".join(f"{d * 100:+.1f}" for d in per["delta"]) + " pp。")
+    if p_mc is not None:
+        concl.append(f"3. 若各自用最低成本 10:1 選門檻：{_fmt(p_mc)}；但 surge 的測試月誤報為 {mc_rows['fa_per_station_day'].mean():.3f}（基準 {base_rows['fa_per_station_day'].mean():.3f}），"
+                     "兩者誤報不同，這一列不能單獨解讀為 surge 的效果（例如 2026-07 的提升是用較高誤報換來的）。")
+    w_ev = _get("auto", "pooled", "有活動清單", "same_fa_budget")
+    n_ev = _get("auto", "pooled", "無活動清單", "same_fa_budget")
+    if w_ev is not None and n_ev is not None:
+        concl.append(f"4. **有／無活動清單的非例行事件（合併，同誤報預算）**：有清單 {_fmt(w_ev)}；無清單 {_fmt(n_ev)}。"
+                     "surge 原本鎖定的是「無清單」事件，但這一組也沒有改善；有清單的非例行事件很少，單月比率差幾件就會大幅跳動。")
+    nn = _get("none", "2026-09", "全部非例行", "same_fa_budget")
+    na = _get("auto", "2026-09", "全部非例行", "same_fa_budget")
+    if nn is not None and na is not None:
+        concl.append(f"5. **不使用活動清單（events=None，2026-09）**：同誤報預算下 {_fmt(nn)}；有清單時基準為 {na.base_rate:.3f}。surge 沒有補回清單的作用。")
+    concl.append("\n> CI：同一批事件上「surge 有偵測 − 基準有偵測」的成對差異，以（月份 × 事件起始日）為群集重抽 2000 次。"
+                 "主表的 `nonroutine_ci95` 是各方法自己的偵測率區間（1000 次），不能用來判斷兩者差異。\n")
+
+    show = df.drop(columns=[c for c in ("prewarn_rate", "mean_lead_h") if c in df.columns])
+    md = [
+        "# 工作流 I：未登錄活動與即時異常溢流特徵回測（多月回測，成本比 10:1 與同誤報預算）\n",
+        "無需事前活動清單，僅使用 $\\le t$ 已觀測資料計算同站同日別同小時基準殘差與突增特徵（`exits_rel_ha_t`、`exits_entry_asym_t`、`od_ratio_resid_z_24h`、`od_ratio_resid_z_168h`、`surge_step_1h_t`、`surge_consec_h`），並在同一腳本中以相同超參數重跑無／有 surge 對照。\n",
+        *concl,
+        "## 成對差異（非例行事件提前偵測率，surge − 基準）\n",
+        R.md_table(pt, "{:.4g}"),
+        "\n## 各月結果\n",
+        R.md_table(show, "{:.4g}"),
+    ]
+    (RESULTS / f"unlisted_surge{suffix}.md").write_text("\n".join(md) + "\n", encoding="utf-8")
+
+
+CACHE = INTERIM / "unlisted_surge_cache"
+
+
+def cached_month_pair(panel_main, panel_hist, ym, ev_lookup, events_mode) -> list[dict]:
+    """run_month_pair with a per-(month, events_mode) cache so an interrupted run can resume."""
+    CACHE.mkdir(parents=True, exist_ok=True)
+    f_rows, f_ev = CACHE / f"{ym}_{events_mode}_rows.csv", CACHE / f"{ym}_{events_mode}_events.parquet"
+    if f_rows.exists() and f_ev.exists():
+        print(f"   (cached) {ym} {events_mode}", flush=True)
+        EVENT_ROWS.append(pd.read_parquet(f_ev))
+        return pd.read_csv(f_rows).to_dict("records")
+    n0 = len(EVENT_ROWS)
+    rows = run_month_pair(panel_main, panel_hist, ym, ev_lookup, events_mode=events_mode)
+    pd.DataFrame(rows).to_csv(f_rows, index=False)
+    EVENT_ROWS[n0].to_parquet(f_ev, index=False)
+    return rows
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--quick", action="store_true", help="run 2026-09 and 2026-07 only")
+    ap.add_argument("--report-only", action="store_true", help="rebuild md/figure/paired csv from saved outputs")
     args = ap.parse_args()
+    if args.report_only:
+        write_report("_quick" if args.quick else "")
+        return
 
     t0 = time.time()
     panel_main = load_panel(hist=False)
@@ -396,7 +576,7 @@ def main():
     rows = []
     for ym in months:
         print(f"[SURGE] running fair comparison for {ym}...", flush=True)
-        m_rows = run_month_pair(panel_main, panel_hist, ym, ev_lookup, events_mode="auto")
+        m_rows = cached_month_pair(panel_main, panel_hist, ym, ev_lookup, "auto")
         rows.extend(m_rows)
         s_row = [r for r in m_rows if r["policy"] == "min_cost_10:1" and r["variant"] == "I-unlisted-surge"][0]
         b_row = [r for r in m_rows if r["policy"] == "min_cost_10:1" and r["variant"] == "D-fair-base"][0]
@@ -406,53 +586,14 @@ def main():
 
     # Ablation without event list on 2026-09
     print("[SURGE] running events=None ablation on 2026-09...", flush=True)
-    rows.extend(run_month_pair(panel_main, panel_hist, "2026-09", ev_lookup, events_mode="none"))
+    rows.extend(cached_month_pair(panel_main, panel_hist, "2026-09", ev_lookup, "none"))
 
     df = pd.DataFrame(rows)
-    out_csv = RESULTS / ("unlisted_surge_quick.csv" if args.quick else "unlisted_surge.csv")
-    out_md = RESULTS / ("unlisted_surge_quick.md" if args.quick else "unlisted_surge.md")
-    out_fig = FIGURES / ("unlisted_surge_quick.png" if args.quick else "unlisted_surge.png")
-    df.to_csv(out_csv, index=False)
-
-    # Plot 2026-09 & 2026-07 comparison
-    sub_plot = df[(df["period"].isin(["2026-09", "2026-07"])) & (df["policy"] == "min_cost_10:1")]
-    fig, axes = plt.subplots(1, 2, figsize=(11.5, 4.2))
-    periods = ["2026-09", "2026-07"]
-    x = np.arange(len(periods))
-    w = 0.35
-    b_vals = [float(sub_plot[(sub_plot["period"] == p) & (sub_plot["variant"] == "D-fair-base")]["prewarn_nonroutine"].iloc[0]) for p in periods]
-    s_vals = [float(sub_plot[(sub_plot["period"] == p) & (sub_plot["variant"] == "I-unlisted-surge")]["prewarn_nonroutine"].iloc[0]) for p in periods]
-    axes[0].bar(x - w / 2, b_vals, width=w, label="D-fair-base", color="#9aa5b1")
-    axes[0].bar(x + w / 2, s_vals, width=w, label="I-unlisted-surge", color="#1b7837")
-    axes[0].set_xticks(x)
-    axes[0].set_xticklabels(periods)
-    axes[0].set_ylim(0, 1.08)
-    axes[0].set_ylabel("非例行事件提前偵測率")
-    axes[0].set_title("非例行事件提前偵測率對比（同超參數 10:1）")
-    axes[0].legend(fontsize=8)
-
-    b_fa = [float(sub_plot[(sub_plot["period"] == p) & (sub_plot["variant"] == "D-fair-base")]["fa_per_station_day"].iloc[0]) for p in periods]
-    s_fa = [float(sub_plot[(sub_plot["period"] == p) & (sub_plot["variant"] == "I-unlisted-surge")]["fa_per_station_day"].iloc[0]) for p in periods]
-    axes[1].bar(x - w / 2, b_fa, width=w, label="D-fair-base", color="#9aa5b1")
-    axes[1].bar(x + w / 2, s_fa, width=w, label="I-unlisted-surge", color="#2166ac")
-    axes[1].set_xticks(x)
-    axes[1].set_xticklabels(periods)
-    axes[1].set_ylabel("每站每日誤報時數")
-    axes[1].set_title("每站每日誤報率對比（越低越好）")
-    axes[1].legend(fontsize=8)
-
-    fig.tight_layout()
-    fig.savefig(out_fig, dpi=150)
-    plt.close(fig)
-
-    md_lines = [
-        "# 工作流 I：未登錄活動與即時異常溢流特徵回測（多月回測，成本比 10:1 與同誤報預算）\n",
-        "無需事前活動清單，僅使用 $\\le t$ 已觀測資料計算同站同日別同小時基準殘差與突增特徵（`exits_rel_ha_t`、`exits_entry_asym_t`、`od_ratio_resid_z_24h`、`od_ratio_resid_z_168h`、`surge_step_1h_t`、`surge_consec_h`），並在同一腳本中以相同超參數重跑無／有 surge 對照。\n",
-        R.md_table(df, "{:.4g}"),
-    ]
-    out_md.write_text("\n".join(md_lines) + "\n", encoding="utf-8")
-    print(f"Done in {time.time() - t0:.1f}s -> {out_csv}, {out_md}, {out_fig}", flush=True)
-
+    suffix = "_quick" if args.quick else ""
+    df.to_csv(RESULTS / f"unlisted_surge{suffix}.csv", index=False)
+    pd.concat(EVENT_ROWS, ignore_index=True).to_parquet(RESULTS / f"unlisted_surge_events{suffix}.parquet", index=False)
+    write_report(suffix)
+    print(f"Done in {time.time() - t0:.1f}s", flush=True)
 
 if __name__ == "__main__":
     main()
