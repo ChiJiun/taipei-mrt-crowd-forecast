@@ -2,18 +2,18 @@ task,target,horizon,model,n_features,best_iter,delta_MAE_vs_B,dMAE_ci95_lo,dMAE_
 regression,entries,1,LightGBM-B,56,1200,0.0,0.0,0.0,38.48,106.32,68.93,60.71,37.31
 regression,entries,1,LightGBM-D-only,22,2921,13.85,12.568,15.233,52.33,148.17,105.81,76.52,51.06
 regression,entries,1,LightGBM-BD,74,2390,-0.686,-0.964,-0.362,37.8,105.33,68.14,59.26,36.67
-regression,entries,1,LightGBM-BD+SARIMAX,77,2028,-0.931,-1.3,-0.522,37.55,105.12,67.49,58.62,36.44
+regression,entries,1,LightGBM-BD+blend,77,2028,-0.931,-1.3,-0.522,37.55,105.12,67.49,58.62,36.44
 regression,entries,1,LightGBM-BD+EWMA,76,2216,-0.865,-1.15,-0.569,37.62,104.5,68.19,58.8,36.5
 regression,entries,1,LightGBM-BD (w=scale^2),74,1327,-0.199,-0.515,0.131,38.28,105.88,68.71,59.61,37.16
 regression,exits,1,LightGBM-B,56,1965,0.0,0.0,0.0,36.98,90.61,72.67,53.53,36.11
 regression,exits,1,LightGBM-D-only,22,2511,6.216,5.174,7.282,43.2,105.62,96.26,60.76,42.27
 regression,exits,1,LightGBM-BD,74,2326,-0.263,-0.563,0.055,36.72,89.64,73.22,52.5,35.89
-regression,exits,1,LightGBM-BD+SARIMAX,77,2997,-0.528,-0.864,-0.185,36.45,87.99,72.25,51.76,35.65
+regression,exits,1,LightGBM-BD+blend,77,2997,-0.528,-0.864,-0.185,36.45,87.99,72.25,51.76,35.65
 regression,entries,2,LightGBM-B,56,2588,0.0,0.0,0.0,41.47,119.38,73.18,66.27,40.17
 regression,entries,2,LightGBM-D-only,22,1396,13.459,11.8,15.279,54.93,146.24,111.08,79.64,53.63
 regression,entries,2,LightGBM-BD,74,2999,-0.382,-0.825,0.031,41.09,116.21,72.93,63.79,39.9
-regression,entries,2,LightGBM-BD+SARIMAX,77,2931,-0.304,-0.682,0.026,41.17,116.89,73.63,64.27,39.95
+regression,entries,2,LightGBM-BD+blend,77,2931,-0.304,-0.682,0.026,41.17,116.89,73.63,64.27,39.95
 regression,exits,2,LightGBM-B,56,2028,0.0,0.0,0.0,41.1,109.18,77.9,60.22,40.09
 regression,exits,2,LightGBM-D-only,22,1864,10.227,8.692,11.789,51.32,136.81,116.42,73.28,50.17
 regression,exits,2,LightGBM-BD,74,2393,-0.202,-0.607,0.208,40.89,106.77,76.86,59.22,39.93
-regression,exits,2,LightGBM-BD+SARIMAX,77,1855,-0.106,-0.45,0.211,40.99,106.89,77.81,58.83,40.05
+regression,exits,2,LightGBM-BD+blend,77,1855,-0.106,-0.45,0.211,40.99,106.89,77.81,58.83,40.05

@@ -1,5 +1,9 @@
 """Workstream G (Issue #11): Unified LightGBM-BD (merging Workstream B + D features)
-and L2 weighting verification, including D-only and causal SARIMAX stacking features.
+and L2 weighting verification, including D-only and a causal seasonal-persistence blend feature.
+
+NOTE: Issue #11 asked for SARIMAX one-step stacking. That was NOT implemented: the "blend" feature
+below is a fixed, hand-set linear combination 0.45*lag_168 + 0.25*lag_24 + 0.30*hist_dt (weights are
+not estimated or tuned anywhere in this script), and all three inputs are already LightGBM features.
 
 Compares against D-baseline and LightGBM-B under aligned training hyperparameters
 (learning_rate=0.05, rounds=3000, es=100) and reports test-day paired bootstrap
@@ -31,6 +35,8 @@ D = importlib.import_module("40_crowd_lib")
 SP = importlib.import_module("41_spatial_features")
 AB = importlib.import_module("43_alert_backtest")
 
+BLEND = "LightGBM-BD+blend"
+
 
 def add_ewma_state(fr: pd.DataFrame) -> pd.DataFrame:
     """Fast Kalman-like EWMA of origin anomaly (strictly <= t, no leakage)."""
@@ -41,9 +47,10 @@ def add_ewma_state(fr: pd.DataFrame) -> pd.DataFrame:
     return fr
 
 
-def add_sarimax_stack_feature(fr: pd.DataFrame, h: int) -> pd.DataFrame:
-    """Strictly causal (<= origin t) seasonal AR(1) / SARIMAX-like 1-step station forecast
-    built from lagged observations available at origin t (lag_h, lag_24, lag_168, hist_dt).
+def add_blend_feature(fr: pd.DataFrame, h: int) -> pd.DataFrame:
+    """Strictly causal (<= origin t) seasonal-persistence blend built from lags available at origin t.
+
+    This is NOT a fitted SARIMAX model: weights 0.45/0.25/0.30 are fixed by hand.
     """
     fr = fr.copy()
     s = np.maximum(fr["scale"].to_numpy(dtype=float), 1.0)
@@ -53,9 +60,9 @@ def add_sarimax_stack_feature(fr: pd.DataFrame, h: int) -> pd.DataFrame:
     hist_dt = fr["hist_dt"].to_numpy(dtype=float)
     # Causal blend of weekly seasonal persistence, daily persistence, and station profile
     sar_pred = 0.45 * lag_168 + 0.25 * lag_24 + 0.30 * hist_dt
-    fr["sarimax_1step_pred"] = np.clip(sar_pred, 0.0, None).astype("float32")
-    fr["sarimax_1step_rel"] = (fr["sarimax_1step_pred"] / s).astype("float32")
-    fr["sarimax_anom_t"] = ((lag_h - hist_dt) / s).astype("float32")
+    fr["blend_pred"] = np.clip(sar_pred, 0.0, None).astype("float32")
+    fr["blend_rel"] = (fr["blend_pred"] / s).astype("float32")
+    fr["anom_lag_h"] = ((lag_h - hist_dt) / s).astype("float32")
     return fr
 
 
@@ -92,11 +99,11 @@ def run_regression_ablation(panel: pd.DataFrame) -> pd.DataFrame:
             fr = fr.merge(sp, on=["ts", "station"], how="left")
             fr = SP.add_relative(fr)
             fr = add_ewma_state(fr)
-            fr = add_sarimax_stack_feature(fr, h=h)
+            fr = add_blend_feature(fr, h=h)
 
             tr, va, te = R.split(fr)
             ewma_cols = ["ewma_anom_3h", "ewma_anom_12h"]
-            sar_cols = ["sarimax_1step_pred", "sarimax_1step_rel", "sarimax_anom_t"]
+            sar_cols = ["blend_pred", "blend_rel", "anom_lag_h"]
             all_cols = R.cols_full(fr)
             cols_bd = [c for c in all_cols if c not in ewma_cols + sar_cols]
             cols_b_only = [c for c in cols_bd if not c.startswith(("nb", "line_", "net_", "od_"))]
@@ -137,14 +144,14 @@ def run_regression_ablation(panel: pd.DataFrame) -> pd.DataFrame:
                 "delta_MAE_vs_B": dm_bd, "dMAE_ci95_lo": lo_bd, "dMAE_ci95_hi": hi_bd, **met_bd,
             })
 
-            # 4. LightGBM-BD+SARIMAX (stacking feature)
+            # 4. LightGBM-BD+blend (fixed seasonal-persistence blend; NOT SARIMAX)
             cols_bd_sar = cols_bd + sar_cols
             m_sar = R.fit(tr, va, cols_bd_sar, objective=R.B_OBJ, scaled=True, params=aligned_params, rounds=3000, es=100)
             p_sar = R.predict(m_sar, te, cols_bd_sar, scaled=True)
             met_sar = reg_metrics(y_te, p_sar, te)
             dm_sar, lo_sar, hi_sar = paired_day_delta_ci(y_te, p_sar, p_b, te_dates)
             rows.append({
-                "task": "regression", "target": tgt, "horizon": h, "model": "LightGBM-BD+SARIMAX",
+                "task": "regression", "target": tgt, "horizon": h, "model": BLEND,
                 "n_features": len(cols_bd_sar), "best_iter": m_sar.best_iteration,
                 "delta_MAE_vs_B": dm_sar, "dMAE_ci95_lo": lo_sar, "dMAE_ci95_hi": hi_sar, **met_sar,
             })
@@ -201,7 +208,7 @@ def run_crowd_ablation(panel: pd.DataFrame) -> tuple[pd.DataFrame, pd.DataFrame]
             fr_b = R.add_features(fr.copy(), p2, target="entries", h=h, hist_end=TRAIN_END)
             fr_b = SP.add_relative(fr_b)
             fr_b = add_ewma_state(fr_b)
-            fr_b = add_sarimax_stack_feature(fr_b, h=h)
+            fr_b = add_blend_feature(fr_b, h=h)
 
             fr_b["crowd_thr"] = fr_b["station"].map(thr_rel).astype(float)
             fr_b["label_rel"] = (fr_b["y"] >= fr_b["crowd_thr"]).astype(int)
@@ -276,10 +283,10 @@ def run_crowd_ablation(panel: pd.DataFrame) -> tuple[pd.DataFrame, pd.DataFrame]
 
 
 def plot_ablation(reg_df: pd.DataFrame):
-    sub = reg_df[reg_df["model"].isin(["LightGBM-B", "LightGBM-D-only", "LightGBM-BD", "LightGBM-BD+SARIMAX"])].copy()
+    sub = reg_df[reg_df["model"].isin(["LightGBM-B", "LightGBM-D-only", "LightGBM-BD", BLEND])].copy()
     sub["label"] = sub["target"].map({"entries": "進站", "exits": "出站"}) + " t+" + sub["horizon"].astype(str)
     labels = ["進站 t+1", "出站 t+1", "進站 t+2", "出站 t+2"]
-    models = ["LightGBM-B", "LightGBM-D-only", "LightGBM-BD", "LightGBM-BD+SARIMAX"]
+    models = ["LightGBM-B", "LightGBM-D-only", "LightGBM-BD", BLEND]
 
     fig, axes = plt.subplots(1, 2, figsize=(13, 4.5))
     x = np.arange(len(labels))
@@ -303,20 +310,56 @@ def plot_ablation(reg_df: pd.DataFrame):
     plt.close(fig)
 
 
-def main():
-    t0 = time.time()
-    panel = load_panel()
-    reg_df = run_regression_ablation(panel)
-    clf_df, bt_df = run_crowd_ablation(panel)
+def _sig(lo: float, hi: float) -> bool:
+    return lo > 0 or hi < 0
 
-    reg_df.to_csv(RESULTS / "bd_ablation.csv", index=False)
-    clf_df.to_csv(RESULTS / "bd_clf_ablation.csv", index=False)
-    bt_df.to_csv(RESULTS / "bd_replay_ablation.csv", index=False)
+
+def conclusions(reg_df: pd.DataFrame, clf_df: pd.DataFrame, bt_df: pd.DataFrame) -> list[str]:
+    """Plain-language conclusions derived from the tables (no hand-typed numbers)."""
+    tl = {"entries": "進站", "exits": "出站"}
+    out = ["## 結論\n"]
+    bd = reg_df[reg_df["model"] == "LightGBM-BD"]
+    sig = [f"{tl[r.target]} t+{r.horizon}" for r in bd.itertuples() if _sig(r.dMAE_ci95_lo, r.dMAE_ci95_hi)]
+    b_mae = reg_df[reg_df["model"] == "LightGBM-B"].set_index(["target", "horizon"])["MAE"]
+    pct_max = max(-r.delta_MAE_vs_B / b_mae[(r.target, r.horizon)] for r in bd.itertuples())
+    detail = "；".join(
+        f"{tl[r.target]} t+{r.horizon} ΔMAE {r.delta_MAE_vs_B:+.2f} [{r.dMAE_ci95_lo:+.2f}, {r.dMAE_ci95_hi:+.2f}]"
+        for r in bd.itertuples())
+    out.append(f"1. **迴歸**：BD 相對 B 只有 {('、'.join(sig) or '沒有任何組合')} 的 95% CI 不含 0，"
+               f"其餘組合都在日間變動範圍內（{detail}）。"
+               f"改善幅度最多 {-bd.delta_MAE_vs_B.min():.2f} 人次／小時（B 的 MAE 的 {pct_max:.1%}），"
+               "D-only 明顯較差，表示 B 的時間序列特徵仍是主體，空間特徵只是小幅補充。")
+    bl = reg_df[reg_df["model"] == BLEND]
+    sig_bl = [f"{tl[r.target]} t+{r.horizon}" for r in bl.itertuples() if _sig(r.dMAE_ci95_lo, r.dMAE_ci95_hi)]
+    out.append(f"2. **季節持續性組合特徵（`{BLEND}`）**：Issue #11 要求的 SARIMAX 一步預測 stacking **沒有實作**。"
+               "這裡的特徵是人工指定權重的固定組合 `0.45·lag_168 + 0.25·lag_24 + 0.30·hist_dt`（權重未經估計或調參），"
+               "三個輸入本來就是模型特徵，因此不能解讀為 SARIMAX 的貢獻。"
+               f"相對 B 的 CI 不含 0 的組合：{('、'.join(sig_bl) or '無')}。")
+    rel = clf_df[clf_df["definition"] == "相對 P95"].set_index("model")
+    dual = clf_df[clf_df["definition"] == "雙門檻"].set_index("model")
+    out.append(f"3. **分類（t+1，驗證集 Recall≥0.7 選門檻）**：相對 P95 下 BD F1 {rel.loc['BD-classifier','F1']:.3f} vs "
+               f"D {rel.loc['D-baseline','F1']:.3f}；雙門檻 {dual.loc['BD-classifier','F1']:.3f} vs {dual.loc['D-baseline','F1']:.3f}，"
+               "兩者相當，BD 沒有一致較好。BD 分類器的特徵也包含上述組合特徵與 EWMA。")
+    d = bt_df[bt_df["model"] == "D-baseline"].iloc[0]
+    iso = bt_df[(bt_df["model"] == "BD-classifier") & (bt_df["policy"] == "same FA budget (valid)")]
+    if len(iso):
+        b = iso.iloc[0]
+        better = b["missed_events"] < d["missed_events"]
+        out.append(f"4. **事件級預警回放**：在驗證月相同誤報預算下，BD 漏報 {int(b['missed_events'])} 件、D 漏報 {int(d['missed_events'])} 件；"
+                   f"非例行事件提前偵測率 BD {b['prewarn_nonroutine']:.3f}、D {d['prewarn_nonroutine']:.3f}；"
+                   f"測試月誤報 BD {b['fa_per_station_day']:.3f}、D {d['fa_per_station_day']:.3f} 次／站／日。"
+                   + ("BD 在預警上較好。" if better else "**BD 分類器沒有改善預警**：誤報較少，但漏報較多、非例行偵測率較低。"))
+    out.append("\n> ΔMAE 的 CI 以測試日為單位做成對 bootstrap（500 次），包含 01–05 停駛時段，口徑與 `reg_main` 一致；"
+               "營運時段口徑可用 `src/metrics.py::cluster_ratio_ci`。`num_threads=2` 與 `40_crowd_lib` 預設不同，重跑時小數點後第二位可能浮動。\n")
+    return out
+
+
+def write_report(reg_df: pd.DataFrame, clf_df: pd.DataFrame, bt_df: pd.DataFrame) -> None:
     plot_ablation(reg_df)
-
     md = [
         "# 工作流 G：LightGBM-BD 消融實驗（測試集 2026-09，對齊 rounds=3000, es=100）\n",
-        "## 1. 迴歸消融（B / D-only / BD / BD+SARIMAX / EWMA / w=scale^2，附逐日成對 bootstrap ΔMAE 95% CI）\n",
+        *conclusions(reg_df, clf_df, bt_df),
+        f"## 1. 迴歸消融（B / D-only / BD / {BLEND} / EWMA / w=scale^2，附逐日成對 bootstrap ΔMAE 95% CI）\n",
         R.md_table(reg_df[["target", "horizon", "model", "n_features", "best_iter", "MAE", "delta_MAE_vs_B",
                           "dMAE_ci95_lo", "dMAE_ci95_hi", "RMSE", "peak_MAE", "rain_MAE", "dry_MAE"]], "{:.3g}"),
         "\n## 2. 擁擠預警分類（t+1，同超參數重跑基準與 BD，驗證集 Recall >= 0.7）\n",
@@ -326,6 +369,28 @@ def main():
                           "fa_per_station_day", "n_nonroutine", "prewarn_nonroutine"]], "{:.4g}"),
     ]
     (RESULTS / "bd_ablation.md").write_text("\n".join(md) + "\n", encoding="utf-8")
+
+
+def main():
+    import argparse
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--report-only", action="store_true", help="rebuild md/figure from saved csv without retraining")
+    args = ap.parse_args()
+    t0 = time.time()
+    if args.report_only:
+        reg_df = pd.read_csv(RESULTS / "bd_ablation.csv")
+        clf_df = pd.read_csv(RESULTS / "bd_clf_ablation.csv")
+        bt_df = pd.read_csv(RESULTS / "bd_replay_ablation.csv")
+        write_report(reg_df, clf_df, bt_df)
+        return
+    panel = load_panel()
+    reg_df = run_regression_ablation(panel)
+    clf_df, bt_df = run_crowd_ablation(panel)
+
+    reg_df.to_csv(RESULTS / "bd_ablation.csv", index=False)
+    clf_df.to_csv(RESULTS / "bd_clf_ablation.csv", index=False)
+    bt_df.to_csv(RESULTS / "bd_replay_ablation.csv", index=False)
+    write_report(reg_df, clf_df, bt_df)
     print(f"Done in {time.time() - t0:.1f}s", flush=True)
 
 
