@@ -8,7 +8,7 @@ LightGBM-B forecast link-load propagation evaluation (noting that no ground-trut
 counter exists and assigned loads are model-based estimates).
 
 Usage:
-  python src/60_link_load.py [--threads 4]
+  python src/60_link_load.py [--retrain] [--threads 4]
 
 Outputs:
   results/link_load_2026-09.parquet   (ts, u, v, line, link_load_assigned_obs_entries, link_load_pred)
@@ -33,6 +33,7 @@ import pandas as pd
 sys.path.insert(0, str(Path(__file__).parent))
 from config import FIGURES, PROCESSED, RESULTS, TEST_END, TEST_START, TRAIN_END  # noqa: E402
 from features import load_calendar, load_events, load_panel  # noqa: E402
+from metrics import service_mask  # noqa: E402
 from plotting import plt  # noqa: E402
 
 SP = importlib.import_module("41_spatial_features")
@@ -307,8 +308,12 @@ def precompute_origin_to_link_transfer(P: np.ndarray, routes_mp, n_links: int, n
     return W_link, W_tr
 
 
-def get_lgb_entries_pred(panel: pd.DataFrame, threads: int = 0) -> tuple[pd.DataFrame, str, float]:
-    """Load LightGBM-B (entries, h=1) test predictions if present, else train with exact main-table settings."""
+def get_lgb_entries_pred(
+    panel: pd.DataFrame,
+    threads: int = 0,
+    allow_retrain: bool = False,
+) -> tuple[pd.DataFrame, str, float]:
+    """Load LightGBM-B (entries, h=1) test predictions; fail clearly unless allow_retrain=True."""
     for cand in (
         RESULTS / "pred_reg_h1_entries.parquet",
         RESULTS / "pred_entries_h1.parquet",
@@ -316,12 +321,12 @@ def get_lgb_entries_pred(panel: pd.DataFrame, threads: int = 0) -> tuple[pd.Data
         if cand.exists():
             df_pq = pd.read_parquet(cand)
             ts_col = "ts_target" if "ts_target" in df_pq.columns else "ts"
-            pred_col = next((c for c in ("LightGBM-B", "p_lgb_b", "pred") if c in df_pq.columns), None)
-            if pred_col is None:
+            if "LightGBM-B" not in df_pq.columns:
                 raise ValueError(
-                    f"{cand.name} does not contain an explicit LightGBM-B prediction column "
+                    f"{cand.name} does not contain required 'LightGBM-B' prediction column "
                     f"(found: {list(df_pq.columns)})"
                 )
+            pred_col = "LightGBM-B"
             out = pd.DataFrame({
                 "ts_target": pd.to_datetime(df_pq[ts_col]),
                 "station": df_pq["station"],
@@ -332,6 +337,11 @@ def get_lgb_entries_pred(panel: pd.DataFrame, threads: int = 0) -> tuple[pd.Data
             if not out.empty:
                 mae_st = float(np.abs(out["pred"] - out["y"]).mean())
                 return out, f"{cand.name} (`{pred_col}`)", mae_st
+    if not allow_retrain:
+        raise FileNotFoundError(
+            f"Missing {RESULTS / 'pred_reg_h1_entries.parquet'}: run `python src/20_regression.py` first "
+            "or pass `--retrain` to refit LightGBM-B with exact main-table settings inside this script."
+        )
     fr = R.build(panel, "entries", 1)
     tr, va, te = R.split(fr)
     cols = R.cols_full(fr)
@@ -466,6 +476,8 @@ def plot_summary(top_am: pd.DataFrame, top_pm: pd.DataFrame, tr_df: pd.DataFrame
 
 def main():
     ap = argparse.ArgumentParser()
+    ap.add_argument("--retrain", action="store_true",
+                    help="Allow refitting LightGBM-B in-script when results/pred_reg_h1_entries.parquet is absent")
     ap.add_argument("--threads", type=int, default=0, help="LightGBM num_threads if retraining LightGBM-B")
     ap.add_argument("--mc-trials", type=int, default=20, help="Monte Carlo trials for ±0.3 min transfer perturbation")
     args = ap.parse_args()
@@ -491,7 +503,7 @@ def main():
 
     print("3. Loading panel and LightGBM-B (entries, h=1) predictions for 2026-09...", flush=True)
     panel = load_panel()
-    pred_df, pred_src, pred_st_mae = get_lgb_entries_pred(panel, threads=args.threads)
+    pred_df, pred_src, pred_st_mae = get_lgb_entries_pred(panel, threads=args.threads, allow_retrain=args.retrain)
     print(f"   LightGBM-B station entries t+1 MAE (2026-09) = {pred_st_mae:.2f} [{pred_src}]", flush=True)
 
     te_panel = panel[(panel["ts"] >= TEST_START) & (panel["ts"] <= TEST_END)].copy()
@@ -523,6 +535,9 @@ def main():
     op_link_wape = float(err[op_mask].sum() / max(L_obs[op_mask].sum(), 1.0))
     op_tr_mae = float(np.abs(Tr_pred[op_mask] - Tr_obs[op_mask]).mean())
     op_tr_wape = float(np.abs(Tr_pred[op_mask] - Tr_obs[op_mask]).sum() / max(Tr_obs[op_mask].sum(), 1.0))
+    svc_m = np.asarray(service_mask(pd.DataFrame({"hour": hours})), dtype=bool)
+    svc_link_mae = float(err[svc_m].mean())
+    svc_link_wape = float(err[svc_m].sum() / max(L_obs[svc_m].sum(), 1.0))
 
     # Sensitivity checks: (a) train OD vs Sept 2026 OD, (b) Logit theta=0.5 vs 5.0 & shortest-only (slack=0), (c) time_logit vs hop_logit
     print("4. Running OD, Logit theta, shortest-path, hop-mode, and ±0.3 min transfer sensitivity checks...", flush=True)
@@ -685,7 +700,7 @@ def main():
         f"- **方法限制**：台北捷運開放 OD 資料僅記錄**進站小時**，所有行程皆指派於進站小時的路網區間，未依實際行車時間往後推移，長途行程在尖峰邊界時段可能出現跨小時錯置。",
         f"- **LightGBM-B (t+1) 進站預測傳遞誤差（2026-09）**：",
         f"  - 全時段（720 小時）：區間 MAE = **{link_mae:.1f}**（WAPE = **{link_wape:.2%}**）；轉乘 MAE = **{tr_mae:.1f}**（WAPE = **{tr_wape:.2%}**）",
-        f"  - 營運時段（06:00–23:00，排除 01–05 停駛全零時段）：區間 MAE = **{op_link_mae:.1f}**（WAPE = **{op_link_wape:.2%}**）；轉乘 MAE = **{op_tr_mae:.1f}**（WAPE = **{op_tr_wape:.2%}**）\n",
+        f"  - 主要營運時段（06:00–23:00，共 18 小時視窗，排除 00–05 時；註：02–04 時為全零，00／01／05 時仍有少量收尾／首班旅次）：區間 MAE = **{op_link_mae:.1f}**（WAPE = **{op_link_wape:.2%}**）；轉乘 MAE = **{op_tr_mae:.1f}**（WAPE = **{op_tr_wape:.2%}**）。若改採 `src/metrics.py::service_mask()` 口徑（僅排除 01–05 時），區間 MAE = **{svc_link_mae:.1f}**（WAPE = **{svc_link_wape:.2%}**）。\n",
         "## 平日早尖峰（08:00）Top-15 有向區間斷面負荷\n",
         R.md_table(top_am[["rank", "line", "u", "v", "link_load_assigned_obs_entries", "link_load_pred", "abs_err"]], "{:.1f}"),
         "\n## 平日晚尖峰（18:00）Top-15 有向區間斷面負荷\n",
