@@ -332,7 +332,7 @@ Git 規範遵循 repo 的 `CLAUDE.md`：各工作流分支、只修改負責範�
 
 H2-a／H2-b 站型對照與 4.2 的 DM 檢定只是事後分析，成本低，原則上不刪；第 8 節 J 的文獻補充（授權標示、天氣描述、報告段落、requirements）屬必做。
 
-**不可因趕時程而取消**：F 資料正確性、G0、STGCN Identity/Physical/OD、Graph WaveNet 固定/Adaptive 控制、每個保留深度設定的 3 seed、共同遮罩、驗證集選模及測試鎖定、報告一致性。若連核心也無法完成，誠實報告未完成範圍，不把單種子／不公平比較當作確認性結論。
+**不可因趕時程而取消**：F 資料正確性、G0a／G0b 配對與 history-only 對照、STGCN Identity/Physical/OD、Graph WaveNet 固定/Adaptive 控制、每個保留深度設定的 3 seed、共同遮罩、驗證集選模及測試鎖定、報告一致性。若連核心也無法完成，誠實報告未完成範圍，不把單種子／不公平比較當作確認性結論。
 
 ## 11. 完成檢查表
 
