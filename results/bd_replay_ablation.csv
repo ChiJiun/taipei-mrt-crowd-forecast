@@ -1,4 +1,4 @@
 model,policy,tau_star,tau1,tau2,n_events,prewarn_rate,any_rate,miss_rate,missed_events,mean_lead_h,share_lead2,n_nonroutine,prewarn_nonroutine,false_alarm_hours,fa_per_station_day,hour_precision,hour_recall
 D-baseline,min cost 10:1 (valid),0.13,0.13,0.13,4078,0.9941,0.9941,0.0059,24,1.967,0.9613,385,0.9377,961,0.2626,0.8353,0.9715
-BD-classifier,min cost 10:1 (valid),0.19,0.19,0.19,4078,0.9872,0.9875,0.0128,52,1.942,0.9301,385,0.8727,731,0.1997,0.8673,0.9524
-BD-classifier,same FA budget (valid),0.13,0.13,0.13,4078,0.9912,0.9912,0.0088,36,1.956,0.9478,385,0.9065,874,0.2388,0.847,0.9649
+BD-classifier,min cost 10:1 (valid),0.14,0.14,0.14,4078,0.9914,0.9914,0.0086,35,1.954,0.9458,385,0.9143,834,0.2279,0.8532,0.9665
+BD-classifier,same FA budget (valid),0.12,0.12,0.12,4078,0.9917,0.9917,0.0083,34,1.96,0.9517,385,0.9169,907,0.2478,0.8429,0.9699
