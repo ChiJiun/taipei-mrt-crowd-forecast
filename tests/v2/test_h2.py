@@ -81,13 +81,16 @@ class H2Tests(unittest.TestCase):
                 )
 
     def test_same_core_architecture_and_station_axis_guard(self):
+        torch.manual_seed(42)
         fixed = self.factory("H6")()
+        torch.manual_seed(42)
         adaptive = self.factory("H7")()
-        fixed_shapes = {name: value.shape for name, value in fixed.named_parameters()
-                        if not name.startswith("graph.")}
-        adaptive_shapes = {name: value.shape for name, value in adaptive.named_parameters()
-                           if not name.startswith("graph.")}
-        self.assertEqual(fixed_shapes, adaptive_shapes)
+        fixed_core = dict(fixed.named_parameters())
+        adaptive_core = {name: value for name, value in adaptive.named_parameters()
+                         if not name.startswith("graph.")}
+        self.assertEqual(fixed_core.keys(), adaptive_core.keys())
+        for name, parameter in fixed_core.items():
+            torch.testing.assert_close(parameter, adaptive_core[name], atol=0, rtol=0)
         graph_parameters = sum(value.numel() for name, value in adaptive.named_parameters()
                                if name.startswith("graph."))
         self.assertEqual(graph_parameters, 2 * len(self.data.station_order) * 3)

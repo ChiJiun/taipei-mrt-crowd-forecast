@@ -85,8 +85,6 @@ class GraphWaveNet(nn.Module):
         if fixed_adjacency is not None and tuple(fixed_adjacency.shape) != (nodes, nodes):
             raise ContractError("fixed adjacency does not match the authoritative station order")
         self.nodes = nodes
-        self.graph = (AdaptiveGraph(nodes, embedding_dim) if adaptive
-                      else FixedODGraph(fixed_adjacency))
         self.input = nn.Conv2d(history, residual_channels, kernel_size=1)
         self.blocks = nn.ModuleList(
             WaveNetBlock(residual_channels, skip_channels, dilation, diffusion_order, dropout)
@@ -97,6 +95,10 @@ class GraphWaveNet(nn.Module):
         self.final_skip = nn.Conv2d(residual_channels, skip_channels, kernel_size=1)
         self.output = nn.Sequential(nn.ReLU(), nn.Conv2d(skip_channels, hidden, kernel_size=1), nn.ReLU())
         self.head = ForecastHead(hidden, decoder, static)
+        # Draw graph-specific parameters after the shared layers so paired
+        # H6/H7 runs start from the same non-graph weights.
+        self.graph = (AdaptiveGraph(nodes, embedding_dim) if adaptive
+                      else FixedODGraph(fixed_adjacency))
         self.receptive_field = 1 + sum(self.DILATIONS)
 
     def forward(self, history: torch.Tensor, decoder: torch.Tensor,

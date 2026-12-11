@@ -7,4 +7,5 @@ __pycache__/
 results/pred_*.parquet
 results/v2/quick/
 /results/v2/validation/h1-*/
+/results/v2/validation/h2-*/
 *.log
