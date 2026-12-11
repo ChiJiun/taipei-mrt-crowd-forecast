@@ -1,0 +1,21 @@
+{
+  "seed": 42,
+  "lookback_hours": 24,
+  "information_mode": "past_only",
+  "od_information_mode": "entries_only",
+  "history_features": [
+    "station_id", "entry_lag_origin", "entry_lag_1", "entry_lag_2",
+    "entry_lag_day", "entry_roll_24", "entry_lag_origin_s", "log_scale"
+  ],
+  "g0_features_added": [
+    "entry_lag_week", "entry_roll_168", "hour", "daytype",
+    "hist_dt", "hist_dt_s", "entry_anom_origin_s"
+  ],
+  "max_rounds": 3000,
+  "early_stopping_rounds": 100,
+  "num_threads": 2,
+  "max_bin": 63,
+  "bootstrap_draws": 2000,
+  "quick_train_days": 14,
+  "quick_rounds": 5
+}

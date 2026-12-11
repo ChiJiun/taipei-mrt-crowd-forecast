@@ -1,0 +1,7 @@
+{
+  "run_id": "g0-validation-f3",
+  "status": "superseded",
+  "superseded_by_run_id": "g0-validation-f3-3000",
+  "replacement_handoff": "../g0-validation-f3-3000/handoff.json",
+  "reason": "All twelve models reached 160 rounds with best_iteration at the cap. Keep this run as the short-budget comparison and use the replacement run for the G0 validation handoff."
+}

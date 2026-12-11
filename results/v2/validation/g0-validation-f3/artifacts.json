@@ -1,0 +1,26 @@
+{
+  "predictions": {
+    "G0a": {
+      "path": "data/interim/v2/formal/g0-validation-f3/G0a_predictions.parquet",
+      "sha256": "2234a8fe8a8f2750d7defacde3c192a3325ede0243b78ca8291e92eade85cce2",
+      "rows": 362584
+    },
+    "G0b": {
+      "path": "data/interim/v2/formal/g0-validation-f3/G0b_predictions.parquet",
+      "sha256": "25a7b5865125ad87d7104e0a5f5948ddfb674931f039619fce9bd2fc441bb3d5",
+      "rows": 362584
+    },
+    "history-only": {
+      "path": "data/interim/v2/formal/g0-validation-f3/history-only_predictions.parquet",
+      "sha256": "1bcd8f1934d4bdddf0e888fd3979217369365bab80c173c9c750284aa1b73db2",
+      "rows": 362584
+    }
+  },
+  "cohort": {
+    "path": "data/interim/v2/formal/g0-validation-f3/cohort.parquet",
+    "sha256": "fb183cede51647119ac6337cf09ff45dcf31230252a0000052b86d8e4e6f9c45",
+    "rows": 266952
+  },
+  "scores_sha256": "ebea9a1afb9dfaa97348101bfca508f22bee1c2cdd1ea1b31b113aa2fc5a88e5",
+  "pairs_sha256": "42b055d70855960b63fae7e12cbab41d5cf2ac159b817880e955ee126b3aac52"
+}

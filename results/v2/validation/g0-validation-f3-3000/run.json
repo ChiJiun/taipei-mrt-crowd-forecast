@@ -1,0 +1,106 @@
+{
+  "config": {
+    "seed": 42,
+    "lookback_hours": 24,
+    "information_mode": "past_only",
+    "od_information_mode": "entries_only",
+    "history_features": [
+      "station_id",
+      "entry_lag_origin",
+      "entry_lag_1",
+      "entry_lag_2",
+      "entry_lag_day",
+      "entry_roll_24",
+      "entry_lag_origin_s",
+      "log_scale"
+    ],
+    "g0_features_added": [
+      "entry_lag_week",
+      "entry_roll_168",
+      "hour",
+      "daytype",
+      "hist_dt",
+      "hist_dt_s",
+      "entry_anom_origin_s"
+    ],
+    "max_rounds": 3000,
+    "early_stopping_rounds": 100,
+    "num_threads": 2,
+    "max_bin": 63,
+    "bootstrap_draws": 2000,
+    "quick_train_days": 14,
+    "quick_rounds": 5
+  },
+  "lgb_params": {
+    "learning_rate": 0.05,
+    "num_leaves": 127,
+    "min_data_in_leaf": 100,
+    "feature_fraction": 0.8,
+    "bagging_fraction": 0.8,
+    "bagging_freq": 1,
+    "lambda_l2": 1.0,
+    "verbose": -1,
+    "num_threads": 2,
+    "seed": 42,
+    "objective": "regression",
+    "metric": "None",
+    "max_bin": 63,
+    "force_col_wise": true,
+    "deterministic": true
+  },
+  "max_rounds": 3000,
+  "early_stopping_rounds": 100,
+  "early_stopping_enabled": true,
+  "validation_metric": "unweighted original-scale MAE, fixed valid-direction operating-hour rows",
+  "early_stopping_and_reporting_split": "2026-08",
+  "profile_policy": "fixed_train_window",
+  "profile_limitation": "Training rows can contribute their own targets to the fixed profile.",
+  "g0_external_features": [
+    "hour",
+    "daytype"
+  ],
+  "history_only_scope": "Station identity and no more than 24 hours of observed entry history.",
+  "paired_ci": {
+    "method": "paired target-date block bootstrap",
+    "small_subsets": "August Saturday and Sunday/special-holiday strata each have five dates.",
+    "csv_float_format": "%.10g"
+  },
+  "contract_version": "v2-F-3",
+  "stage": "validation",
+  "seed": 42,
+  "git_sha": "82ab79d2b6e65249a68be385a0d407cb4291a059",
+  "git_dirty_at_start": false,
+  "source_sha256": "081bd53d2b7c0050e32c43452e20c6402758d9f2cc28c7c9114a79d797e6b04f",
+  "hash_policy": {
+    "text": "sha256 with CRLF normalized to LF",
+    "binary": "raw sha256 for parquet and panel",
+    "checkpoint_and_curve": "raw sha256 of the exported artifact"
+  },
+  "data_sha256": {
+    "panel": "4282fb567588b0c8b3e1eaa79803418adaf7c25bd87d91e913be8f30f9feca70",
+    "mapping": "435b2439124ecbd6518d1c751ed92e43ab46a541078ca277b030fc697504f229",
+    "calendar": "e9eea481f9e7bd48c6c01c6b6cf47299cf84e2ce3de22a7d871634b23d5bf67f",
+    "contract": "fba44e65a04e1ee3a124272c098f271f02dbf5f253274b5f5f24bc059c7797d4"
+  },
+  "config_sha256": "d29121139a4d131cb45b5ce54d5e665b0e9ce3b42af0193c47219f311e7cd762",
+  "cohort_sha256": "fb183cede51647119ac6337cf09ff45dcf31230252a0000052b86d8e4e6f9c45",
+  "cohort_rows": 266952,
+  "joint_origins": 743,
+  "fit_cutoff": "2026-07-31 23:00:00",
+  "mase_scales": {
+    "entries": 125.17566941715549,
+    "exits": 136.34609250398725
+  },
+  "panel_version": "panel_station_hour@main-afd5c74",
+  "versions": {
+    "lightgbm": "4.5.0",
+    "pandas": "2.2.3",
+    "numpy": "2.1.3",
+    "pyarrow": "26.0.1"
+  },
+  "elapsed_seconds": 3030.3908680999884,
+  "fit_seconds_total": 2475.5631126000226,
+  "models_completed": 12,
+  "models_stopped_early": 1,
+  "models_at_cap": 11
+}
