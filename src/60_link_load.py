@@ -693,7 +693,7 @@ def main():
         f"- **路徑指派與多路徑 Logit 設定**：於最短廣義旅行時間 `min_cost` 加上容忍裕度 `slack = {DEFAULT_SLACK_TIME}` 分鐘（約 2 站行車時間，每組 OD 最多取 {MAX_PATHS_PER_OD} 條不重複經過同一實體站、無連續轉乘之簡單路徑），再依 Multinomial Logit（$\\theta = 0.5$）分配權重 `exp(-θ × (cost - min_cost))`。全網 {route_stats['total_od']:,} 組 OD 對中，共有 **{route_stats['multi_od']:,} 組（{route_stats['multi_od_pct']:.1%}）** 具有超過一條近最優路徑（平均每組 **{route_stats['mean_paths']:.2f}** 條）；若改為僅取完全等成本路徑（`slack = 0`），僅 **{sp_stats['multi_od']:,} 組（{sp_stats['multi_od_pct']:.1%}）** 有多路徑。",
         f"- **行車與轉乘時間權重（假設值聲明）**：`LINK_MINUTES = {LINK_MINUTES}` 分鐘、`BRANCH_PENALTY = {BRANCH_PENALTY}` 與 `STATION_TRANSFER_MINUTES`（例如台北車站 4.2 分鐘、忠孝新生 5.8 分鐘、忠孝復興 5.2 分鐘、民權西路 5.0 分鐘）**皆為未引用台北捷運官方實測表之工程假設值**（代表步行加平均候車時間的粗估），下方附 ±0.3 分鐘隨機擾動敏感度分析。",
         f"- **敏感度檢查（2026-09 實際進站量）**：",
-        f"  - 訓練期 OD（≤ 2026-07）vs 2026-09 實際 OD：斷面 WAPE = **{od_diff_wape:.2%}**（營運時段 MAE = {od_diff_op_mae:.1f}），轉乘 WAPE = **{tr_od_diff_wape:.2%}**",
+        f"  - 訓練期 OD（≤ 2026-07）vs 2026-09 實際 OD：斷面 WAPE = **{od_diff_wape:.2%}**（主要營運時段 06:00–23:00 MAE = {od_diff_op_mae:.1f}），轉乘 WAPE = **{tr_od_diff_wape:.2%}**",
         f"  - Logit 參數 $\\theta = 0.5$ vs $\\theta = 5.0$（同 `slack = {DEFAULT_SLACK_TIME}` 分鐘）：斷面 WAPE = **{th5_link_wape:.2%}**，轉乘 WAPE = **{th5_tr_wape:.2%}**（確認 Logit 權重實際發揮分流效果）",
         f"  - 近最優 Logit（`slack = {DEFAULT_SLACK_TIME}, θ = 0.5`）vs 僅取等成本最短路（`slack = 0`）：斷面 WAPE = **{sp_link_wape:.2%}**，轉乘 WAPE = **{sp_tr_wape:.2%}**",
         f"  - 時間加權（`time_logit`）vs 純跳數加權（`hop_logit, slack = {DEFAULT_SLACK_HOP}`，多路徑比例 {hop_stats['multi_od_pct']:.1%}）：斷面 WAPE = **{mode_diff_wape:.2%}**，轉乘 WAPE = **{mode_tr_diff_wape:.2%}**",
