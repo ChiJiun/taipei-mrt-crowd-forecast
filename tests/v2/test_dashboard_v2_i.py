@@ -1,4 +1,4 @@
-"""Tests for dashboard v2-F-3 station mapping, Link Load validation, and prediction contract IO."""
+"""Tests for dashboard v2-F-3 station mapping, Link Load/OD validation, and prediction contract IO."""
 from __future__ import annotations
 
 import importlib.util
@@ -18,6 +18,7 @@ ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / "src"))
 from features import load_panel  # noqa: E402
 from v2.contracts import CONTRACT_VERSION, ContractError  # noqa: E402
+from v2.mapping import direction_mask, load_mapping  # noqa: E402
 
 
 def _load_build_module():
@@ -28,19 +29,75 @@ def _load_build_module():
     return mod
 
 
-def _synthetic_v2_predictions(stations: list[str], *, split: str = "validation") -> pd.DataFrame:
-    origin = pd.Timestamp("2026-08-01 07:00") if split == "validation" else pd.Timestamp("2026-09-01 07:00")
+def _synthetic_run_meta(*, stage: str = "validation", split: str = "validation",
+                        model_id: str = "synthetic_lgbm", seed: int = 42,
+                        contract_version: str = CONTRACT_VERSION,
+                        fit_cutoff: str = "2026-07-31 23:00") -> dict:
+    return {
+        "run_id": f"{stage}_demo",
+        "stage": stage,
+        "model_id": model_id,
+        "graph": "physical",
+        "seed": seed,
+        "horizon": 1,
+        "direction": "both",
+        "split": split,
+        "data_version": "panel_v1",
+        "contract_version": contract_version,
+        "information_mode": "operational",
+        "fit_cutoff": fit_cutoff,
+        "git_sha": "a" * 40,
+        "config_hash": "b" * 64,
+        "runtime_seconds": 1.2,
+        "artifact_path": "results/v2/validation/demo/model.bin",
+    }
+
+
+def _synthetic_locked_manifest(model_id: str = "synthetic_lgbm", seed: int = 42) -> dict:
+    return {
+        "locked": True,
+        "git_sha": "a" * 40,
+        "panel_sha256": "1" * 64,
+        "cohort_sha256": "2" * 64,
+        "evaluation_config_sha256": "3" * 64,
+        "runs": [{
+            "model_id": model_id,
+            "seed": seed,
+            "artifact_sha256": "4" * 64,
+            "config_sha256": "5" * 64,
+        }],
+        "alert_thresholds": {"tau1": 0.2, "tau2": 0.25},
+    }
+
+
+def _synthetic_v2_predictions(
+    panel: pd.DataFrame,
+    stations: list[str],
+    dmask: np.ndarray,
+    *,
+    split: str = "validation",
+    origin: pd.Timestamp | None = None,
+    tz: str | None = None,
+) -> pd.DataFrame:
+    orig = origin if origin is not None else (
+        pd.Timestamp("2026-08-01 07:00") if split == "validation" else pd.Timestamp("2026-09-01 07:00")
+    )
+    tgt = orig + pd.Timedelta(hours=1)
+    p_slice = panel[panel["ts"] == tgt].assign(station=lambda d: d["station"].astype(str)).set_index("station")
+    orig_out = orig.tz_localize("Asia/Taipei").tz_convert(tz) if tz else orig
+    tgt_out = tgt.tz_localize("Asia/Taipei").tz_convert(tz) if tz else tgt
     rows = []
-    for direction in ("entries", "exits"):
-        for s in stations:
-            valid = not (s == "O景安" and direction == "entries")
+    for di, direction in enumerate(("entries", "exits")):
+        for si, s in enumerate(stations):
+            valid = bool(dmask[si, di])
+            y_val = float(p_slice.loc[s, direction]) if s in p_slice.index else 100.0
             rows.append({
                 "station_id": s,
-                "origin_ts": origin,
-                "target_ts": origin + pd.Timedelta(hours=1),
+                "origin_ts": orig_out,
+                "target_ts": tgt_out,
                 "horizon": 1,
                 "direction": direction,
-                "y_true": 100.0,
+                "y_true": y_val,
                 "y_pred": 999.0 if not valid else 123.0,
                 "lower": 90.0,
                 "upper": 160.0,
@@ -61,6 +118,8 @@ class DashboardV2ITest(unittest.TestCase):
         cls.mod = _load_build_module()
         cls.panel = load_panel()
         cls.stations = [str(s) for s in cls.panel["station"].cat.categories]
+        cls.mapping = load_mapping(cls.mod.V2_MAPPING_PATH)
+        cls.dmask = direction_mask(cls.mapping, cls.stations)
 
     def test_network_aligns_with_v2_station_mapping(self):
         net, station_meta = self.mod.network(self.stations)
@@ -68,6 +127,7 @@ class DashboardV2ITest(unittest.TestCase):
         self.assertEqual(audit["contract_version"], CONTRACT_VERSION)
         self.assertEqual(audit["panel_names"], 122)
         self.assertEqual(audit["physical_nodes"], 118)
+        self.assertEqual(audit["network_nodes"], 118)
         self.assertEqual(audit["kmeans_units"], 108)
         self.assertEqual(audit["invalid_entries"], 3)
         self.assertEqual(audit["invalid_exits"], 14)
@@ -82,9 +142,20 @@ class DashboardV2ITest(unittest.TestCase):
         self.assertEqual(by_panel["O景安"]["physical_station_id"], "PHY088")
         self.assertEqual(by_panel["O景安"]["physical_station"], "景安")
         self.assertFalse(by_panel["O景安"]["entries_valid"])
-        self.assertTrue(all(p["id"].startswith("PHY") for p in net["phys"]))
+        self.assertEqual(net["phys"][0]["id"], "PHY000")
+        self.assertEqual(net["phys"][-1]["id"], "PHY117")
 
-    def test_validate_link_load_nodes(self):
+    def test_pack_auto_promotes_to_int32_on_overflow(self):
+        small = self.mod.pack(np.array([[0.0, 123.0, np.nan]]), "uint16")
+        self.assertEqual(small["dtype"], "uint16")
+        big = self.mod.pack(np.array([[0.0, 70000.0, -5.0, np.nan]]), "uint16")
+        self.assertEqual(big["dtype"], "int32")
+        restored = self.mod.unpack_array(big)
+        self.assertEqual(restored[0, 1], 70000.0)
+        self.assertEqual(restored[0, 2], -5.0)
+        self.assertTrue(np.isnan(restored[0, 3]))
+
+    def test_validate_link_load_and_stats(self):
         net, _ = self.mod.network(self.stations)
         valid_phys = {p["name"] for p in net["phys"]}
         ok_df = pd.DataFrame({
@@ -96,33 +167,57 @@ class DashboardV2ITest(unittest.TestCase):
             "link_load_pred": [1200.0],
         })
         self.assertEqual(self.mod.validate_link_load_nodes(ok_df, valid_phys), "link_load_assigned_obs_entries")
+        ts = pd.DatetimeIndex(["2026-09-01 00:00", "2026-09-01 03:00", "2026-09-01 08:00"])
+        lobs = np.array([[100.0, 0.0, 1000.0]])
+        lpred = np.array([[110.0, 0.0, 1050.0]])
+        st = self.mod.compute_link_load_stats(ts, lobs, lpred)
+        self.assertAlmostEqual(st["all"]["mae"], 20.0, places=3)
+        self.assertAlmostEqual(st["op0623"]["mae"], 50.0, places=3)
+        self.assertAlmostEqual(st["svc"]["mae"], 30.0, places=3)
 
-        bad_station = ok_df.assign(u="不存在的站")
         with self.assertRaises(ContractError):
-            self.mod.validate_link_load_nodes(bad_station, valid_phys)
+            self.mod.validate_link_load_nodes(ok_df.assign(u="不存在的站"), valid_phys)
+        with self.assertRaises(ContractError):
+            self.mod.validate_link_load_nodes(ok_df.assign(link_load_pred=-1.0), valid_phys)
+        with self.assertRaises(ContractError):
+            self.mod.validate_link_load_nodes(ok_df.assign(link_load_assigned_obs_entries=np.nan), valid_phys)
 
-        bad_neg = ok_df.assign(link_load_pred=-1.0)
-        with self.assertRaises(ContractError):
-            self.mod.validate_link_load_nodes(bad_neg, valid_phys)
+    def test_load_transfer_load_validation(self):
+        net, _ = self.mod.network(self.stations)
+        valid_phys = {p["name"] for p in net["phys"]}
+        with tempfile.TemporaryDirectory() as tmp:
+            p = Path(tmp) / "tr.csv"
+            pd.DataFrame([{
+                "station": "不存在",
+                "am_peak_transfer": 10,
+                "pm_peak_transfer": 10,
+                "daily_transfer_avg": 100,
+                "daily_gate_avg": 200,
+                "transfer_to_gate_ratio": 0.5,
+            }]).to_csv(p, index=False)
+            with self.assertRaises(ContractError):
+                self.mod.load_transfer_load(p, valid_phys)
 
-        bad_nan = ok_df.assign(link_load_assigned_obs_entries=np.nan)
+    def test_od_top_flows_enforces_train_cutoff(self):
+        net, _ = self.mod.network(self.stations)
+        phys_names = [p["name"] for p in net["phys"]]
         with self.assertRaises(ContractError):
-            self.mod.validate_link_load_nodes(bad_nan, valid_phys)
+            self.mod.od_top_flows(phys_names, ym_max="202608")
+        od = self.mod.od_top_flows(phys_names)
+        if od is not None:
+            self.assertLessEqual(od["ym_max"], "2026-07")
+            self.assertEqual(len(od["buckets"]["all"]["out"]), 118)
+            self.assertEqual(len(od["buckets"]["am"]["in"]), 118)
+            self.assertEqual(len(od["buckets"]["pm"]["out"]), 118)
 
     def test_load_v2_predictions_contract_and_masking(self):
         with tempfile.TemporaryDirectory() as tmp:
             tdir = Path(tmp)
             pred_path = tdir / "pred_val.parquet"
             run_path = tdir / "run_val.json"
-            df = _synthetic_v2_predictions(self.stations, split="validation")
+            df = _synthetic_v2_predictions(self.panel, self.stations, self.dmask, split="validation")
             df.to_parquet(pred_path, index=False)
-            run_path.write_text(json.dumps({
-                "run_id": "val_demo",
-                "stage": "validation",
-                "contract_version": CONTRACT_VERSION,
-                "fit_cutoff": "2026-07-31 23:00",
-                "git_sha": "0" * 40,
-            }), encoding="utf-8")
+            run_path.write_text(json.dumps(_synthetic_run_meta()), encoding="utf-8")
 
             sc, run_rec = self.mod.load_v2_predictions(pred_path, run_path, self.panel, self.stations)
             self.assertTrue(sc["has_pred"])
@@ -136,30 +231,100 @@ class DashboardV2ITest(unittest.TestCase):
             idx_ok = self.stations.index("台北車站")
             self.assertTrue(np.isnan(pred1_e[idx_bad, 0]))
             self.assertTrue(np.isnan(q1_e_lo[idx_bad, 0]))
+            self.assertIsNone(sc["thr"][idx_bad])
+            self.assertIsNotNone(sc["thr"][idx_ok])
             self.assertEqual(pred1_e[idx_ok, 0], 123.0)
             self.assertEqual(q1_e_lo[idx_ok, 0], 90.0)
 
-            # Missing required column is rejected
-            bad_cols_path = tdir / "pred_bad.parquet"
-            df.drop(columns=["valid_mask"]).to_parquet(bad_cols_path, index=False)
-            with self.assertRaises(ContractError):
-                self.mod.load_v2_predictions(bad_cols_path, run_path, self.panel, self.stations)
+            # tz-aware UTC timestamps are normalized to Asia/Taipei naive before validation
+            tz_path = tdir / "pred_tz.parquet"
+            _synthetic_v2_predictions(self.panel, self.stations, self.dmask, split="validation", tz="UTC").to_parquet(tz_path, index=False)
+            sc_tz, _ = self.mod.load_v2_predictions(tz_path, run_path, self.panel, self.stations)
+            self.assertEqual(sc_tz["start"], "2026-08-01 08:00:00")
 
-            # Test split without locked_manifest is rejected
+            # Missing metadata field rejected
+            bad_meta = tdir / "bad_meta.json"
+            m_inc = _synthetic_run_meta()
+            del m_inc["git_sha"]
+            bad_meta.write_text(json.dumps(m_inc), encoding="utf-8")
+            with self.assertRaises(ContractError):
+                self.mod.load_v2_predictions(pred_path, bad_meta, self.panel, self.stations)
+
+            # Wrong contract_version rejected
+            bad_ver = tdir / "bad_ver.json"
+            bad_ver.write_text(json.dumps(_synthetic_run_meta(contract_version="v2-WRONG")), encoding="utf-8")
+            with self.assertRaises(ContractError):
+                self.mod.load_v2_predictions(pred_path, bad_ver, self.panel, self.stations)
+
+            # fit_cutoff past TRAIN_END rejected
+            bad_cut = tdir / "bad_cut.json"
+            bad_cut.write_text(json.dumps(_synthetic_run_meta(fit_cutoff="2026-08-15 00:00")), encoding="utf-8")
+            with self.assertRaises(ContractError):
+                self.mod.load_v2_predictions(pred_path, bad_cut, self.panel, self.stations)
+
+            # run.json split mismatch rejected
+            bad_split_meta = tdir / "bad_split.json"
+            bad_split_meta.write_text(json.dumps(_synthetic_run_meta(split="backtest")), encoding="utf-8")
+            with self.assertRaises(ContractError):
+                self.mod.load_v2_predictions(pred_path, bad_split_meta, self.panel, self.stations)
+
+            # Unknown station_id rejected
+            bad_st = tdir / "bad_st.parquet"
+            df_st = df.copy()
+            df_st.loc[0, "station_id"] = "假車站"
+            df_st.to_parquet(bad_st, index=False)
+            with self.assertRaises(ContractError):
+                self.mod.load_v2_predictions(bad_st, run_path, self.panel, self.stations)
+
+            # valid_mask=True on an invalid station direction rejected
+            bad_mask = tdir / "bad_mask.parquet"
+            df_m = df.copy()
+            df_m.loc[(df_m["station_id"] == "O景安") & (df_m["direction"] == "entries"), "valid_mask"] = True
+            df_m.to_parquet(bad_mask, index=False)
+            with self.assertRaises(ContractError):
+                self.mod.load_v2_predictions(bad_mask, run_path, self.panel, self.stations)
+
+            # y_true mismatch against panel rejected
+            bad_y = tdir / "bad_y.parquet"
+            df_y = df.copy()
+            df_y.loc[df_y["station_id"] == "台北車站", "y_true"] = -999.0
+            df_y.to_parquet(bad_y, index=False)
+            with self.assertRaises(ContractError):
+                self.mod.load_v2_predictions(bad_y, run_path, self.panel, self.stations)
+
+            # Mixed information_mode rejected
+            bad_info = tdir / "bad_info.parquet"
+            df_i = df.copy()
+            df_i.loc[0, "information_mode"] = "retrospective"
+            df_i.to_parquet(bad_info, index=False)
+            with self.assertRaises(ContractError):
+                self.mod.load_v2_predictions(bad_info, run_path, self.panel, self.stations)
+
+            # September timestamps disguised as split="validation" without locked_manifest rejected
+            sneaky_test = tdir / "sneaky_test.parquet"
+            _synthetic_v2_predictions(
+                self.panel, self.stations, self.dmask, split="validation", origin=pd.Timestamp("2026-09-01 07:00")
+            ).to_parquet(sneaky_test, index=False)
+            with self.assertRaises(ContractError):
+                self.mod.load_v2_predictions(sneaky_test, run_path, self.panel, self.stations)
+
+            # Test split checks locked_manifest run registration
             test_path = tdir / "pred_test.parquet"
-            _synthetic_v2_predictions(self.stations, split="test").to_parquet(test_path, index=False)
+            test_run = tdir / "run_test.json"
+            _synthetic_v2_predictions(self.panel, self.stations, self.dmask, split="test").to_parquet(test_path, index=False)
+            test_run.write_text(json.dumps(_synthetic_run_meta(stage="final", split="test")), encoding="utf-8")
             with self.assertRaises(ContractError):
-                self.mod.load_v2_predictions(test_path, run_path, self.panel, self.stations)
+                self.mod.load_v2_predictions(test_path, test_run, self.panel, self.stations)
 
-            # Final stage without locked_manifest is rejected
-            final_run = tdir / "run_final.json"
-            final_run.write_text(json.dumps({
-                "run_id": "final_demo",
-                "stage": "final",
-                "contract_version": CONTRACT_VERSION,
-            }), encoding="utf-8")
+            wrong_manifest = tdir / "manifest_wrong.json"
+            wrong_manifest.write_text(json.dumps(_synthetic_locked_manifest(model_id="other_model")), encoding="utf-8")
             with self.assertRaises(ContractError):
-                self.mod.load_v2_predictions(pred_path, final_run, self.panel, self.stations)
+                self.mod.load_v2_predictions(test_path, test_run, self.panel, self.stations, locked_manifest=wrong_manifest)
+
+            ok_manifest = tdir / "manifest_ok.json"
+            ok_manifest.write_text(json.dumps(_synthetic_locked_manifest()), encoding="utf-8")
+            sc_test, _ = self.mod.load_v2_predictions(test_path, test_run, self.panel, self.stations, locked_manifest=ok_manifest)
+            self.assertEqual(sc_test["start"], "2026-09-01 08:00:00")
 
     def test_built_dashboard_offline_integrity(self):
         html_path = ROOT / "dashboard" / "index.html"
@@ -173,13 +338,29 @@ class DashboardV2ITest(unittest.TestCase):
         script = m.group(1)
         self.assertNotIn("fetch(", script)
         self.assertNotIn("XMLHttpRequest", script)
+        self.assertNotIn("<!--", script)
+        self.assertIn("nonroutine_hour_precision", script)
+        self.assertIn("nonroutine_hour_recall", script)
 
-        data = self.mod.extract_embedded_data(html_path)
+        # Strict RFC 8259 JSON parse (rejects bare NaN / Infinity)
+        data = self.mod.extract_embedded_data(html_path, strict_json=True)
         self.assertEqual(data["meta"]["contract_version"], CONTRACT_VERSION)
         self.assertEqual(len(data["stations"]), 122)
         self.assertEqual(len(data["station_meta"]), 122)
         self.assertEqual(len(data["network"]["phys"]), 118)
-        self.assertGreaterEqual(len(data["meta"]["runs"]), 4)
+        self.assertEqual(data["network"]["mapping_audit"]["network_nodes"], 118)
+        self.assertGreaterEqual(len(data["meta"]["runs"]), 6)
+
+        sep = next(sc for sc in data["scenarios"] if sc["id"] == "sep")
+        self.assertEqual(sep["link"]["horizons"], [1])
+        self.assertIn("op0623", sep["link"]["stats"])
+        self.assertIn("svc", sep["link"]["stats"])
+        self.assertEqual(len(sep["link"].get("transfers", [])), 17)
+
+        od = data["od_flows"]
+        self.assertIsNotNone(od)
+        self.assertLessEqual(od["ym_max"], "2026-07")
+        self.assertEqual(len(od["buckets"]["all"]["out"]), 118)
 
         node = shutil.which("node")
         if node:

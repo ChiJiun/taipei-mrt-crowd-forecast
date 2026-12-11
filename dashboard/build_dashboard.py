@@ -10,8 +10,12 @@ values only and say so):
     (results/pred_reg_h{h}_{target}.parquet), historical-average profile, crowd classifier scores
     p1 / p2 with label and routine flag (results/clf_backtest_scores_2026-09.parquet), the four
     validation-selected alert thresholds (results/clf_backtest.csv), quantile intervals when
-    results/pred_quantile_h{h}_{target}.parquet exists, and the Link Load assignment of observed and
-    predicted entries (results/link_load_2026-09.parquet).
+    results/pred_quantile_h{h}_{target}.parquet exists, t+1 Link Load assignment of observed and
+    predicted entries (results/link_load_2026-09.parquet), and optional inter-line transfer volume
+    summary (results/transfer_load_2026-09.csv).
+  * Training-only (<= 2026-07) historical OD top-8 outgoing/incoming flows per physical station
+    aggregated from data/processed/od_hourprofile_monthly.parquet (all hours, AM peak 07-09, PM
+    peak 17-19), explicitly labeled as static historical OD rather than Adaptive Graph weights.
   * 2026-07 (typhoon 7/10-11) and New Year 2025-12-30..2026-01-03: observed values, the fold's crowd
     thresholds and historical average, and the event-level replay outcome of
     results/clf_backtest_events.parquet (hourly scores were not saved by 43_alert_backtest).
@@ -21,7 +25,8 @@ values only and say so):
 Usage:
   python src/20_regression.py           # once, writes the gitignored results/pred_reg_*.parquet
   python dashboard/build_dashboard.py   # -> dashboard/index.html
-  python dashboard/build_dashboard.py --link-load path/to/link_load_2026-09.parquet
+  python dashboard/build_dashboard.py --link-load path/to/link_load_2026-09.parquet \
+      --transfer-load path/to/transfer_load_2026-09.csv
   python dashboard/build_dashboard.py --v2-predictions pred.parquet --v2-run-json run.json
 """
 from __future__ import annotations
@@ -31,10 +36,12 @@ import base64
 import gzip
 import hashlib
 import json
+import math
 import re
 import subprocess
 import sys
 from pathlib import Path
+from typing import Any
 
 import numpy as np
 import pandas as pd
@@ -43,11 +50,15 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "src"))
 from config import EXTERNAL, PROCESSED, RESULTS, TRAIN_END  # noqa: E402
 from features import load_calendar, load_panel  # noqa: E402
+from metrics import CLOSED_HOURS  # noqa: E402
 from v2.contracts import (  # noqa: E402
     CONTRACT_VERSION,
     ContractError,
     require_locked_manifest,
+    target_split,
+    validate_fit_cutoff,
     validate_prediction_schema,
+    validate_run_metadata,
 )
 from v2.mapping import direction_mask, load_mapping  # noqa: E402
 
@@ -58,10 +69,16 @@ V2_MAPPING_PATH = PROCESSED / "v2" / "station_mapping.csv"
 V2_MAPPING_AUDIT_PATH = PROCESSED / "v2" / "station_mapping_audit.json"
 V2_CONTRACT_PATH = ROOT / "configs" / "v2" / "data_contract.json"
 DEFAULT_LINK_LOAD_PATH = RESULTS / "link_load_2026-09.parquet"
-DEFAULT_LINK_METHOD = (
+DEFAULT_TRANSFER_LOAD_PATH = RESULTS / "transfer_load_2026-09.csv"
+OD_PROFILE_PATH = PROCESSED / "od_hourprofile_monthly.parquet"
+TRAIN_END_YM = pd.Timestamp(TRAIN_END).strftime("%Y%m")
+
+PR32_LINK_LOAD_SHA256 = "35abf4c5225c684ea7839c4bf5d01f7ca156ccb5b908a8486e5260ac610bcf58"
+PR32_LINK_METHOD = (
     "近最優多路徑 MNL Logit 指派（A* 簡單路徑，slack=4.4 分鐘、θ=0.5、每組 OD 最多 8 條；"
     "站間與轉乘時間為工程假設，非官方實測表）"
 )
+GENERIC_LINK_METHOD = "依外部區間負荷表載入之模型推估斷面負荷（進站量 × OD 路徑指派；非實際區間計數）"
 
 LINE_COLORS = {"BL": "#0a6fc2", "BR": "#a8722a", "R": "#d7263d", "R-XB": "#f07b8a", "G": "#13875c",
                "G-XB": "#62b98f", "O": "#f2a20c", "O-LZ": "#f6c35a", "Y": "#c9a900"}
@@ -70,14 +87,47 @@ SCORE_SCALE = 10000          # classifier scores stored as uint16 = round(p * 10
 
 
 # --------------------------------------------------------------------------- encoding helpers
+def _sanitize_json(obj: Any) -> Any:
+    """Convert non-finite floats to None and normalize NumPy scalars for strict RFC 8259 JSON."""
+    if isinstance(obj, dict):
+        return {str(k): _sanitize_json(v) for k, v in obj.items()}
+    if isinstance(obj, (list, tuple)):
+        return [_sanitize_json(v) for v in obj]
+    if isinstance(obj, (bool, np.bool_)):
+        return bool(obj)
+    if isinstance(obj, (int, np.integer)):
+        return int(obj)
+    if isinstance(obj, (float, np.floating)):
+        v = float(obj)
+        return v if math.isfinite(v) else None
+    return obj
+
+
+def _normalize_taipei_naive(ts_values: pd.Series) -> pd.Series:
+    """Parse timestamps and convert tz-aware values to Asia/Taipei wall-clock naive timestamps."""
+    parsed = pd.to_datetime(ts_values)
+    if parsed.dt.tz is not None:
+        parsed = parsed.dt.tz_convert("Asia/Taipei").dt.tz_localize(None)
+    return parsed
+
+
 def pack(arr: np.ndarray, dtype: str) -> dict:
-    """gzip + base64 a numeric array (C order) for the browser; NaN -> sentinel (max value)."""
+    """gzip + base64 a numeric array (C order) for the browser; auto-promotes to int32 on overflow."""
     a = np.asarray(arr, dtype="float64")
-    info = np.iinfo(dtype)
+    rounded = np.rint(a)
+    finite = np.isfinite(rounded)
+    use_dtype = dtype
+    info = np.iinfo(use_dtype)
+    if use_dtype != "int32" and finite.any():
+        rmin = float(rounded[finite].min())
+        rmax = float(rounded[finite].max())
+        if rmin < info.min or rmax >= info.max:
+            use_dtype = "int32"
+            info = np.iinfo(use_dtype)
     sentinel = info.max
-    out = np.where(np.isfinite(a), np.clip(np.rint(a), info.min, info.max - 1), sentinel).astype(dtype)
+    out = np.where(finite, np.clip(rounded, info.min, info.max - 1), sentinel).astype(use_dtype)
     raw = gzip.compress(out.tobytes(order="C"), compresslevel=9, mtime=0)
-    return {"dtype": dtype, "shape": list(out.shape), "missing": int(sentinel),
+    return {"dtype": use_dtype, "shape": list(out.shape), "missing": int(sentinel),
             "b64": base64.b64encode(raw).decode("ascii")}
 
 
@@ -93,13 +143,18 @@ def file_sha256(path: Path) -> str:
     return hashlib.sha256(path.read_bytes()).hexdigest()
 
 
-def extract_embedded_data(html_path: Path) -> dict:
+def extract_embedded_data(html_path: Path, *, strict_json: bool = False) -> dict:
     """Read the embedded JSON payload produced by an earlier build_dashboard.py run."""
     text = html_path.read_text(encoding="utf-8")
     m = re.search(r"const DATA = (\{.*?\});\s*\nconst DOW =", text, re.S)
     if not m:
         raise ContractError(f"cannot locate embedded DATA payload in {html_path}")
-    return json.loads(m.group(1).replace(r"<\/", "</"))
+    raw_json = m.group(1).replace(r"<\!--", "<!--").replace(r"<\/", "</")
+    if strict_json:
+        def _reject(token: str):
+            raise ContractError(f"non-standard JSON constant found in embedded DATA: {token}")
+        return json.loads(raw_json, parse_constant=_reject)
+    return json.loads(raw_json)
 
 
 def git_sha() -> str:
@@ -176,14 +231,14 @@ def network(stations: list[str], mapping_path: Path = V2_MAPPING_PATH) -> tuple[
         "contract_version": CONTRACT_VERSION,
         "panel_names": int(len(mapping)),
         "physical_nodes": int(mapping["physical_station_id"].nunique()),
-        "network_nodes": int(mapping["in_network_graph"].astype(bool).sum()),
+        "network_nodes": int(mapping.loc[mapping["in_network_graph"].astype(bool), "physical_station_id"].nunique()),
         "kmeans_units": int(mapping.loc[mapping["kmeans_included"].astype(bool), "kmeans_unit"].nunique()),
         "invalid_entries": int((~dmask[:, 0]).sum()),
         "invalid_exits": int((~dmask[:, 1]).sum()),
     }
     if V2_MAPPING_AUDIT_PATH.is_file():
         ref = json.loads(V2_MAPPING_AUDIT_PATH.read_text(encoding="utf-8"))
-        for key in ("panel_names", "physical_nodes", "kmeans_units", "invalid_entries", "invalid_exits"):
+        for key in ("panel_names", "physical_nodes", "network_nodes", "kmeans_units", "invalid_entries", "invalid_exits"):
             if key in ref and int(ref[key]) != audit[key]:
                 raise ContractError(f"station mapping audit mismatch for {key}: {audit[key]} != {ref[key]}")
 
@@ -208,6 +263,145 @@ def validate_link_load_nodes(ll: pd.DataFrame, valid_physical_stations: set[str]
     return obs_col
 
 
+def compute_link_load_stats(ts: pd.DatetimeIndex, lobs: np.ndarray, lpred: np.ndarray) -> dict[str, dict[str, float | None]]:
+    """Compute link-load forecast propagation MAE and WAPE dynamically for all, 06-23, and service_mask hours."""
+    hours = ts.hour.to_numpy()
+    masks = {
+        "all": np.ones(len(hours), dtype=bool),
+        "op0623": (hours >= 6) & (hours <= 23),
+        "svc": ~np.isin(hours, CLOSED_HOURS),
+    }
+    stats: dict[str, dict[str, float | None]] = {}
+    for name, hmask in masks.items():
+        o = lobs[:, hmask]
+        p = lpred[:, hmask]
+        ok = np.isfinite(o) & np.isfinite(p)
+        if not ok.any():
+            stats[name] = {"mae": None, "wape": None}
+            continue
+        err = np.abs(p[ok] - o[ok])
+        denom = float(o[ok].sum())
+        stats[name] = {
+            "mae": round(float(err.mean()), 3),
+            "wape": round(float(err.sum() / denom), 6) if denom > 0 else None,
+        }
+    return stats
+
+
+def load_transfer_load(
+    path: Path,
+    valid_physical_stations: set[str],
+    label: str | None = None,
+) -> tuple[list[dict], dict]:
+    """Validate and serialize inter-line transfer load summary CSV."""
+    df = pd.read_csv(path)
+    num_cols = ["am_peak_transfer", "pm_peak_transfer", "daily_transfer_avg", "daily_gate_avg", "transfer_to_gate_ratio"]
+    missing = ({"station"} | set(num_cols)) - set(df.columns)
+    if missing:
+        raise ContractError(f"transfer_load CSV missing columns: {sorted(missing)}")
+    st_names = df["station"].astype(str)
+    unknown = sorted(set(st_names) - valid_physical_stations)
+    if unknown:
+        raise ContractError(f"transfer_load contains unknown physical stations: {unknown}")
+    for c in num_cols:
+        vals = pd.to_numeric(df[c], errors="coerce").to_numpy(dtype="float64")
+        if not np.isfinite(vals).all() or (vals < 0).any():
+            raise ContractError(f"transfer_load column {c} contains non-finite or negative values")
+        df[c] = vals
+    df = df.assign(station=st_names).sort_values("daily_transfer_avg", ascending=False)
+    rows = []
+    for r in df.itertuples(index=False):
+        rows.append({
+            "station": str(r.station),
+            "am_peak_transfer": round(float(r.am_peak_transfer), 1),
+            "pm_peak_transfer": round(float(r.pm_peak_transfer), 1),
+            "daily_transfer_avg": round(float(r.daily_transfer_avg), 1),
+            "daily_gate_avg": round(float(r.daily_gate_avg), 1),
+            "transfer_to_gate_ratio": round(float(r.transfer_to_gate_ratio), 3),
+        })
+    src = label or (str(path.relative_to(ROOT)) if path.is_relative_to(ROOT) else path.name)
+    meta = {"source": src, "sha256": file_sha256(path), "n_stations": len(rows)}
+    return rows, meta
+
+
+def od_top_flows(
+    phys_names: list[str],
+    *,
+    mapping_path: Path = V2_MAPPING_PATH,
+    od_path: Path = OD_PROFILE_PATH,
+    ym_max: str = TRAIN_END_YM,
+    top_k: int = 8,
+) -> dict | None:
+    """Summarize strictly training-only (<= TRAIN_END) monthly-average top-K OD flows per physical station."""
+    if ym_max > TRAIN_END_YM:
+        raise ContractError(f"od_top_flows ym_max={ym_max} exceeds training cutoff {TRAIN_END_YM}")
+    if not od_path.is_file():
+        return None
+    mapping = load_mapping(mapping_path)
+    p2phys = dict(zip(mapping["panel_station"].astype(str), mapping["physical_station"].astype(str)))
+    pidx = {name: i for i, name in enumerate(phys_names)}
+
+    od = pd.read_parquet(od_path, columns=["hour", "origin", "dest", "trips", "ym"])
+    od["ym"] = od["ym"].astype(str)
+    od = od[od["ym"] <= ym_max].copy()
+    if od.empty:
+        raise ContractError(f"no OD rows found with ym <= {ym_max}")
+    yms = sorted(od["ym"].unique().tolist())
+    n_months = len(yms)
+
+    o_phys = od["origin"].astype(str).map(p2phys)
+    d_phys = od["dest"].astype(str).map(p2phys)
+    if o_phys.isna().any() or d_phys.isna().any():
+        bad = sorted(set(od.loc[o_phys.isna(), "origin"].astype(str)) | set(od.loc[d_phys.isna(), "dest"].astype(str)))
+        raise ContractError(f"OD parquet contains stations absent from v2-F-3 mapping: {bad}")
+    od["oi"] = o_phys.map(pidx).astype(np.int32)
+    od["di"] = d_phys.map(pidx).astype(np.int32)
+    od = od[od["oi"] != od["di"]]
+
+    windows = {
+        "all": np.ones(len(od), dtype=bool),
+        "am": od["hour"].isin([7, 8, 9]).to_numpy(),
+        "pm": od["hour"].isin([17, 18, 19]).to_numpy(),
+    }
+    n_phys = len(phys_names)
+    buckets: dict[str, dict[str, list[list]]] = {}
+    totals: dict[str, dict[str, list[int]]] = {}
+    for wname, mask in windows.items():
+        grp = od.loc[mask].groupby(["oi", "di"], as_index=False)["trips"].sum()
+        mat = np.zeros((n_phys, n_phys), dtype=np.float64)
+        mat[grp["oi"].to_numpy(), grp["di"].to_numpy()] = grp["trips"].to_numpy(dtype=np.float64) / n_months
+        out_lists, in_lists = [], []
+        out_tots, in_tots = [], []
+        for i in range(n_phys):
+            row = mat[i]
+            rtot = float(row.sum())
+            out_tots.append(int(round(rtot)))
+            top_o = np.argsort(row)[::-1][:top_k]
+            out_lists.append([[int(j), int(round(row[j])), round(float(row[j] / rtot), 4)]
+                              for j in top_o if row[j] > 0 and rtot > 0])
+            col = mat[:, i]
+            ctot = float(col.sum())
+            in_tots.append(int(round(ctot)))
+            top_i = np.argsort(col)[::-1][:top_k]
+            in_lists.append([[int(j), int(round(col[j])), round(float(col[j] / ctot), 4)]
+                             for j in top_i if col[j] > 0 and ctot > 0])
+        buckets[wname] = {"out": out_lists, "in": in_lists}
+        totals[wname] = {"out": out_tots, "in": in_tots}
+
+    fmt_ym = lambda s: f"{s[:4]}-{s[4:6]}" if len(s) >= 6 else s
+    src = str(od_path.relative_to(ROOT)) if od_path.is_relative_to(ROOT) else od_path.name
+    return {
+        "ym_min": fmt_ym(yms[0]),
+        "ym_max": fmt_ym(yms[-1]),
+        "n_months": n_months,
+        "top_k": top_k,
+        "source": src,
+        "sha256": file_sha256(od_path),
+        "buckets": buckets,
+        "totals": totals,
+    }
+
+
 # --------------------------------------------------------------------------- per-scenario arrays
 def hist_avg(panel: pd.DataFrame, train_end: str, col: str) -> pd.DataFrame:
     """Training-only mean by (station, is_holiday, hour) -- same definition as features.make_features."""
@@ -230,9 +424,12 @@ def grid(stations: list[str], start: str, end: str) -> tuple[pd.DatetimeIndex, p
     return ts, pd.MultiIndex.from_product([stations, ts], names=["station", "ts"])
 
 
-def wide(df: pd.DataFrame, col: str, mi: pd.MultiIndex, ts_col: str = "ts") -> np.ndarray:
+def wide(df: pd.DataFrame, col: str, mi: pd.MultiIndex, ts_col: str = "ts", *, strict: bool = False) -> np.ndarray:
     s = df.assign(station=df["station"].astype(str)).set_index(["station", ts_col])[col]
-    s = s[~s.index.duplicated()]
+    if s.index.duplicated().any():
+        if strict:
+            raise ContractError(f"duplicate (station, {ts_col}) keys found for column {col}")
+        s = s[~s.index.duplicated()]
     return s.reindex(mi).to_numpy(dtype="float64").reshape(len(mi.levels[0]), -1)
 
 
@@ -254,7 +451,7 @@ def observed_block(panel, stations, start, end, train_end):
     return ts, mi, {"obs_e": obs_e, "obs_x": obs_x, "ha_e": ha_e, "ha_x": ha_x}, thr, hol_days
 
 
-def listed_events(start: str, end: str) -> list[dict]:
+def listed_events(start: str, end: str) -> tuple[list[dict], pd.DataFrame]:
     ev = pd.read_csv(EXTERNAL / "events.csv")
     ev["date"] = pd.to_datetime(ev["date"])
     ev = ev[(ev.date >= pd.Timestamp(start).normalize()) & (ev.date <= pd.Timestamp(end))]
@@ -317,7 +514,7 @@ def _load_v1_reg_preds(
     stations: list[str],
     mi: pd.MultiIndex,
     reuse_html: Path | None,
-) -> tuple[str, dict[str, str]]:
+) -> tuple[str, dict[str, str], str]:
     """Load v1 LightGBM-B predictions from parquet, or reuse lossless uint16 arrays from an existing HTML."""
     missing_files = [
         RESULTS / f"pred_reg_h{h}_{tgt}.parquet"
@@ -325,6 +522,7 @@ def _load_v1_reg_preds(
         for tgt in ("entries", "exits")
         if not (RESULTS / f"pred_reg_h{h}_{tgt}.parquet").exists()
     ]
+    q_labels: set[str] = set()
     if not missing_files:
         hashes: dict[str, str] = {}
         for h in (1, 2):
@@ -341,9 +539,15 @@ def _load_v1_reg_preds(
                 fq = RESULTS / f"pred_quantile_h{h}_{tgt}.parquet"
                 if fq.exists():
                     q = pd.read_parquet(fq)
-                    lo, hi = ("lo_cqr_group", "hi_cqr_group") if "lo_cqr_group" in q else ("p10", "p90")
+                    if "lo_cqr_group" in q and "hi_cqr_group" in q:
+                        lo, hi = "lo_cqr_group", "hi_cqr_group"
+                        q_labels.add("P10–P90 區間（分組 CQR）")
+                    else:
+                        lo, hi = "p10", "p90"
+                        q_labels.add("P10–P90 原始分位數區間")
                     arr[f"q{h}_{k}_lo"], arr[f"q{h}_{k}_hi"] = wide(q, lo, mi, "ts_target"), wide(q, hi, mi, "ts_target")
-        return "results/pred_reg_h{1,2}_{entries,exits}.parquet", hashes
+        q_label = next(iter(q_labels)) if len(q_labels) == 1 else "P10–P90 區間"
+        return "results/pred_reg_h{1,2}_{entries,exits}.parquet", hashes, q_label
 
     if reuse_html is None:
         raise SystemExit(
@@ -368,7 +572,8 @@ def _load_v1_reg_preds(
                 if qk in prev_sep["arrays"]:
                     arr[qk] = unpack_array(prev_sep["arrays"][qk])
     prev_git = prev.get("meta", {}).get("git", "unknown")
-    return f"reused uint16 snapshot from dashboard/index.html@{prev_git}", {reuse_html.name: file_sha256(reuse_html)}
+    q_label = str(prev_sep.get("quantile_label", "P10–P90 區間"))
+    return f"reused uint16 snapshot from dashboard/index.html@{prev_git}", {reuse_html.name: file_sha256(reuse_html)}, q_label
 
 
 def load_v2_predictions(
@@ -380,22 +585,43 @@ def load_v2_predictions(
     model_id: str | None = None,
     seed: int | None = None,
     locked_manifest: Path | None = None,
+    mapping_path: Path = V2_MAPPING_PATH,
 ) -> tuple[dict, dict]:
     """Validate and pack a v2-F-3 regression prediction parquet into an offline scenario dict."""
     run_meta = json.loads(run_json_path.read_text(encoding="utf-8"))
-    contract_ver = str(run_meta.get("contract_version", "")).strip()
-    if not contract_ver:
-        raise ContractError(f"{run_json_path} missing contract_version")
+    if not isinstance(run_meta, dict):
+        raise ContractError(f"{run_json_path} must contain a JSON object")
+    validate_run_metadata(run_meta)
+    contract_ver = str(run_meta["contract_version"]).strip()
+    if contract_ver != CONTRACT_VERSION:
+        raise ContractError(f"contract_version mismatch: {contract_ver!r} != {CONTRACT_VERSION!r}")
 
-    df = pd.read_parquet(pred_path)
+    fit_cutoff_ts = validate_fit_cutoff(run_meta["fit_cutoff"])
+
+    df = pd.read_parquet(pred_path).copy()
+    if "origin_ts" in df.columns:
+        df["origin_ts"] = _normalize_taipei_naive(df["origin_ts"])
+    if "target_ts" in df.columns:
+        df["target_ts"] = _normalize_taipei_naive(df["target_ts"])
     validate_prediction_schema(df)
 
     if model_id is not None:
-        df = df[df["model_id"].astype(str) == model_id]
+        df = df[df["model_id"].astype(str) == model_id].copy()
     if seed is not None:
-        df = df[df["seed"].astype(int) == int(seed)]
+        df = df[df["seed"].astype(int) == int(seed)].copy()
     if df.empty:
         raise ContractError("no prediction rows left after filtering by model_id/seed")
+
+    station_set = set(stations)
+    unknown_st = sorted(set(df["station_id"].astype(str)) - station_set)
+    if unknown_st:
+        raise ContractError(f"v2 predictions contain unknown station_id values: {unknown_st}")
+    bad_h = sorted(set(df["horizon"].tolist()) - {1, 2})
+    if bad_h:
+        raise ContractError(f"v2 predictions contain unsupported horizons: {bad_h}")
+    bad_dir = sorted(set(df["direction"].astype(str)) - {"entries", "exits"})
+    if bad_dir:
+        raise ContractError(f"v2 predictions contain unsupported directions: {bad_dir}")
 
     combos = df[["model_id", "seed", "split"]].drop_duplicates()
     if len(combos) != 1:
@@ -403,36 +629,68 @@ def load_v2_predictions(
     sel_model = str(combos["model_id"].iloc[0])
     sel_seed = int(combos["seed"].iloc[0])
     sel_split = str(combos["split"].iloc[0])
-    stage = str(run_meta.get("stage", sel_split))
-    if stage == "final" or sel_split == "test":
-        require_locked_manifest(locked_manifest)
+    if str(run_meta["split"]) != sel_split:
+        raise ContractError(f"run.json split ({run_meta['split']!r}) != predictions split ({sel_split!r})")
 
-    df = df.copy()
-    df["target_ts"] = pd.to_datetime(df["target_ts"])
-    if df["target_ts"].dt.tz is not None:
-        df["target_ts"] = df["target_ts"].dt.tz_convert("Asia/Taipei").dt.tz_localize(None)
+    for meta_col in ("information_mode", "od_information_mode", "panel_version"):
+        uniq = df[meta_col].astype(str).unique().tolist()
+        if len(uniq) != 1:
+            raise ContractError(f"v2 predictions must have a single unique {meta_col}, got {uniq}")
+
+    stage = str(run_meta["stage"])
+    ts_splits = set(target_split(df["target_ts"]).tolist())
+    if "test" in ts_splits or stage == "final" or sel_split == "test":
+        manifest = require_locked_manifest(locked_manifest)
+        allowed_runs = {(str(r["model_id"]), int(r["seed"])) for r in manifest["runs"]}
+        if (sel_model, sel_seed) not in allowed_runs:
+            raise ContractError(
+                f"run (model_id={sel_model!r}, seed={sel_seed}) is not registered in locked_manifest.json"
+            )
+
+    mapping = load_mapping(mapping_path)
+    dmask = direction_mask(mapping, stations)
+    st_idx_map = {s: i for i, s in enumerate(stations)}
+    dir_idx_map = {"entries": 0, "exits": 1}
+    row_si = df["station_id"].astype(str).map(st_idx_map).to_numpy()
+    row_di = df["direction"].astype(str).map(dir_idx_map).to_numpy()
+    auth_valid = dmask[row_si, row_di]
+    row_valid = df["valid_mask"].astype(bool).to_numpy()
+    if np.any(row_valid & ~auth_valid):
+        bad_rows = df.loc[row_valid & ~auth_valid, ["station_id", "direction"]].drop_duplicates()
+        pairs = [f"{r.station_id}:{r.direction}" for r in bad_rows.itertuples(index=False)]
+        raise ContractError(f"v2 predictions set valid_mask=True on invalid station directions: {pairs}")
+
     start = str(df["target_ts"].min().floor("h"))
     end = str(df["target_ts"].max().floor("h"))
-    fit_cutoff = str(run_meta.get("fit_cutoff", TRAIN_END))[:19]
-    ts, mi, arr, thr, hol_days = observed_block(panel, stations, start, end, fit_cutoff)
+    ts, mi, arr, thr, hol_days = observed_block(panel, stations, start, end, str(fit_cutoff_ts))
+    # Do not expose bidirectional P95 threshold for single-direction-invalid stations
+    both_valid = dmask[:, 0] & dmask[:, 1]
+    thr = np.where(both_valid, thr, np.nan)
 
-    df["y_pred_masked"] = np.where(df["valid_mask"].astype(bool), df["y_pred"].astype(float), np.nan)
+    df["y_pred_masked"] = np.where(row_valid, df["y_pred"].astype(float), np.nan)
     for h in (1, 2):
         for direction, k in (("entries", "e"), ("exits", "x")):
             sub = df[(df["horizon"] == h) & (df["direction"] == direction)].rename(columns={"station_id": "station"})
             if sub.empty:
                 continue
-            arr[f"pred{h}_{k}"] = wide(sub, "y_pred_masked", mi, ts_col="target_ts")
+            yt = wide(sub, "y_true", mi, ts_col="target_ts", strict=True)
+            obs_ref = arr[f"obs_{k}"]
+            chk = np.isfinite(yt) & np.isfinite(obs_ref)
+            if chk.any() and not np.allclose(yt[chk], obs_ref[chk], atol=1e-3):
+                max_diff = float(np.abs(yt[chk] - obs_ref[chk]).max())
+                raise ContractError(f"v2 y_true disagrees with panel for {direction} h={h} (max_diff={max_diff:.4f})")
+            arr[f"pred{h}_{k}"] = wide(sub, "y_pred_masked", mi, ts_col="target_ts", strict=True)
             if {"lower", "upper"}.issubset(sub.columns):
-                sub_lo = sub.assign(_lo=np.where(sub["valid_mask"].astype(bool), sub["lower"].astype(float), np.nan))
-                sub_hi = sub.assign(_hi=np.where(sub["valid_mask"].astype(bool), sub["upper"].astype(float), np.nan))
-                arr[f"q{h}_{k}_lo"] = wide(sub_lo, "_lo", mi, ts_col="target_ts")
-                arr[f"q{h}_{k}_hi"] = wide(sub_hi, "_hi", mi, ts_col="target_ts")
+                sub_valid = sub["valid_mask"].astype(bool).to_numpy()
+                sub_lo = sub.assign(_lo=np.where(sub_valid, sub["lower"].astype(float), np.nan))
+                sub_hi = sub.assign(_hi=np.where(sub_valid, sub["upper"].astype(float), np.nan))
+                arr[f"q{h}_{k}_lo"] = wide(sub_lo, "_lo", mi, ts_col="target_ts", strict=True)
+                arr[f"q{h}_{k}_hi"] = wide(sub_hi, "_hi", mi, ts_col="target_ts", strict=True)
 
     info_mode = str(df["information_mode"].iloc[0])
     od_mode = str(df["od_information_mode"].iloc[0])
     panel_ver = str(df["panel_version"].iloc[0])
-    run_id = str(run_meta.get("run_id", run_json_path.parent.name))
+    run_id = str(run_meta["run_id"])
     evs, flags = listed_events(start, end)
     data = {k: pack(v, "uint16") for k, v in arr.items()}
     data["evflag"] = pack(event_flags_array(flags, stations, ts), "uint8")
@@ -445,11 +703,12 @@ def load_v2_predictions(
         "has_pred": True,
         "has_score": False,
         "has_quantile": any(k.startswith("q") for k in arr),
+        "quantile_label": str(run_meta.get("quantile_label", "預測區間（lower–upper）")),
         "model_label": sel_model,
         "contract_version": contract_ver,
         "information_mode": info_mode,
         "od_information_mode": od_mode,
-        "thr": np.round(thr, 1).tolist(),
+        "thr": _sanitize_json(np.round(thr, 1).tolist()),
         "holidays": hol_days,
         "policies": [],
         "arrays": data,
@@ -458,7 +717,7 @@ def load_v2_predictions(
         "note": (
             f"v2 逐筆預測匯入（contract={contract_ver}、stage={stage}、split={sel_split}、"
             f"model={sel_model}、seed={sel_seed}、info={info_mode}、od={od_mode}）；"
-            "無效方向已依 valid_mask 遮蔽為缺值，不含擁擠分類預警分數。"
+            "無效方向已依 valid_mask 遮蔽為缺值，單向無效站點不顯示雙向 P95 門檻，不含擁擠分類預警分數。"
         ),
     }
     run_record = {
@@ -468,7 +727,7 @@ def load_v2_predictions(
         "stage": stage,
         "information_mode": f"{info_mode} / {od_mode}",
         "panel_version": panel_ver,
-        "git_sha": str(run_meta.get("git_sha", "unknown"))[:12],
+        "git_sha": str(run_meta["git_sha"])[:12],
         "source": str(pred_path.relative_to(ROOT)) if pred_path.is_relative_to(ROOT) else pred_path.name,
         "sha256": file_sha256(pred_path),
     }
@@ -482,12 +741,14 @@ def scenario_sep(
     *,
     link_load_path: Path = DEFAULT_LINK_LOAD_PATH,
     link_load_label: str | None = None,
-    link_load_method: str = DEFAULT_LINK_METHOD,
+    link_load_method: str | None = None,
+    transfer_load_path: Path | None = None,
+    transfer_load_label: str | None = None,
     reuse_html: Path | None = None,
 ) -> tuple[dict, list[dict]]:
     start, end = "2026-09-01 00:00", "2026-09-30 23:00"
     ts, mi, arr, thr, hol_days = observed_block(panel, stations, start, end, TRAIN_END)
-    reg_source, reg_hashes = _load_v1_reg_preds(arr, stations, mi, reuse_html)
+    reg_source, reg_hashes, q_label = _load_v1_reg_preds(arr, stations, mi, reuse_html)
     reg_sha = (
         next(iter(reg_hashes.values()))
         if len(reg_hashes) == 1
@@ -512,12 +773,38 @@ def scenario_sep(
     links = [list(r) for r in links.itertuples(index=False)]
     l2 = ll.assign(u=ll.u.astype(str), v=ll.v.astype(str), line=ll.line.astype(str)).set_index(["u", "v", "line", "ts"])
     full = pd.MultiIndex.from_tuples([(u, v, ln, t) for (u, v, ln) in links for t in ts])
-    lobs = l2[obs_col].reindex(full).to_numpy().reshape(len(links), -1)
-    lpred = l2["link_load_pred"].reindex(full).to_numpy().reshape(len(links), -1)
+    lobs = l2[obs_col].reindex(full).to_numpy(dtype="float64").reshape(len(links), -1)
+    lpred = l2["link_load_pred"].reindex(full).to_numpy(dtype="float64").reshape(len(links), -1)
     ll_sha = file_sha256(link_load_path)
     ll_src = link_load_label or (
         str(link_load_path.relative_to(ROOT)) if link_load_path.is_relative_to(ROOT) else link_load_path.name
     )
+    resolved_method = link_load_method or (PR32_LINK_METHOD if ll_sha == PR32_LINK_LOAD_SHA256 else GENERIC_LINK_METHOD)
+    ll_stats = compute_link_load_stats(ts, lobs, lpred)
+
+    link_block: dict[str, Any] = {
+        "links": links,
+        "horizons": [1],
+        "obs": pack(lobs, "uint16"),
+        "pred": pack(lpred, "uint16"),
+        "obs_col": obs_col,
+        "source": ll_src,
+        "sha256": ll_sha,
+        "method": resolved_method,
+        "stats": ll_stats,
+        "n_nodes": len(set(ll["u"].astype(str)) | set(ll["v"].astype(str))),
+        "n_links": len(links),
+    }
+
+    tr_path = transfer_load_path if transfer_load_path is not None else (
+        DEFAULT_TRANSFER_LOAD_PATH if DEFAULT_TRANSFER_LOAD_PATH.is_file() else None
+    )
+    tr_meta: dict | None = None
+    if tr_path is not None:
+        tr_rows, tr_meta = load_transfer_load(tr_path, valid_physical_stations, label=transfer_load_label)
+        link_block["transfers"] = tr_rows
+        link_block["transfer_source"] = tr_meta["source"]
+        link_block["transfer_sha256"] = tr_meta["sha256"]
 
     data = {k: pack(v, "uint16") for k, v in arr.items()}
     data["label"] = pack(label, "uint8")
@@ -531,28 +818,19 @@ def scenario_sep(
         "has_pred": True,
         "has_score": True,
         "has_quantile": any(k.startswith("q") for k in arr),
+        "quantile_label": q_label,
         "model_label": "LightGBM-B",
         "contract_version": "v1 (legacy)",
-        "thr": np.round(thr, 1).tolist(),
+        "thr": _sanitize_json(np.round(thr, 1).tolist()),
         "holidays": hol_days,
         "policies": policies("2026-09"),
         "arrays": data,
         "events": evs,
         "backtest_events": backtest_events("2026-09", stations, ts),
-        "link": {
-            "links": links,
-            "obs": pack(lobs, "uint16"),
-            "pred": pack(lpred, "uint16"),
-            "obs_col": obs_col,
-            "source": ll_src,
-            "sha256": ll_sha,
-            "method": link_load_method,
-            "n_nodes": len(set(ll["u"].astype(str)) | set(ll["v"].astype(str))),
-            "n_links": len(links),
-        },
+        "link": link_block,
         "note": (
             "v1 demo 測試月：LightGBM-B 迴歸預測、LightGBM 擁擠分類分數與驗證月選定門檻；"
-            f"區間負荷來源 {ll_src}（sha256:{ll_sha[:12]}），站點映射與方向遮罩採 {CONTRACT_VERSION}。"
+            f"區間負荷（僅 t+1）來源 {ll_src}（sha256:{ll_sha[:12]}），站點映射與方向遮罩採 {CONTRACT_VERSION}。"
         ),
     }
     runs = [
@@ -576,14 +854,24 @@ def scenario_sep(
         },
         {
             "scenario_id": "sep",
-            "label": f"2026-09 推估區間負荷（{len(links)} 條有向區間）",
+            "label": f"2026-09 推估區間負荷（{len(links)} 條有向區間，僅 t+1）",
             "contract_version": f"v1-F (nodes checked vs {CONTRACT_VERSION})",
             "stage": "demo",
-            "information_mode": "LightGBM-B entries × train OD (MNL Logit)",
+            "information_mode": "LightGBM-B t+1 entries × train OD" + (" (MNL Logit)" if ll_sha == PR32_LINK_LOAD_SHA256 else ""),
             "source": ll_src,
             "sha256": ll_sha,
         },
     ]
+    if tr_meta is not None:
+        runs.append({
+            "scenario_id": "sep",
+            "label": f"2026-09 跨線轉乘站推估（{tr_meta['n_stations']} 站）",
+            "contract_version": f"v1-F (nodes checked vs {CONTRACT_VERSION})",
+            "stage": "demo",
+            "information_mode": "obs entries × train OD (weekday avg)",
+            "source": tr_meta["source"],
+            "sha256": tr_meta["sha256"],
+        })
     return scenario, runs
 
 
@@ -598,7 +886,7 @@ def scenario_observed(hist, stations, sid, label, start, end, period, note) -> d
     typh_days = [d for d in typh["date"].astype(str) if start[:10] <= d <= end[:10]]
     return {"id": sid, "label": label, "start": str(ts[0]), "n": len(ts), "has_pred": False, "has_score": False,
             "has_quantile": False, "contract_version": "v1 (observed + backtest)",
-            "thr": np.round(thr, 1).tolist(), "train_end": train_end, "holidays": hol_days,
+            "thr": _sanitize_json(np.round(thr, 1).tolist()), "train_end": train_end, "holidays": hol_days,
             "typhoon_days": typh_days, "policies": policies(period), "arrays": data, "events": evs,
             "backtest_events": backtest_events(period, stations, ts), "note": note}
 
@@ -611,15 +899,15 @@ def tables() -> dict:
         d = pd.read_csv(f)
         keep = ["target", "horizon", "method", "MAE_all", "MAE", "MAE_lo", "MAE_hi", "WAPE", "MASE",
                 "peak_MAE", "rain_MAE", "dMAE_vs_B", "dMAE_lo", "dMAE_hi"]
-        out["reg"] = d[[c for c in keep if c in d]].round(4).to_dict(orient="records")
+        out["reg"] = _sanitize_json(d[[c for c in keep if c in d]].round(4).to_dict(orient="records"))
     bt = pd.read_csv(RESULTS / "clf_backtest.csv")
-    out["backtest"] = bt[["period", "policy", "tau1", "tau2", "n_events", "prewarn_rate", "n_nonroutine",
-                          "prewarn_nonroutine", "mean_lead_h", "fa_per_station_day", "hour_precision",
-                          "hour_recall"]].round(4).to_dict(orient="records")
+    out["backtest"] = _sanitize_json(bt[["period", "policy", "tau1", "tau2", "n_events", "prewarn_rate", "n_nonroutine",
+                                         "prewarn_nonroutine", "mean_lead_h", "fa_per_station_day", "hour_precision",
+                                         "hour_recall"]].round(4).to_dict(orient="records"))
     for name in ("clf_alert_load", "clf_nonroutine"):
         f = RESULTS / f"{name}.csv"
         if f.exists():
-            out[name] = pd.read_csv(f).round(4).to_dict(orient="records")
+            out[name] = _sanitize_json(pd.read_csv(f).round(4).to_dict(orient="records"))
     return out
 
 
@@ -629,12 +917,18 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
                     help="Path to link_load_2026-09.parquet (default: results/link_load_2026-09.parquet)")
     ap.add_argument("--link-load-label", type=str, default=None,
                     help="Human-readable provenance label recorded in embedded metadata for --link-load")
+    ap.add_argument("--link-load-method", type=str, default=None,
+                    help="Optional method description overriding auto-detection for --link-load")
+    ap.add_argument("--transfer-load", type=Path, default=None,
+                    help="Optional path to transfer_load_2026-09.csv (auto-loaded if default exists)")
+    ap.add_argument("--transfer-load-label", type=str, default=None,
+                    help="Human-readable provenance label recorded in embedded metadata for --transfer-load")
     ap.add_argument("--reuse-v1-preds", type=Path, default=None,
                     help="Existing dashboard HTML to reuse verified uint16 v1 LightGBM-B arrays when parquets are absent")
     ap.add_argument("--v2-predictions", type=Path, default=None,
                     help="Optional v2-F-3 prediction parquet (validated against src/v2/contracts.py)")
     ap.add_argument("--v2-run-json", type=Path, default=None,
-                    help="Metadata run.json paired with --v2-predictions (must include contract_version)")
+                    help="Metadata run.json paired with --v2-predictions (must satisfy validate_run_metadata)")
     ap.add_argument("--v2-model-id", type=str, default=None, help="Filter model_id when loading --v2-predictions")
     ap.add_argument("--v2-seed", type=int, default=None, help="Filter seed when loading --v2-predictions")
     ap.add_argument("--locked-manifest", type=Path, default=None,
@@ -652,7 +946,8 @@ def main(argv: list[str] | None = None) -> None:
     hist = load_panel(hist=True)
     stations = [str(s) for s in panel["station"].cat.categories]
     net, station_meta = network(stations)
-    valid_phys = {p["name"] for p in net["phys"]}
+    phys_names = [p["name"] for p in net["phys"]]
+    valid_phys = set(phys_names)
 
     sep_sc, runs = scenario_sep(
         panel,
@@ -660,8 +955,22 @@ def main(argv: list[str] | None = None) -> None:
         valid_phys,
         link_load_path=args.link_load,
         link_load_label=args.link_load_label,
+        link_load_method=args.link_load_method,
+        transfer_load_path=args.transfer_load,
+        transfer_load_label=args.transfer_load_label,
         reuse_html=args.reuse_v1_preds,
     )
+    od_data = od_top_flows(phys_names)
+    if od_data is not None:
+        runs.append({
+            "scenario_id": "all",
+            "label": f"訓練期歷史 OD 流向摘要（Top-{od_data['top_k']}）",
+            "contract_version": f"{CONTRACT_VERSION} (train-only <= {od_data['ym_max']})",
+            "stage": "reference",
+            "information_mode": f"static historical OD ({od_data['ym_min']}–{od_data['ym_max']}, not adaptive graph)",
+            "source": od_data["source"],
+            "sha256": od_data["sha256"],
+        })
     runs.insert(0, {
         "scenario_id": "all",
         "label": "權威站點映射與方向遮罩",
@@ -699,7 +1008,7 @@ def main(argv: list[str] | None = None) -> None:
         if v2_run["stage"] == "final" and args.locked_manifest is not None:
             version_label = f"v2 ({v2_run['contract_version']})"
 
-    payload = {
+    payload = _sanitize_json({
         "meta": {
             "version": version_label,
             "contract_version": CONTRACT_VERSION,
@@ -715,10 +1024,13 @@ def main(argv: list[str] | None = None) -> None:
         "stations": stations,
         "station_meta": station_meta,
         "network": net,
+        "od_flows": od_data,
         "scenarios": scenarios,
         "tables": tables(),
-    }
-    js = json.dumps(payload, ensure_ascii=False, separators=(",", ":")).replace("</", r"<\/")
+    })
+    js = (json.dumps(payload, ensure_ascii=False, separators=(",", ":"), allow_nan=False)
+          .replace("</", r"<\/")
+          .replace("<!--", r"<\!--"))
     html = TEMPLATE.read_text(encoding="utf-8").replace("/*__DATA__*/null", js)
     if "/*__DATA__*/" in html:
         raise SystemExit("template placeholder not replaced")
