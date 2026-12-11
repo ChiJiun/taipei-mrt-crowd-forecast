@@ -85,6 +85,25 @@ def _group_labels(frame: pd.DataFrame, rain_fc: np.ndarray | None = None) -> np.
     )
 
 
+def _apply_cqr_offset(
+    lo_raw: np.ndarray,
+    hi_raw: np.ndarray,
+    scale: np.ndarray,
+    off: float | np.ndarray,
+) -> tuple[np.ndarray, np.ndarray]:
+    """Apply scaled conformal offset and enforce non-negative, non-crossing intervals (midpoint collapse)."""
+    lo = lo_raw - off * scale
+    hi = hi_raw + off * scale
+    crossed = lo > hi
+    if np.any(crossed):
+        mid = 0.5 * (lo + hi)
+        lo = np.where(crossed, mid, lo)
+        hi = np.where(crossed, mid, hi)
+    lo = np.clip(lo, 0.0, None)
+    hi = np.maximum(np.clip(hi, 0.0, None), lo)
+    return lo, hi
+
+
 def apply_static_group_cqr(
     y_val: np.ndarray,
     s_val: np.ndarray,
@@ -130,8 +149,7 @@ def apply_static_group_cqr(
             off = 0.0
         offsets[gname] = off
         mt = g_test == gname
-        lo_out[mt] = np.clip(Pt_lo[mt] - off * s_test[mt], 0.0, None)
-        hi_out[mt] = Pt_hi[mt] + off * s_test[mt]
+        lo_out[mt], hi_out[mt] = _apply_cqr_offset(Pt_lo[mt], Pt_hi[mt], s_test[mt], off)
     return lo_out, hi_out, offsets
 
 
@@ -248,8 +266,7 @@ def _causal_group_intervals(
                 while ptr < len(batches) and batches[ptr][0] <= t_cur:
                     tt_h, r_idxs = batches[ptr]
                     offs = np.array([issued_off[(int(row_orig_u[ri]), g)] for ri in r_idxs], dtype=float)
-                    lo_p = np.clip(p10_sorted[r_idxs] - offs * s_sorted[r_idxs], 0.0, None)
-                    hi_p = p90_sorted[r_idxs] + offs * s_sorted[r_idxs]
+                    lo_p, hi_p = _apply_cqr_offset(p10_sorted[r_idxs], p90_sorted[r_idxs], s_sorted[r_idxs], offs)
                     miss_rate = float(np.mean((y_sorted[r_idxs] < lo_p) | (y_sorted[r_idxs] > hi_p)))
                     alpha_cur[g] = float(np.clip(alpha_cur[g] + gamma * (ALPHA_TARGET - miss_rate), 0.005, 0.50))
                     traj_rows.append((tt_h, g, alpha_cur[g], miss_rate, len(r_idxs)))
@@ -277,8 +294,7 @@ def _causal_group_intervals(
             issued_off[(u_i, g)] = off
             loc_m = g_slice == g
             idxs = np.arange(i0, i1)[loc_m]
-            lo_res[idxs] = np.clip(p10_sorted[idxs] - off * s_sorted[idxs], 0.0, None)
-            hi_res[idxs] = p90_sorted[idxs] + off * s_sorted[idxs]
+            lo_res[idxs], hi_res[idxs] = _apply_cqr_offset(p10_sorted[idxs], p90_sorted[idxs], s_sorted[idxs], off)
 
     traj_df = pd.DataFrame(traj_rows, columns=["ts_target", "group", "alpha_t", "miss_rate", "n_stations"])
     return lo_res[inv_order], hi_res[inv_order], traj_df, n_fallbacks
@@ -582,6 +598,8 @@ def build_markdown(df: pd.DataFrame, mm_df: pd.DataFrame, diags: dict, trajs: di
         lines.append(
             f"- **雨天預報分組樣本稀疏度（以進站 t+1 為例）**：2026-08 驗證集符合 `precip_forecast >= {RAIN_MM} mm` 的平日尖峰列數為 **{dg['n_val_peak_rain_fc_rows']}** 列（非尖峰 **{dg['n_val_other_rain_fc_rows']}** 列）；2026-09 測試集有降雨預報列數為 **{dg['n_te_rain_fc_rows']}** 列。當 28 天滾動視窗內細分組樣本不足 {MIN_GROUP_SAMPLES} 列（約 2 個全網小時）時，自動退回父組別（`peak` 或 `other`）的滾動視窗（`CQR-滾動28d` 退回 {dg['fb_r28_4']} 次、`ACI γ=0.05` 退回 {dg['fb_aci_4']} 次）。請注意：評估子集 `rain` 仍以**實際觀測降雨**定義以與報告第 4.5 節一致，預報降雨與觀測降雨的時段偏差及雨天尖峰時數偏少，仍會限制雨天分組的覆蓋率拉升幅度。"
         )
+    lines.append(f"- **區間無交叉保障**：所有靜態 CQR、滾動 CQR 與 ACI（含回授更新與最終輸出）皆透過共用 `_apply_cqr_offset()` 施加偏移量；當 `other` 組的 $\\alpha_t$ 升近 0.50 而產生負偏移導致 `lo > hi` 時，改以中點收斂並裁切為非負（`0 <= lo <= hi`），確保全數區間寬度非負且 `coverage + below_P10 + above_P90 = 1`。")
+    lines.append("- **診斷補充**：(1) `other` 組包含凌晨 01–05 時近零運量時段（該時段失誤率接近 0），因此 ACI 的 `other` 組 $\\alpha_t$ 會持續上移以回收過度覆蓋；(2) 多月滾動期中的 `2026-01` 降雨預報極度稀疏（僅 1 小時達 `precip_forecast >= 1.0 mm`），故 4 組降雨分層全數退回父組別，且觀測 `rain` 子集僅 `n_days = 1`；(3) `exits t+1` 原始分位數模型在零值邊界平手排序造成的細微差異使 `MAE_P50` 與 `results/reg_quantile.csv` 相差 0.01。")
     lines.append(f"- **不確定性估計**：所有覆蓋率與相對於 `CQR-靜態分組` 的成對覆蓋率差異 `Δcov`，皆呼叫 `src/metrics.py::bootstrap_draws` 與 `cluster_ratio_ci` 以「目標日」為群集做 `n_boot={N_BOOT}` 次成對 bootstrap。\n")
 
     lines.append("## 1. 開學首週（2026-09-01–07）與全月平日尖峰覆蓋率及寬度代價（vs CQR-靜態分組）\n")
