@@ -10,7 +10,7 @@ from .contracts import (ContractError, filter_panel_for_stage, select_split, tar
 from .future_covariates import (FUTURE_KEY, _KnownFutureCovariates, build_known_future_covariates,
                                 validate_future_columns, validate_information_mode)
 from .mapping import direction_mask
-from .od import OD_MODES, od_observations
+from .od import OD_MODES, od_available_at, od_observations
 from .profiles import fit_profile
 
 
@@ -26,7 +26,8 @@ def build_tabular_input(panel: pd.DataFrame, calendar: pd.DataFrame, mapping: pd
                         locked_manifest: Path | None = None) -> pd.DataFrame:
     """Build one row per (station, origin, horizon, direction), split by target time.
 
-    Lags and rolling values use observations through origin t. Historical profiles
+    Recent lags and rolling values use the latest available observation stream.
+    Seasonal lags stay anchored at target-24h and target-168h. Historical profiles
     are fit at or before ``fit_cutoff``. Future covariates come from the shared
     builder, which keeps detailed availability statuses in a separate audit.
     """
@@ -43,6 +44,9 @@ def build_tabular_input(panel: pd.DataFrame, calendar: pd.DataFrame, mapping: pd
     out["horizon"] = horizon
     out["direction"] = direction
     out["y"] = group.shift(-horizon).to_numpy()
+    for period in (24, 168):
+        lag = period - horizon
+        out[f"lag_{lag}"] = group.shift(lag).to_numpy()
 
     future = build_known_future_covariates(
         out, calendar, information_mode=information_mode, forecast_weather=forecast_weather,
@@ -70,14 +74,21 @@ def build_tabular_input(panel: pd.DataFrame, calendar: pd.DataFrame, mapping: pd
 
     available = out.groupby("station_id", observed=True)[f"od_{direction}"]
     out["lag_origin"] = out[f"od_{direction}"]
-    for lag in (1, 2, 24 - horizon, 168 - horizon):
+    for lag in (1, 2):
         out[f"lag_{lag}"] = available.shift(lag)
     out["roll_24"] = available.transform(lambda x: x.rolling(24, min_periods=12).mean())
     out["roll_168"] = available.transform(lambda x: x.rolling(168, min_periods=84).mean())
+    latest_observation = (od_available_at(out, od_information_mode) if direction == "exits"
+                          else out["origin_ts"])
+    for period in (24, 168):
+        reference = out["target_ts"] - pd.Timedelta(hours=period)
+        available_at_origin = reference.le(latest_observation) & out["valid_mask"]
+        out[f"lag_{period - horizon}"] = out[f"lag_{period - horizon}"].where(available_at_origin)
 
     if spatial_features is not None:
         expected = {"spatial_od_information_mode": od_information_mode,
-                    "spatial_fit_cutoff": cutoff, "spatial_horizon": horizon}
+                    "spatial_fit_cutoff": cutoff, "spatial_horizon": horizon,
+                    "spatial_legacy_daytype": legacy_daytype, "spatial_split": split}
         for column, value in expected.items():
             if (column not in spatial_features or spatial_features.empty
                     or not spatial_features[column].eq(value).all()):

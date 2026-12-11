@@ -117,6 +117,9 @@ class CalendarAndAvailabilityTests(unittest.TestCase):
 
 
 class LeakageAndBoundaryTests(unittest.TestCase):
+    ORIGINS = pd.to_datetime(["2026-07-31 23:00", "2026-08-02 12:00"])
+    OD_MODES = ("entries_only", "delayed_1h", "delayed_2h", "full_oracle")
+
     def setUp(self):
         self.panel = synthetic_panel()
         self.calendar = synthetic_calendar()
@@ -133,16 +136,59 @@ class LeakageAndBoundaryTests(unittest.TestCase):
             validate_panel(incomplete)
 
     def test_future_observation_perturbation_does_not_change_features(self):
-        origin = pd.Timestamp("2026-08-01 12:00")
-        a = build_tabular_input(self.panel, self.calendar, self.mapping, direction="entries", horizon=1)
-        changed = self.panel.copy()
-        future = changed.ts.gt(origin)
-        changed.loc[future, ["entries", "exits"]] = 999999
-        b = build_tabular_input(changed, self.calendar, self.mapping, direction="entries", horizon=1)
-        cols = ["lag_origin", "lag_1", "lag_2", "lag_23", "lag_167", "roll_24", "roll_168", "hist_dt"]
-        ra = a[(a.station_id == "A") & a.origin_ts.eq(origin)].iloc[0]
-        rb = b[(b.station_id == "A") & b.origin_ts.eq(origin)].iloc[0]
-        np.testing.assert_allclose(ra[cols].astype(float), rb[cols].astype(float))
+        for horizon in (1, 2):
+            cols = ["od_entries", "od_exits", "lag_origin", "lag_1", "lag_2", f"lag_{24-horizon}",
+                    f"lag_{168-horizon}", "roll_24", "roll_168", "hist_dt"]
+            for direction in ("entries", "exits"):
+                for mode in self.OD_MODES:
+                    options = dict(direction=direction, horizon=horizon, od_information_mode=mode)
+                    base = build_tabular_input(self.panel, self.calendar, self.mapping, **options)
+                    for origin in self.ORIGINS:
+                        with self.subTest(origin=origin, horizon=horizon, direction=direction, mode=mode):
+                            changed = self.panel.copy()
+                            changed.loc[changed.ts.gt(origin), ["entries", "exits"]] = 999999
+                            actual = build_tabular_input(changed, self.calendar, self.mapping, **options)
+                            a = base.loc[base.origin_ts.eq(origin), ["y", *cols]]
+                            b = actual.loc[actual.origin_ts.eq(origin), ["y", *cols]]
+                            self.assertEqual(len(a), 2)
+                            np.testing.assert_allclose(a[cols], b[cols], equal_nan=True)
+                            self.assertTrue(a.y.ne(b.y).all())
+
+    def test_sequence_history_and_known_future_ignore_unavailable_perturbations(self):
+        reference = build_sequence_input(self.panel, self.mapping)
+        keys = pd.MultiIndex.from_product(
+            [reference["origin_ts"], (1, 2), reference["station_order"]],
+            names=["origin_ts", "horizon", "station_id"],
+        ).to_frame(index=False)
+        targets = pd.DatetimeIndex(np.unique(reference["target_ts"]))
+        weather = pd.DataFrame({
+            "ts": targets, "temp": 23.0,
+            "released_at": targets - pd.to_timedelta(np.where(targets.hour % 2 == 0, 3, 0), unit="h"),
+        })
+        info = "deployable_asof"
+
+        def sequence(panel, forecasts, od_mode):
+            bundle = build_known_future_covariates(
+                keys, self.calendar, information_mode=info, forecast_weather=forecasts,
+            )
+            return build_sequence_input(
+                panel, self.mapping, information_mode=info, od_information_mode=od_mode,
+                known_future_rows=bundle, known_future_columns=("hour", "temp", "weather_known"),
+            )
+
+        for mode in self.OD_MODES:
+            base = sequence(self.panel, weather, mode)
+            for origin in self.ORIGINS:
+                with self.subTest(mode=mode, origin=origin):
+                    changed = self.panel.copy()
+                    changed.loc[changed.ts.gt(origin), ["entries", "exits"]] = 999999
+                    forecasts = weather.copy()
+                    forecasts.loc[forecasts.released_at.gt(origin), "temp"] = 999999
+                    actual = sequence(changed, forecasts, mode)
+                    idx = np.flatnonzero(pd.DatetimeIndex(base["origin_ts"]) == origin).item()
+                    for key in ("x", "x_observed_mask", "known_future"):
+                        np.testing.assert_array_equal(base[key][idx], actual[key][idx])
+                    self.assertTrue((base["y"][idx] != actual["y"][idx]).all())
 
     def test_fit_cutoff_invariance_for_profile_and_od(self):
         p1 = fit_profile(self.panel, self.calendar, "entries", "2026-07-31 23:00")

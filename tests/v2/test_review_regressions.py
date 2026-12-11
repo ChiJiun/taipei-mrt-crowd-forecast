@@ -15,6 +15,7 @@ sys.path.insert(0, str(ROOT / "src"))
 from v2.common_input import (align_common_evaluation_keys, align_common_origins,  # noqa: E402
                              build_sequence_input, build_tabular_input, known_future_tensor)
 from v2.contracts import ContractError, filter_panel_for_stage, masked_mae, validate_fit_cutoff  # noqa: E402
+from v2.evaluation import build_regression_cohort  # noqa: E402
 from v2.fitting import fit_crowd_thresholds, fit_standardizer  # noqa: E402
 from v2.future_covariates import build_known_future_covariates  # noqa: E402
 from v2.io import load_panel_for_stage  # noqa: E402
@@ -250,6 +251,28 @@ class MaskAlignmentAndInformationModeTests(unittest.TestCase):
         self.assertEqual(rows["delayed_2h"].roll_24, rows["full_oracle"].roll_24 - 4)
         self.assertEqual(rows["delayed_2h"].y, rows["full_oracle"].y)
 
+    def test_seasonal_lags_stay_on_target_hour_under_od_delay(self):
+        origin = pd.Timestamp("2026-08-01 12:00")
+        observations = self.panel.loc[self.panel.station.eq("A")].set_index("ts")
+        for horizon in (1, 2):
+            for direction in ("entries", "exits"):
+                for mode in ("full_oracle", "delayed_1h", "delayed_2h", "entries_only"):
+                    with self.subTest(horizon=horizon, direction=direction, mode=mode):
+                        frame = build_tabular_input(
+                            self.panel, self.calendar, self.mapping, direction=direction,
+                            horizon=horizon, od_information_mode=mode,
+                        )
+                        rows = frame.loc[frame.origin_ts.eq(origin)].set_index("station_id")
+                        for period in (24, 168):
+                            feature = f"lag_{period - horizon}"
+                            if direction == "exits":
+                                self.assertTrue(pd.isna(rows.loc["B", feature]))  # missing direction
+                            if direction == "exits" and mode == "entries_only":
+                                self.assertTrue(pd.isna(rows.loc["A", feature]))
+                            else:
+                                reference = origin + pd.Timedelta(hours=horizon - period)
+                                self.assertEqual(rows.loc["A", feature], observations.loc[reference, direction])
+
     def test_g0_daytype_ablation_changes_only_daytype_and_profile(self):
         args = dict(direction="entries", horizon=1)
         legacy = build_tabular_input(self.panel, self.calendar, self.mapping, legacy_daytype=True, **args)
@@ -272,6 +295,32 @@ class MaskAlignmentAndInformationModeTests(unittest.TestCase):
                                   horizon=1, spatial_features=spatial, od_information_mode="full_oracle")
         self.assertIn("sp_exits_t", out)
         self.assertNotIn("spatial_od_information_mode", out)
+
+    def test_spatial_daytype_matches_tabular_and_respects_target_split(self):
+        args = (self.panel, self.calendar, np.eye(2), np.eye(2))
+        options = dict(horizon=2, fit_cutoff="2026-07-31 23:00")
+        legacy = causal_spatial_features(*args, legacy_daytype=True, **options)
+        corrected = causal_spatial_features(*args, **options)
+        delta = pd.Timedelta(hours=2)
+        self.assertEqual(legacy.origin_ts.min() + delta, pd.Timestamp("2026-08-01 00:00"))
+        self.assertEqual(legacy.origin_ts.max() + delta, pd.Timestamp("2026-08-31 23:00"))
+        saturday = (legacy.origin_ts + delta).dt.dayofweek.eq(5)
+        self.assertFalse(legacy.loc[saturday, "sp_od_expected_target"].equals(
+            corrected.loc[saturday, "sp_od_expected_target"]))
+        self.assertTrue(legacy.sp_network_entries_t.equals(corrected.sp_network_entries_t))
+        with self.assertRaisesRegex(ContractError, "spatial_legacy_daytype"):
+            build_tabular_input(self.panel, self.calendar, self.mapping, direction="entries",
+                                horizon=2, spatial_features=legacy)
+        matched = build_tabular_input(self.panel, self.calendar, self.mapping, direction="entries",
+                                      horizon=2, legacy_daytype=True, spatial_features=legacy)
+        self.assertTrue(matched.sp_network_entries_t.notna().all())
+        train = causal_spatial_features(*args, split="train", **options)
+        self.assertEqual(train.origin_ts.max() + delta, pd.Timestamp("2026-07-31 23:00"))
+        with self.assertRaisesRegex(ContractError, "spatial_split"):
+            build_tabular_input(self.panel, self.calendar, self.mapping, direction="entries",
+                                horizon=2, spatial_features=train)
+        with self.assertRaisesRegex(ContractError, "locked_manifest"):
+            causal_spatial_features(*args, split="test", **options)
 
     def test_validation_io_excludes_september_and_g_h_share_743_origins(self):
         io = filter_panel_for_stage(self.panel, "validation")
@@ -302,6 +351,11 @@ class MaskAlignmentAndInformationModeTests(unittest.TestCase):
             known_future_rows=known, known_future_columns=("hour",))
         self.assertEqual(h_known["known_future"].shape, (743, 2, 2, 1))
         self.assertEqual(h_known["known_future"][0, :, 0, 0].tolist(), [0, 1])
+        cohort = build_regression_cohort(io, self.mapping)
+        for horizon, edge in {1: "2026-08-31 23:00", 2: "2026-08-01 00:00"}.items():
+            targets = cohort.loc[cohort.horizon.eq(horizon), "target_ts"]
+            self.assertFalse(targets.eq(pd.Timestamp(edge)).any())
+            self.assertEqual(targets.nunique(), 588)
 
     def test_od_modes_change_g_exits_and_h_history_with_missing_markers(self):
         origin = pd.Timestamp("2026-08-01 12:00")

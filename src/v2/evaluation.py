@@ -28,7 +28,11 @@ def build_regression_cohort(panel: pd.DataFrame, mapping: pd.DataFrame, *,
                             information_mode: str = "past_only",
                             od_information_mode: str = "entries_only",
                             locked_manifest: Path | None = None) -> pd.DataFrame:
-    """Build both horizons' expected evaluation rows without using predictions."""
+    """Build both horizons' expected evaluation rows without using predictions.
+
+    Joint August origins exclude the single-horizon targets 08-31 23:00 (h1)
+    and 08-01 00:00 (h2) before filtering service hours.
+    """
     if split not in {"validation", "test"} or lookback < 1:
         raise ContractError("regression cohort requires validation/test and a positive lookback")
     panel = filter_panel_for_stage(panel, split, locked_manifest=locked_manifest)
