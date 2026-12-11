@@ -262,11 +262,60 @@ class DashboardV2ITest(unittest.TestCase):
             with self.assertRaises(ContractError):
                 self.mod.load_v2_predictions(pred_path, bad_cut, self.panel, self.stations)
 
-            # run.json split mismatch rejected
+            # run.json split / model_id / seed mismatch rejected on non-test splits
             bad_split_meta = tdir / "bad_split.json"
             bad_split_meta.write_text(json.dumps(_synthetic_run_meta(split="backtest")), encoding="utf-8")
             with self.assertRaises(ContractError):
                 self.mod.load_v2_predictions(pred_path, bad_split_meta, self.panel, self.stations)
+
+            bad_model_meta = tdir / "bad_model.json"
+            bad_model_meta.write_text(json.dumps(_synthetic_run_meta(model_id="wrong_model")), encoding="utf-8")
+            with self.assertRaises(ContractError):
+                self.mod.load_v2_predictions(pred_path, bad_model_meta, self.panel, self.stations)
+
+            bad_seed_meta = tdir / "bad_seed.json"
+            bad_seed_meta.write_text(json.dumps(_synthetic_run_meta(seed=99)), encoding="utf-8")
+            with self.assertRaises(ContractError):
+                self.mod.load_v2_predictions(pred_path, bad_seed_meta, self.panel, self.stations)
+
+            # Unparseable timestamp raises ContractError
+            bad_ts = tdir / "bad_ts.parquet"
+            df_ts = df.copy()
+            df_ts["origin_ts"] = df_ts["origin_ts"].astype(str)
+            df_ts.loc[0, "origin_ts"] = "not-a-timestamp"
+            df_ts.to_parquet(bad_ts, index=False)
+            with self.assertRaises(ContractError):
+                self.mod.load_v2_predictions(bad_ts, run_path, self.panel, self.stations)
+
+            # Non-finite y_pred, non-finite y_true on valid finite panel cell, non-finite/crossed bounds rejected
+            bad_yp = tdir / "bad_yp.parquet"
+            df_yp = df.copy()
+            df_yp.loc[df_yp["station_id"] == "台北車站", "y_pred"] = np.nan
+            df_yp.to_parquet(bad_yp, index=False)
+            with self.assertRaises(ContractError):
+                self.mod.load_v2_predictions(bad_yp, run_path, self.panel, self.stations)
+
+            bad_yt_nan = tdir / "bad_yt_nan.parquet"
+            df_yn = df.copy()
+            df_yn.loc[df_yn["station_id"] == "台北車站", "y_true"] = np.nan
+            df_yn.to_parquet(bad_yt_nan, index=False)
+            with self.assertRaises(ContractError):
+                self.mod.load_v2_predictions(bad_yt_nan, run_path, self.panel, self.stations)
+
+            bad_bnd = tdir / "bad_bnd.parquet"
+            df_b = df.copy()
+            df_b.loc[df_b["station_id"] == "台北車站", "lower"] = 250.0
+            df_b.loc[df_b["station_id"] == "台北車站", "upper"] = 100.0
+            df_b.to_parquet(bad_bnd, index=False)
+            with self.assertRaises(ContractError):
+                self.mod.load_v2_predictions(bad_bnd, run_path, self.panel, self.stations)
+
+            bad_bnd_nan = tdir / "bad_bnd_nan.parquet"
+            df_bn = df.copy()
+            df_bn.loc[df_bn["station_id"] == "台北車站", "lower"] = np.inf
+            df_bn.to_parquet(bad_bnd_nan, index=False)
+            with self.assertRaises(ContractError):
+                self.mod.load_v2_predictions(bad_bnd_nan, run_path, self.panel, self.stations)
 
             # Unknown station_id rejected
             bad_st = tdir / "bad_st.parquet"

@@ -384,8 +384,8 @@ function drawMap() {
   svg.setAttribute("viewBox", `0 0 ${MAP.W} ${LAY.H}`);
   const byLine = {};
   for (const p of LAY.pos) (byLine[p.line] ||= []).push(p);
-  const gLines = sv("g"), gLinks = sv("g"), gSt = sv("g"), gOd = sv("g");
-  svg.append(gLines, gLinks, gSt, gOd);
+  const gLines = sv("g"), gLinks = sv("g"), gOd = sv("g"), gSt = sv("g");
+  svg.append(gLines, gLinks, gOd, gSt);
   const mutedLines = S.layer === "link" || S.layer === "od";
   for (const L of NET.lines) {
     const pts = byLine[L.code]; if (!pts) continue;
@@ -888,9 +888,11 @@ function renderTime() {
   const tgt = k < S.sc.n ? `${hourLabel(S.t0 + k * 3.6e6)}–${hourLabel(S.t0 + (k + 1) * 3.6e6)}` : "（超出期間）";
   let sub;
   if (S.layer === "od" && OD) {
-    sub = `歷史 OD 圖層顯示訓練期（${OD.ym_min}–${OD.ym_max}）靜態月均流向；右側單站曲線仍對齊發布時間 t`;
+    sub = `歷史 OD 圖層顯示訓練期（${esc(OD.ym_min)}–${esc(OD.ym_max)}）靜態月均流向；右側單站曲線仍對齊發布時間 t`;
   } else if (S.layer === "link" && S.sc.link) {
-    sub = `目標時段（t+${effH}）：${tgt}；推估區間負荷僅提供 t+1 進站預測指派`;
+    const lk = linkLoads();
+    const onlyH1 = lk.hs.length === 1 && lk.hs[0] === 1;
+    sub = `目標時段（t+${effH}）：${tgt}；${onlyH1 ? "推估區間負荷僅提供 t+1 進站預測指派" : `推估區間負荷依 t+${effH} 進站預測指派`}`;
   } else if (hasScore(S.sc)) {
     sub = `目標時段（t+${S.h}）：${tgt}；警報在 t 時整點發布`;
   } else if (S.sc.has_pred) {
@@ -910,7 +912,11 @@ function renderAll() {
   }
   renderTime();
   if (S.layer === "link") {
-    $("#mapTitle").textContent = "推估區間負荷（僅提供 t+1 進站預測推估負荷）";
+    const lk = S.sc.link ? linkLoads() : null;
+    const onlyH1 = !lk || (lk.hs.length === 1 && lk.hs[0] === 1);
+    $("#mapTitle").textContent = onlyH1
+      ? "推估區間負荷（僅提供 t+1 進站預測推估負荷）"
+      : `推估區間負荷（t+${lk.effH} 進站預測推估負荷）`;
   } else if (S.layer === "od" && OD) {
     const focusPi = S.phys != null ? S.phys : physIdx["台北車站"];
     const winTxt = {all: "全日", am: "早尖峰 07–09", pm: "晚尖峰 17–19"}[S.odWin];

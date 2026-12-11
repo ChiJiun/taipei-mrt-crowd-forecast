@@ -105,7 +105,12 @@ def _sanitize_json(obj: Any) -> Any:
 
 def _normalize_taipei_naive(ts_values: pd.Series) -> pd.Series:
     """Parse timestamps and convert tz-aware values to Asia/Taipei wall-clock naive timestamps."""
-    parsed = pd.to_datetime(ts_values)
+    try:
+        parsed = pd.to_datetime(ts_values)
+    except (TypeError, ValueError) as exc:
+        raise ContractError(f"v2 predictions contain unparseable timestamps: {exc}") from exc
+    if parsed.isna().any():
+        raise ContractError("v2 predictions contain null/NaT timestamps")
     if parsed.dt.tz is not None:
         parsed = parsed.dt.tz_convert("Asia/Taipei").dt.tz_localize(None)
     return parsed
@@ -631,6 +636,14 @@ def load_v2_predictions(
     sel_split = str(combos["split"].iloc[0])
     if str(run_meta["split"]) != sel_split:
         raise ContractError(f"run.json split ({run_meta['split']!r}) != predictions split ({sel_split!r})")
+    if str(run_meta["model_id"]) != sel_model:
+        raise ContractError(f"run.json model_id ({run_meta['model_id']!r}) != predictions model_id ({sel_model!r})")
+    try:
+        meta_seed = int(run_meta["seed"])
+    except (TypeError, ValueError) as exc:
+        raise ContractError(f"run.json seed is not an integer: {run_meta['seed']!r}") from exc
+    if meta_seed != sel_seed:
+        raise ContractError(f"run.json seed ({meta_seed}) != predictions seed ({sel_seed})")
 
     for meta_col in ("information_mode", "od_information_mode", "panel_version"):
         uniq = df[meta_col].astype(str).unique().tolist()
@@ -667,23 +680,35 @@ def load_v2_predictions(
     both_valid = dmask[:, 0] & dmask[:, 1]
     thr = np.where(both_valid, thr, np.nan)
 
-    df["y_pred_masked"] = np.where(row_valid, df["y_pred"].astype(float), np.nan)
+    y_pred_vals = pd.to_numeric(df["y_pred"], errors="coerce").to_numpy(dtype=float)
+    if np.any(row_valid & ~np.isfinite(y_pred_vals)):
+        raise ContractError("v2 predictions contain non-finite y_pred on valid_mask=True rows")
+    df["y_pred_masked"] = np.where(row_valid, y_pred_vals, np.nan)
     for h in (1, 2):
         for direction, k in (("entries", "e"), ("exits", "x")):
             sub = df[(df["horizon"] == h) & (df["direction"] == direction)].rename(columns={"station_id": "station"})
             if sub.empty:
                 continue
+            sub_valid = sub["valid_mask"].astype(bool).to_numpy()
+            valid_grid = wide(sub.assign(_v=sub_valid.astype(float)), "_v", mi, ts_col="target_ts", strict=True) == 1.0
             yt = wide(sub, "y_true", mi, ts_col="target_ts", strict=True)
             obs_ref = arr[f"obs_{k}"]
+            if np.any(valid_grid & np.isfinite(obs_ref) & ~np.isfinite(yt)):
+                raise ContractError(f"v2 y_true is non-finite where panel is finite for {direction} h={h}")
             chk = np.isfinite(yt) & np.isfinite(obs_ref)
             if chk.any() and not np.allclose(yt[chk], obs_ref[chk], atol=1e-3):
                 max_diff = float(np.abs(yt[chk] - obs_ref[chk]).max())
                 raise ContractError(f"v2 y_true disagrees with panel for {direction} h={h} (max_diff={max_diff:.4f})")
             arr[f"pred{h}_{k}"] = wide(sub, "y_pred_masked", mi, ts_col="target_ts", strict=True)
             if {"lower", "upper"}.issubset(sub.columns):
-                sub_valid = sub["valid_mask"].astype(bool).to_numpy()
-                sub_lo = sub.assign(_lo=np.where(sub_valid, sub["lower"].astype(float), np.nan))
-                sub_hi = sub.assign(_hi=np.where(sub_valid, sub["upper"].astype(float), np.nan))
+                lo_vals = pd.to_numeric(sub["lower"], errors="coerce").to_numpy(dtype=float)
+                hi_vals = pd.to_numeric(sub["upper"], errors="coerce").to_numpy(dtype=float)
+                if np.any(sub_valid & (~np.isfinite(lo_vals) | ~np.isfinite(hi_vals))):
+                    raise ContractError(f"v2 predictions contain non-finite lower/upper bounds for {direction} h={h}")
+                if np.any(sub_valid & (lo_vals > hi_vals)):
+                    raise ContractError(f"v2 predictions contain crossed bounds (lower > upper) for {direction} h={h}")
+                sub_lo = sub.assign(_lo=np.where(sub_valid, lo_vals, np.nan))
+                sub_hi = sub.assign(_hi=np.where(sub_valid, hi_vals, np.nan))
                 arr[f"q{h}_{k}_lo"] = wide(sub_lo, "_lo", mi, ts_col="target_ts", strict=True)
                 arr[f"q{h}_{k}_hi"] = wide(sub_hi, "_hi", mi, ts_col="target_ts", strict=True)
 
@@ -997,7 +1022,7 @@ def main(argv: list[str] | None = None) -> None:
         v2_sc, v2_run = load_v2_predictions(
             args.v2_predictions,
             args.v2_run_json,
-            panel,
+            hist,
             stations,
             model_id=args.v2_model_id,
             seed=args.v2_seed,
