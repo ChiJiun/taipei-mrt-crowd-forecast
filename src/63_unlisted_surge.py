@@ -551,7 +551,7 @@ def build_markdown(df: pd.DataFrame, months: list[str], threads: int) -> str:
         lines.append(
             f"- **移除活動清單消融（2026-09，`events=None`）**：同誤報預算下，基準與 surge 非例行偵測率分別為 **{nb.prewarn_nonroutine:.3f}** vs **{ni.prewarn_nonroutine:.3f}**（`Δ = {ni.delta_nr_vs_base:+.4f}`，`95% CI {ni.delta_nr_ci95}`），顯示這組即時溢流特徵也無法替代事前活動清單。"
         )
-    lines.append(f"- **特徵建構與候選事件註記**：`od_ratio_resid_z_24h` 與 `od_ratio_resid_z_168h` 先扣除僅於訓練期估計之 `(station, daytype, hour)` 進出站比基準殘差，再進行嚴格因果的 trailing 滾動標準化（已通過起點後擾動檢查）；另檢視 `results/eda_event_candidates_unlisted.csv`（全期 37 筆場館尖峰候選），落於本次 6 個測試月內者共 6 筆（`2026-01` 5 筆：`2026-01-16/23/24` 南港展覽館、`2026-01-17` 昆陽、`2026-01-31` 台北小巨蛋；`2026-02` 1 筆：`2026-02-07` 昆陽），樣本量不足以單獨建立統計子集，故主表仍以未標記活動之非例行擁擠事件{f'（`n_nonroutine_no_ev` = {int(pb.n_nonroutine_no_ev):,}）' if pb is not None else ''}及 6 個月合併列評估。")
+    lines.append(f"- **特徵建構與候選事件註記**：`od_ratio_resid_z_24h` 與 `od_ratio_resid_z_168h` 先扣除僅於訓練期估計之 `(station, daytype, hour)` `od_ratio_t` 基準（主實驗 `spatial=True` 採 `src/41_spatial_features.py` 的實際出站對 OD 預期出站比 `(x + 10) / (od_t + 10)`，僅於缺少空間特徵時退回進出站比）再計算殘差，並進行嚴格因果的 trailing 滾動標準化（已通過起點後擾動檢查）；另檢視 `results/eda_event_candidates_unlisted.csv`（全期 37 筆場館尖峰候選），落於本次 6 個測試月內者共 6 筆（`2026-01` 5 筆：`2026-01-16/23/24` 南港展覽館、`2026-01-17` 昆陽、`2026-01-31` 台北小巨蛋；`2026-02` 1 筆：`2026-02-07` 昆陽），樣本量不足以單獨建立統計子集，故主表仍以未標記活動之非例行擁擠事件{f'（`n_nonroutine_no_ev` = {int(pb.n_nonroutine_no_ev):,}）' if pb is not None else ''}及 6 個月合併列評估。")
     lines.append("- **樣本數提醒**：下表已補上 `n_nonroutine_with_ev` 與 `n_nonroutine_no_ev`；多數月份有標記 `event_flag` 的非例行事件件數極少（個位數至二十餘件），單月比率波動大，解讀應以無活動標記組及 6 個月合併列為主。\n")
     lines.append("## 完整回測對照表\n")
     cols = [
