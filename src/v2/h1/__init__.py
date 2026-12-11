@@ -21,8 +21,12 @@ trainer.restore_model on best.pt to restore weights and obtain fitted scaler
 metadata. Each run includes predictions.parquet, scores.csv, curve.csv and
 run.json. The scores use the frozen F cohort and raw counts.
 
-The committed H1 configuration uses past_only/entries_only. The fixed
-training-window direction profiles follow G0 and training rows can contribute
-to their own profile. Unreleased target-time activity/typhoon data remain
-masked, and observed weather is read at the forecast origin.
+The committed H1 configuration uses past_only/entries_only and disables
+weather, events and typhoon, matching the G0 external-source policy. Pass
+data.ExternalFeatures and the corresponding source tables to opt in. The
+trainer records the source policies and fitted decoder columns. Origin-hour
+analysis weather has unverified release timing and is restricted to quick runs.
+As-of events, forecasts and typhoon inputs follow the shared availability
+checks. The fixed training-window direction profiles follow G0 and training
+rows can contribute to their own profile.
 """

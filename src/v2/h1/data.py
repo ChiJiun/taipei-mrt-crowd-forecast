@@ -13,12 +13,48 @@ from ..contracts import (TRAIN_END, PREDICTION_COLUMNS, ContractError, filter_pa
                          target_split)
 from ..evaluation import build_regression_cohort, regression_mase_scales, service_mask
 from ..fitting import fit_standardizer
-from ..future_covariates import FUTURE_KEY, WEATHER_FEATURES, build_known_future_covariates
+from ..future_covariates import EVENT_FEATURES, FUTURE_KEY, WEATHER_FEATURES, build_known_future_covariates
 from ..profiles import fit_profile
 
 DIRECTIONS = ("entries", "exits")
 HORIZONS = (1, 2)
 LOOKBACK = 24
+UNVERIFIED_ORIGIN_WEATHER = "origin_analysis_unverified_release"
+
+
+@dataclass(frozen=True)
+class ExternalFeatures:
+    """Explicit external source policies. The G0-aligned default disables all three."""
+    weather: str = "off"
+    events: str = "off"
+    typhoon: str = "off"
+
+    def __post_init__(self) -> None:
+        if self.weather not in {"off", UNVERIFIED_ORIGIN_WEATHER, "forecast_asof"}:
+            raise ContractError(f"unknown external weather mode: {self.weather}")
+        if self.events not in {"off", "asof"} or self.typhoon not in {"off", "asof"}:
+            raise ContractError("external events and typhoon modes must be off or asof")
+
+    @property
+    def exploratory(self) -> bool:
+        return self.weather == UNVERIFIED_ORIGIN_WEATHER
+
+    def validate_sources(self, *, weather, forecast, events, typhoon, information_mode: str) -> None:
+        if self.weather == "forecast_asof" and information_mode != "deployable_asof":
+            raise ContractError("forecast_asof weather requires information_mode=deployable_asof")
+        if information_mode == "oracle" and (self.events == "asof" or self.typhoon == "asof"):
+            raise ContractError("asof events/typhoon require a non-oracle information_mode")
+        sources = (
+            ("origin weather", self.exploratory, weather, WEATHER_FEATURES),
+            ("forecast weather", self.weather == "forecast_asof", forecast, WEATHER_FEATURES),
+            ("events", self.events == "asof", events, EVENT_FEATURES),
+            ("typhoon", self.typhoon == "asof", typhoon, ("date",)),
+        )
+        for name, enabled, table, columns in sources:
+            if enabled != (table is not None):
+                raise ContractError(f"{name} source must match the explicit external_features setting")
+            if enabled and not set(columns).intersection(table.columns):
+                raise ContractError(f"{name} source has no recognized feature columns")
 
 
 @dataclass(frozen=True)
@@ -68,6 +104,7 @@ class DeepData:
     panel_version: str
     information_mode: str
     od_information_mode: str
+    external_features: ExternalFeatures = ExternalFeatures()
 
     @property
     def feature_sizes(self) -> tuple[int, int, int]:
@@ -146,8 +183,11 @@ def prepare_data(panel: pd.DataFrame, mapping: pd.DataFrame, calendar: pd.DataFr
                  panel_version: str, weather: pd.DataFrame | None = None,
                  forecast: pd.DataFrame | None = None, events: pd.DataFrame | None = None,
                  typhoon: pd.DataFrame | None = None, information_mode: str = "past_only",
-                 od_information_mode: str = "entries_only") -> DeepData:
+                 od_information_mode: str = "entries_only",
+                 external_features: ExternalFeatures = ExternalFeatures()) -> DeepData:
     """Fit only through July and prepare train/August batches for any H model."""
+    external_features.validate_sources(weather=weather, forecast=forecast, events=events, typhoon=typhoon,
+                                       information_mode=information_mode)
     panel = filter_panel_for_stage(panel, "validation")
     train_panel = filter_panel_for_stage(panel, "train")
     cohort = build_regression_cohort(
@@ -218,7 +258,7 @@ def prepare_data(panel: pd.DataFrame, mapping: pd.DataFrame, calendar: pd.DataFr
     return DeepData(train, valid, order, torch.from_numpy(fixed_mask.astype("float32")),
                     torch.from_numpy(fixed_mask), flow_scale, decoder_scale, columns,
                     cohort, regression_mase_scales(train_panel, mapping, fit_cutoff=TRAIN_END),
-                    panel_version, information_mode, od_information_mode)
+                    panel_version, information_mode, od_information_mode, external_features)
 
 
 def validation_predictions(data: DeepData, output: np.ndarray, *, model_id: str, seed: int) -> pd.DataFrame:

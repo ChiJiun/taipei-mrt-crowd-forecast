@@ -61,11 +61,16 @@ def _atomic_checkpoint(path: Path, state: dict) -> None:
     tmp.replace(path)
 
 
-def restore_model(path: Path, model: nn.Module) -> dict:
-    """Load model weights and return the checkpoint metadata/state for handoff."""
+def _read_checkpoint(path: Path) -> dict:
     state = torch.load(path, map_location="cpu", weights_only=True)
     if state["checkpoint_version"] != CHECKPOINT_VERSION:
         raise ContractError("incompatible H checkpoint version")
+    return state
+
+
+def restore_model(path: Path, model: nn.Module) -> dict:
+    """Load model weights and return the checkpoint metadata/state for handoff."""
+    state = _read_checkpoint(path)
     model.load_state_dict(state["model"])
     return state
 
@@ -97,6 +102,8 @@ def fit(model_factory: Callable[[], nn.Module], data: DeepData, config: TrainCon
         raise ContractError("invalid training or early-stopping settings")
     if run_metadata["stage"] not in {"quick", "validation"} or seed not in SEEDS:
         raise ContractError("H runs require a quick/validation stage and a predefined seed")
+    if data.external_features.exploratory and run_metadata["stage"] != "quick":
+        raise ContractError("origin-hour analysis weather has unverified release timing and requires a quick run")
     output = output.resolve()
     if (output.parent.name != run_metadata["stage"] or
             output.parent.parent.name != "v2" or output.parent.parent.parent.name != "results" or
@@ -123,6 +130,7 @@ def fit(model_factory: Callable[[], nn.Module], data: DeepData, config: TrainCon
         "fit_cutoff": str(TRAIN_END), "contract_version": CONTRACT_VERSION,
         "data_version": data.panel_version, "information_mode": data.information_mode,
         "od_information_mode": data.od_information_mode, "station_order": list(data.station_order),
+        "external_features": asdict(data.external_features),
         "valid_mask": data.valid_mask.tolist(), "decoder_columns": list(data.decoder_columns),
         "flow_scale": data.flow_scale.record(), "decoder_scale": data.decoder_scale.record(),
         "train_config": asdict(config), "max_train_batches": max_train_batches, "device": str(device),
@@ -132,9 +140,10 @@ def fit(model_factory: Callable[[], nn.Module], data: DeepData, config: TrainCon
     best_mae = float("inf")
     best_epoch = 0
     if resume:
-        state = restore_model(last_path, model)
+        state = _read_checkpoint(last_path)
         if state["signature"] != signature:
             raise ContractError("resume requires the same configuration, inputs and device")
+        model.load_state_dict(state["model"])
         optimizer.load_state_dict(state["optimizer"])
         shuffle.set_state(state["shuffle_rng"])
         torch.set_rng_state(state["cpu_rng"])
@@ -207,7 +216,10 @@ def fit(model_factory: Callable[[], nn.Module], data: DeepData, config: TrainCon
         "peak_cuda_reserved_bytes": max((r["peak_cuda_reserved_bytes"] or 0 for r in curve), default=0),
         "validation_origins": len(data.validation.origin_ts), "evaluation_rows": len(data.cohort),
         "artifact_path": str(best_path), "run_signature": signature,
-        "config_hash": _fingerprint({"train": asdict(config), "model": run_metadata.get("model_config", {})}),
+        "config_hash": _fingerprint({
+            "train": asdict(config), "model": run_metadata.get("model_config", {}),
+            "external_features": definition["external_features"], "decoder_columns": definition["decoder_columns"],
+        }),
         "torch_version": str(torch.__version__), "torch_cuda": torch.version.cuda,
         "gpu": torch.cuda.get_device_name(device) if device.type == "cuda" else None,
         "gpu_total_bytes": torch.cuda.get_device_properties(device).total_memory if device.type == "cuda" else None,

@@ -1,6 +1,7 @@
 """H1 CPU shape, loss, leakage and checkpoint regression tests."""
 from __future__ import annotations
 
+import json
 from pathlib import Path
 import sys
 import tempfile
@@ -24,9 +25,11 @@ from test_contracts import synthetic_calendar, synthetic_mapping, synthetic_pane
 from v2.contracts import ContractError, RunPaths, TRAIN_END
 from v2.evaluation import score_regression
 from v2.h1 import trainer
-from v2.h1.data import prepare_data, validation_predictions
-from v2.h1.graphs import fixed_support
+from v2.h1.data import ExternalFeatures, UNVERIFIED_ORIGIN_WEATHER, prepare_data, validation_predictions
+from v2.h1.graphs import build_support, fixed_support
 from v2.h1.models import GRU, STGCN, TCN
+from v2.mapping import load_mapping
+from v2.od import fit_od_probabilities
 
 
 class H1Tests(unittest.TestCase):
@@ -74,9 +77,12 @@ class H1Tests(unittest.TestCase):
         edited = self.panel.copy()
         edited.loc[edited.ts.gt(at), ["entries", "exits"]] = 90000
         past = pd.DataFrame({"ts": [at, at + pd.Timedelta(hours=1)], "temp": [26., 29.]})
-        data = prepare_data(self.panel, self.mapping, self.calendar, weather=past, panel_version="synthetic")
+        switches = ExternalFeatures(weather=UNVERIFIED_ORIGIN_WEATHER)
+        data = prepare_data(self.panel, self.mapping, self.calendar, weather=past,
+                            external_features=switches, panel_version="synthetic")
         past.loc[past.ts.gt(at), "temp"] = -999
-        other = prepare_data(edited, self.mapping, self.calendar, weather=past, panel_version="synthetic")
+        other = prepare_data(edited, self.mapping, self.calendar, weather=past,
+                             external_features=switches, panel_version="synthetic")
         np.testing.assert_array_equal(data.flow_scale.mean, other.flow_scale.mean)
         np.testing.assert_array_equal(data.decoder_scale.mean, other.decoder_scale.mean)
         i = pd.DatetimeIndex(data.validation.origin_ts).get_loc(at)
@@ -88,6 +94,74 @@ class H1Tests(unittest.TestCase):
         self.assertTrue(out[..., columns.index("exits_target_minus_168h_present")].eq(0).all())
         self.assertTrue(out[..., columns.index("entries_target_minus_168h_present")].eq(1).all())
         self.assertTrue(out[..., columns.index("origin_temp_present")].eq(1).all())
+
+    def test_committed_g0_aligned_configuration_excludes_external_features(self):
+        config = json.loads((ROOT / "configs/v2/h1.json").read_text(encoding="utf-8"))
+        self.assertEqual(config["external_features"], {"weather": "off", "events": "off", "typhoon": "off"})
+        self.assertEqual((config["information_mode"], config["od_information_mode"]),
+                         ("past_only", "entries_only"))
+        self.assertEqual(self.data.feature_sizes, (4, 22, 2))
+        for source in ("weather", "forecast", "events", "typhoon"):
+            with self.subTest(source=source), self.assertRaisesRegex(ContractError, "external_features"):
+                prepare_data(self.panel, self.mapping, self.calendar, panel_version="synthetic",
+                             **{source: pd.DataFrame()})
+
+    def test_asof_external_features_respect_source_release(self):
+        origin = pd.Timestamp("2026-08-01 07:00")
+        targets = [origin + pd.Timedelta(hours=h) for h in (1, 2)]
+        release = [origin, origin + pd.Timedelta(hours=1)]
+        info = dict(
+            forecast=pd.DataFrame({"ts": targets, "released_at": release, "temp": [25., 30.]}),
+            events=pd.DataFrame({"ts": targets, "released_at": release, "station": ["A", "A"],
+                                 "event_flag": [1, 1]}),
+            typhoon=pd.DataFrame({"date": [origin.normalize()], "released_at": [release[1]]}),
+            external_features=ExternalFeatures(weather="forecast_asof", events="asof", typhoon="asof"),
+            panel_version="synthetic",
+        )
+        with self.assertRaisesRegex(ContractError, "requires information_mode=deployable_asof"):
+            prepare_data(self.panel, self.mapping, self.calendar, **info)
+        data = prepare_data(self.panel, self.mapping, self.calendar, information_mode="deployable_asof", **info)
+        i = pd.DatetimeIndex(data.validation.origin_ts).get_loc(origin)
+        decoder = data.validation.tensors.tensors[1][i, :, 0]
+        for column in ("temp_present", "event_flag_present", "weather_known", "event_known"):
+            torch.testing.assert_close(decoder[:, data.decoder_columns.index(column)], torch.tensor([1., 0.]))
+        self.assertTrue(decoder[:, data.decoder_columns.index("typhoon_known")].eq(0).all())
+
+    def test_external_policy_and_columns_are_signed_in_checkpoint(self):
+        weather = pd.DataFrame({"ts": [pd.Timestamp("2026-07-31 15:00")], "temp": [25.]})
+        exploratory = prepare_data(
+            self.panel, self.mapping, self.calendar, weather=weather, panel_version="synthetic",
+            external_features=ExternalFeatures(weather=UNVERIFIED_ORIGIN_WEATHER),
+        )
+        config = trainer.TrainConfig(epochs=1)
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+
+            def run(data, base, *, stage="quick", resume=False):
+                output = RunPaths(base, stage, "features").directory()
+                factory = lambda: GRU(data.feature_sizes, 4)
+                summary = trainer.fit(
+                    factory, data, config, output=output, model_id="synthetic", graph="none", seed=42,
+                    device="cpu", resume=resume, max_train_batches=1 if stage == "quick" else None,
+                    run_metadata={"stage": stage, "run_id": "features", "git_sha": "synthetic"},
+                )
+                return summary, trainer.restore_model(output / "best.pt", factory())
+
+            main, checkpoint = run(self.data, root)
+            with self.assertRaisesRegex(ContractError, "same configuration"):
+                run(exploratory, root, resume=True)
+            with self.assertRaisesRegex(ContractError, "unverified release timing"):
+                run(exploratory, root, stage="validation")
+            extra, extra_checkpoint = run(exploratory, root / "exploratory")
+            self.assertNotEqual(main["run_signature"], extra["run_signature"])
+            self.assertNotEqual(main["config_hash"], extra["config_hash"])
+            self.assertEqual(main["external_features"], {"weather": "off", "events": "off", "typhoon": "off"})
+            self.assertEqual(extra["external_features"]["weather"], UNVERIFIED_ORIGIN_WEATHER)
+            self.assertIn("origin_temp", extra["decoder_columns"])
+            for summary, saved in ((main, checkpoint), (extra, extra_checkpoint)):
+                self.assertEqual(summary["run_signature"], saved["signature"])
+                for key in ("external_features", "decoder_columns"):
+                    self.assertEqual(summary[key], saved["definition"][key])
 
     def test_export_scores_fixed_rows_and_clips_counts(self):
         data = self.data
@@ -104,8 +178,9 @@ class H1Tests(unittest.TestCase):
     def test_graph_support_direction_and_train_cutoff(self):
         od = pd.DataFrame({"ym": ["202607", "202608"], "origin": ["A", "B"],
                            "dest": ["B", "A"], "trips": [20, 999]})
-        support = fixed_support("od", self.data.station_order, mapping=self.mapping, od=od, top_k=1)
-        np.testing.assert_allclose(support, [[1, 0], [0.5, 0.5]])
+        support, audit = build_support("od", self.data.station_order, mapping=self.mapping, od=od, top_k=1)
+        np.testing.assert_allclose(support, [[0.5, 0.5], [0.5, 0.5]])
+        self.assertEqual(audit["incoming_proxy_panel_stations"], ["A"])
         seq = pd.DataFrame({"line": ["L", "L"], "seq": [1, 2], "station": ["A", "B"]})
         physical = fixed_support("physical", self.data.station_order, mapping=self.mapping, line_sequence=seq)
         np.testing.assert_allclose(physical, [[0.5, 0.5], [0.5, 0.5]])
@@ -114,6 +189,52 @@ class H1Tests(unittest.TestCase):
             model = STGCN(self.data.feature_sizes, 4, torch.from_numpy(matrix))
             counts.add(sum(p.numel() for p in model.parameters()))
         self.assertEqual(len(counts), 1)
+
+    def test_od_top_k_is_physical_and_aliases_split_sender_weight(self):
+        order = ("A", "A2", "B", "C", "D")
+        mapping = pd.DataFrame({"panel_station": order, "physical_station_id": ["P0", "P0", "P1", "P2", "P3"]})
+        od = pd.DataFrame({"ym": ["202607"] * 4 + ["202608"] * 2,
+                           "origin": ["A", "A2", "B", "C", "B", "C"],
+                           "dest": ["B", "B", "C", "A2", "A", "B"],
+                           "trips": [20, 30, 10, 10, 999, 999]})
+        support, audit = build_support("od", order, mapping=mapping, od=od, top_k=1)
+        np.testing.assert_allclose(support, [
+            [0.5, 0, 0, 0.5, 0],
+            [0, 0.5, 0, 0.5, 0],
+            [0.25, 0.25, 0.5, 0, 0],
+            [0, 0, 0.5, 0.5, 0],
+            [0, 0, 0, 0, 1],
+        ])
+        self.assertEqual(audit["incoming_proxy_panel_stations"], [])
+        self.assertEqual(audit["isolated_panel_receivers"], ["D"])
+
+    def test_real_training_od_covers_original_14_and_matches_physical_self_weight(self):
+        od_path = ROOT / "data/processed/od_hourprofile_monthly.parquet"
+        if not od_path.is_file():
+            self.skipTest("committed OD fixture missing")
+        mapping = load_mapping(ROOT / "data/processed/v2/station_mapping.csv")
+        order = tuple(mapping["panel_station"])
+        od = pd.read_parquet(od_path, columns=["ym", "origin", "dest", "trips"],
+                             filters=[("ym", "<=", TRAIN_END.strftime("%Y%m"))])
+        self.assertEqual(od["ym"].max(), "202607")
+        old = fit_od_probabilities(od, list(order), TRAIN_END, time_column="ym").T
+        np.fill_diagonal(old, 0)
+        originally_isolated = [name for name, total in zip(order, old.sum(axis=1)) if total == 0]
+        self.assertEqual(len(originally_isolated), 14)
+        self.assertEqual(set(originally_isolated), set(mapping.loc[~mapping["exits_valid"], "panel_station"]))
+        support, audit = build_support("od", order, mapping=mapping, od=od)
+        line = pd.read_csv(ROOT / "data/external/station_line_seq.csv")
+        physical = fixed_support("physical", order, mapping=mapping, line_sequence=line)
+        self.assertEqual(audit["physical_nodes"], 118)
+        self.assertEqual(audit["isolated_panel_receivers"], [])
+        self.assertEqual(len(audit["incoming_proxy_panel_stations"]), 10)
+        self.assertTrue(set(audit["incoming_proxy_panel_stations"]).issubset(originally_isolated))
+        np.testing.assert_allclose(support.sum(axis=1), 1, atol=1e-6)
+        np.testing.assert_array_equal(support.diagonal(), physical.diagonal())
+        np.testing.assert_array_equal(support.diagonal(), np.full(122, 0.5))
+        for i, name in enumerate(order):
+            if name in originally_isolated:
+                self.assertGreater(np.count_nonzero(support[i]), 1)
 
     def test_checkpoint_restores_training_and_exports_identical_predictions(self):
         factory = lambda: GRU(self.data.feature_sizes, 4)

@@ -16,12 +16,12 @@ import pandas as pd
 import torch
 
 from ..availability import load_typhoon_releases
-from ..contracts import RunPaths, TRAIN_END
+from ..contracts import ContractError, RunPaths, TRAIN_END
 from ..evaluation import EVALUATION_KEY
 from ..io import load_panel_for_stage
 from ..mapping import load_mapping
-from .data import LOOKBACK, prepare_data
-from .graphs import fixed_support
+from .data import ExternalFeatures, LOOKBACK, prepare_data
+from .graphs import build_support
 from .models import GRU, STGCN, TCN
 from .trainer import SEEDS, TrainConfig, fit
 
@@ -55,6 +55,12 @@ def main():
     torch.set_num_threads(2)
     config_path = ROOT / "configs/v2/h1.json"
     config = json.loads(config_path.read_text(encoding="utf-8"))
+    try:
+        external = ExternalFeatures(**config["external_features"])
+    except (KeyError, TypeError, ContractError) as exc:
+        parser.error(f"invalid external_features configuration: {exc}")
+    if external.exploratory and not args.quick:
+        parser.error("origin-hour analysis weather has unverified release timing and requires --quick")
     models = args.models or config["models"]
     seeds = args.seeds or config["seeds"]
     if not args.quick and (tuple(seeds) != SEEDS or tuple(models) != tuple(config["models"])):
@@ -70,10 +76,15 @@ def main():
         "panel": ROOT / "data/processed/panel_station_hour.parquet",
         "mapping": ROOT / "data/processed/v2/station_mapping.csv",
         "calendar": ROOT / "data/external/calendar.csv",
-        "weather": ROOT / "data/external/weather_hourly.csv",
-        "events": ROOT / "data/external/events_station_hour.csv",
-        "typhoon": ROOT / "data/processed/v2/typhoon_release_times.csv",
     }
+    if external.exploratory:
+        sources["weather"] = ROOT / "data/external/weather_hourly.csv"
+    if external.weather == "forecast_asof":
+        sources["forecast"] = ROOT / "data/external/weather_forecast_hourly.csv"
+    if external.events == "asof":
+        sources["events"] = ROOT / "data/external/events_station_hour.csv"
+    if external.typhoon == "asof":
+        sources["typhoon"] = ROOT / "data/processed/v2/typhoon_release_times.csv"
     if "H3" in models:
         sources["line_sequence"] = ROOT / "data/external/station_line_seq.csv"
     if "H4" in models:
@@ -87,12 +98,16 @@ def main():
     panel = load_panel_for_stage(sources["panel"], "validation")
     mapping = load_mapping(sources["mapping"])
     version = json.loads((ROOT / "configs/v2/data_contract.json").read_text(encoding="utf-8"))["panel_version"]
+    external_tables = {
+        name: pd.read_csv(sources[name], parse_dates=["ts"])
+        for name in ("weather", "forecast", "events") if name in sources
+    }
+    if "typhoon" in sources:
+        external_tables["typhoon"] = load_typhoon_releases(sources["typhoon"])
     data = prepare_data(
         panel, mapping, pd.read_csv(sources["calendar"], parse_dates=["date"]),
-        panel_version=version, weather=pd.read_csv(sources["weather"], parse_dates=["ts"]),
-        events=pd.read_csv(sources["events"], parse_dates=["ts"]),
-        typhoon=load_typhoon_releases(sources["typhoon"]), information_mode=config["information_mode"],
-        od_information_mode=config["od_information_mode"],
+        panel_version=version, information_mode=config["information_mode"],
+        od_information_mode=config["od_information_mode"], external_features=external, **external_tables,
     )
     print(f"Loaded {len(data.train.origin_ts)} train / {len(data.validation.origin_ts)} validation origins "
           f"and {len(data.cohort)} cohort rows in {time.perf_counter() - started:.1f}s", flush=True)
@@ -108,9 +123,9 @@ def main():
     all_scores = []
     for model_id in models:
         graph = GRAPHS[model_id]
-        support = (fixed_support(graph, data.station_order, mapping=mapping, line_sequence=sequence,
-                                 od=od, top_k=config["od_top_k"])
-                   if graph != "none" else None)
+        support, graph_audit = (build_support(graph, data.station_order, mapping=mapping, line_sequence=sequence,
+                                              od=od, top_k=config["od_top_k"])
+                                if graph != "none" else (None, None))
 
         def factory():
             if model_id in {"H0", "H1"}:
@@ -126,7 +141,10 @@ def main():
                 "file_sha256": source_hashes, "cohort_sha256": cohort_hash,
                 "settings_file_sha256": _sha(config_path),
                 "model_config": {"lookback": LOOKBACK, "hidden": config["hidden"],
-                                 "od_top_k": config["od_top_k"], "support_count": int(support is not None)},
+                                 "od_top_k": config["od_top_k"], "support_count": int(support is not None),
+                                 "support_sha256": (hashlib.sha256(support.tobytes()).hexdigest()
+                                                    if support is not None else None),
+                                 "graph_audit": graph_audit},
                 "python": platform.python_version(), "numpy": np.__version__,
                 "cpu_threads": torch.get_num_threads(),
             }
