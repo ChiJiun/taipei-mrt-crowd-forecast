@@ -520,7 +520,7 @@ def build_markdown(df: pd.DataFrame, months: list[str], threads: int) -> str:
         rb = _get(ym, "min_cost_10:1", "D-fair-base")
         ri = _get(ym, "same_fa_budget", "I-unlisted-surge")
         if rb is not None and ri is not None:
-            delta_items.append(f"`{ym[5:]}`: {(ri.prewarn_nonroutine - rb.prewarn_nonroutine) * 100:+.1f} pp")
+            delta_items.append(f"`{ym[5:]}`: {ri.delta_nr_vs_base * 100:+.1f} pp")
 
     pb = _get("2026-pooled", "min_cost_10:1", "D-fair-base")
     pi = _get("2026-pooled", "same_fa_budget", "I-unlisted-surge")
@@ -545,12 +545,13 @@ def build_markdown(df: pd.DataFrame, months: list[str], threads: int) -> str:
         )
     if j_b is not None and j_m is not None and j_i is not None:
         lines.append(
-            f"- **2026-07 策略對比**：`min_cost_10:1` 下 `{(j_m.prewarn_nonroutine - j_b.prewarn_nonroutine) * 100:+.1f} pp` 的差異（{j_b.prewarn_nonroutine:.3f} → {j_m.prewarn_nonroutine:.3f}）伴隨較高誤報率（{j_b.fa_per_station_day:.3f} → {j_m.fa_per_station_day:.3f}／站／日）；改採 `same_fa_budget` 控制驗證期誤報預算後，差異縮減為 **{(j_i.prewarn_nonroutine - j_b.prewarn_nonroutine) * 100:+.1f} pp**（{j_i.prewarn_nonroutine:.3f}，誤報 {j_i.fa_per_station_day:.3f}／站／日，成對 `95% CI {j_i.delta_nr_ci95}`）。"
+            f"- **2026-07 策略對比**：`min_cost_10:1` 下 `{j_m.delta_nr_vs_base * 100:+.1f} pp` 的差異（{j_b.prewarn_nonroutine:.3f} → {j_m.prewarn_nonroutine:.3f}）伴隨較高誤報率（{j_b.fa_per_station_day:.3f} → {j_m.fa_per_station_day:.3f}／站／日）；改採 `same_fa_budget` 控制驗證期誤報預算後，差異縮減為 **{j_i.delta_nr_vs_base * 100:+.1f} pp**（{j_i.prewarn_nonroutine:.3f}，誤報 {j_i.fa_per_station_day:.3f}／站／日，成對 `95% CI {j_i.delta_nr_ci95}`）。"
         )
     if nb is not None and ni is not None:
         lines.append(
             f"- **移除活動清單消融（2026-09，`events=None`）**：同誤報預算下，基準與 surge 非例行偵測率分別為 **{nb.prewarn_nonroutine:.3f}** vs **{ni.prewarn_nonroutine:.3f}**（`Δ = {ni.delta_nr_vs_base:+.4f}`，`95% CI {ni.delta_nr_ci95}`），顯示這組即時溢流特徵也無法替代事前活動清單。"
         )
+    lines.append(f"- **特徵建構與候選事件註記**：`od_ratio_resid_z_24h` 與 `od_ratio_resid_z_168h` 先扣除僅於訓練期估計之 `(station, daytype, hour)` 進出站比基準殘差，再進行嚴格因果的 trailing 滾動標準化（已通過起點後擾動檢查）；另檢視 `results/eda_event_candidates_unlisted.csv`（全期 37 筆場館尖峰候選），落於本次 6 個測試月內者共 6 筆（`2026-01` 5 筆：`2026-01-16/23/24` 南港展覽館、`2026-01-17` 昆陽、`2026-01-31` 台北小巨蛋；`2026-02` 1 筆：`2026-02-07` 昆陽），樣本量不足以單獨建立統計子集，故主表仍以未標記活動之非例行擁擠事件{f'（`n_nonroutine_no_ev` = {int(pb.n_nonroutine_no_ev):,}）' if pb is not None else ''}及 6 個月合併列評估。")
     lines.append("- **樣本數提醒**：下表已補上 `n_nonroutine_with_ev` 與 `n_nonroutine_no_ev`；多數月份有標記 `event_flag` 的非例行事件件數極少（個位數至二十餘件），單月比率波動大，解讀應以無活動標記組及 6 個月合併列為主。\n")
     lines.append("## 完整回測對照表\n")
     cols = [
