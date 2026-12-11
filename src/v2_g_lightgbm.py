@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import argparse
+import hashlib
 import importlib
 import json
 from pathlib import Path
@@ -38,6 +39,7 @@ BASE_B = importlib.import_module("20_reglib")
 DIRECTIONS = ("entries", "exits")
 MODES = {"information_mode": "past_only", "od_information_mode": "entries_only"}
 BASE_KEY = ["station_id", "origin_ts"]
+PAIRED_FLOAT_FORMAT = "%.10g"
 
 
 def entry_features(rows: pd.DataFrame, horizon: int) -> pd.DataFrame:
@@ -102,12 +104,31 @@ def fit_task(train, validation, columns, params, rounds, patience):
         return "service_mae", float(np.abs(np.maximum(0, scale * prediction) - y).mean()), False
 
     curve = {}
-    callbacks = [lgb.record_evaluation(curve)]
+    callbacks = [lgb.record_evaluation(curve), lgb.log_evaluation(period=250)]
     if patience < rounds:
         callbacks.append(lgb.early_stopping(patience, first_metric_only=True, verbose=False))
     model = lgb.train(params, dataset, num_boost_round=rounds, valid_sets=[validation_set],
                       feval=original_mae, callbacks=callbacks)
     return model, curve
+
+
+def iteration_metadata(model, curve, cap, patience):
+    """Count evaluated rounds, including the patience tail removed by LightGBM."""
+    mae = curve["valid_0"]["service_mae"]
+    observed = len(mae)
+    best = model.best_iteration or model.current_iteration()
+    enabled = patience < cap
+    if not (1 <= best <= observed <= cap):
+        raise ContractError("LightGBM reported inconsistent iteration counts")
+    patience_exhausted = enabled and observed - best >= patience
+    if observed < cap and not patience_exhausted:
+        raise ContractError("LightGBM stopped before the cap without exhausting patience")
+    return dict(max_rounds=cap, early_stopping_rounds=patience, early_stopping_enabled=enabled,
+                actual_iterations=observed, best_iteration=best, cap_reached=observed == cap,
+                stopped_early=patience_exhausted and observed < cap,
+                stop_reason="patience" if patience_exhausted and observed < cap else "round_cap",
+                patience_exhausted=patience_exhausted,
+                best_validation_mae=mae[best - 1], last_validation_mae=mae[-1])
 
 
 def prediction_frame(rows, prediction, model_id, seed, panel_version):
@@ -145,10 +166,17 @@ def daytype_comparison(cohort, predictions_a, predictions_b, calendar, *, seed, 
 
 
 def write_json(path, payload):
-    path.write_text(json.dumps(payload, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+    path.write_text(json.dumps(payload, ensure_ascii=False, indent=2) + "\n",
+                    encoding="utf-8", newline="\n")
+
+
+def text_sha256(path):
+    """Hash tracked text independently of the checkout's CRLF conversion."""
+    return hashlib.sha256(path.read_bytes().replace(b"\r\n", b"\n")).hexdigest()
 
 
 def run(args):
+    started = perf_counter()
     config = json.loads((ROOT / CONFIG).read_text(encoding="utf-8"))
     if {k: config[k] for k in MODES} != MODES or config["lookback_hours"] != 24:
         raise ContractError("G0 uses the primary 24-hour past_only/entries_only cohort")
@@ -157,9 +185,10 @@ def run(args):
     artifacts = ROOT / "data" / "interim" / "v2" / ("quick" if args.quick else "formal") / args.run_id
     if results.exists() or artifacts.exists():
         raise ContractError("run ID already exists; use a new ID")
+    git_sha = subprocess.check_output(["git", "rev-parse", "HEAD"], cwd=ROOT, text=True).strip()
+    git_dirty = bool(subprocess.check_output(["git", "status", "--porcelain"], cwd=ROOT, text=True).strip())
     results.mkdir(parents=True)
     artifacts.mkdir(parents=True)
-    git_sha = subprocess.check_output(["git", "rev-parse", "HEAD"], cwd=ROOT, text=True).strip()
     panel = load_panel_for_stage(ROOT / INPUTS["panel"], "validation")
     calendar = pd.read_csv(ROOT / INPUTS["calendar"], parse_dates=["date"])
     mapping = load_mapping(ROOT / INPUTS["mapping"])
@@ -175,18 +204,35 @@ def run(args):
               "max_bin": config["max_bin"], "num_threads": min(2, config["num_threads"]),
               "seed": config["seed"], "force_col_wise": True, "deterministic": True}
     rounds = config["quick_rounds"] if args.quick else config["max_rounds"]
-    write_json(results / "run.json", {
+    config_hash = text_sha256(ROOT / CONFIG)
+    run_record = {
         "config": config, "lgb_params": params, "max_rounds": rounds,
+        "early_stopping_rounds": config["early_stopping_rounds"],
+        "early_stopping_enabled": config["early_stopping_rounds"] < rounds,
+        "validation_metric": "unweighted original-scale MAE, fixed valid-direction operating-hour rows",
+        "early_stopping_and_reporting_split": "2026-08",
+        "profile_policy": "fixed_train_window",
+        "profile_limitation": "Training rows can contribute their own targets to the fixed profile.",
+        "g0_external_features": ["hour", "daytype"],
+        "history_only_scope": "Station identity and no more than 24 hours of observed entry history.",
+        "paired_ci": {"method": "paired target-date block bootstrap",
+                      "small_subsets": "August Saturday and Sunday/special-holiday strata each have five dates.",
+                      "csv_float_format": PAIRED_FLOAT_FORMAT},
         "contract_version": CONTRACT_VERSION, "stage": stage, "seed": config["seed"],
-        "git_sha": git_sha, "source_sha256": file_sha256(Path(__file__)),
-        "data_sha256": {name: file_sha256(ROOT / path) for name, path in INPUTS.items()},
-        "config_sha256": file_sha256(ROOT / CONFIG),
+        "git_sha": git_sha, "git_dirty_at_start": git_dirty, "source_sha256": text_sha256(Path(__file__)),
+        "hash_policy": {"text": "sha256 with CRLF normalized to LF",
+                        "binary": "raw sha256 for parquet and panel",
+                        "checkpoint_and_curve": "raw sha256 of the exported artifact"},
+        "data_sha256": {name: (file_sha256 if path.suffix == ".parquet" else text_sha256)(ROOT / path)
+                        for name, path in INPUTS.items()},
+        "config_sha256": config_hash,
         "cohort_sha256": file_sha256(artifacts / "cohort.parquet"),
         "cohort_rows": len(cohort), "joint_origins": len(origins),
         "fit_cutoff": str(TRAIN_END), "mase_scales": scales, "panel_version": panel_version,
         "versions": {"lightgbm": lgb.__version__, "pandas": pd.__version__,
                      "numpy": np.__version__, "pyarrow": pyarrow.__version__},
-    })
+    }
+    write_json(results / "run.json", run_record)
     metrics, metadata, prediction_artifacts = [], [], {}
     arm_predictions = {}
     for horizon in (1, 2):
@@ -207,7 +253,9 @@ def run(args):
                     since = perf_counter()
                     model, curve = fit_task(train, validation, columns, params, rounds,
                                             config["early_stopping_rounds"])
-                    best_iteration = model.best_iteration or model.current_iteration()
+                    fit_seconds = perf_counter() - since
+                    iterations = iteration_metadata(model, curve, rounds, config["early_stopping_rounds"])
+                    best_iteration = iterations["best_iteration"]
                     scaled_prediction = model.predict(validation[columns], num_iteration=best_iteration,
                                                       num_threads=params["num_threads"])
                     prediction = np.maximum(0, scaled_prediction * validation["scale"])
@@ -215,20 +263,25 @@ def run(args):
                         prediction_frame(validation, prediction, model_id, config["seed"], panel_version))
                     checkpoint = artifacts / f"{name}.txt"
                     model.save_model(str(checkpoint), num_iteration=best_iteration)
+                    curve_path = artifacts / f"{name}_curve.json"
+                    write_json(curve_path, curve)
                     record = dict(run_id=args.run_id, stage=stage, model_id=model_id, graph="none",
                                   seed=config["seed"], horizon=horizon, direction=direction,
                                   split="validation", data_version=panel_version, contract_version=CONTRACT_VERSION,
                                   **MODES, fit_cutoff=str(TRAIN_END), git_sha=git_sha,
-                                  config_hash=file_sha256(ROOT / CONFIG), runtime_seconds=perf_counter() - since,
+                                  config_hash=config_hash, runtime_seconds=perf_counter() - since,
+                                  fit_seconds=fit_seconds, **iterations,
                                   artifact_path=checkpoint.relative_to(ROOT).as_posix(),
                                   artifact_sha256=file_sha256(checkpoint), feature_columns=columns,
+                                  curve_path=curve_path.relative_to(ROOT).as_posix(),
+                                  curve_sha256=file_sha256(curve_path),
                                   legacy_daytype=(legacy if model_id != "history-only" else None),
-                                  best_iteration=best_iteration, train_rows=int(train["valid_mask"].sum()))
+                                  train_rows=int(train["valid_mask"].sum()))
                     validate_run_metadata(record)
                     metadata.append(record)
                     write_json(results / "models.json", metadata)
-                    write_json(artifacts / f"{name}_curve.json", curve)
-                    print(f"Saved {name} at round {record['best_iteration']} "
+                    print(f"Saved {name}: best {best_iteration}/{record['actual_iterations']} evaluated, "
+                          f"{record['stop_reason']} "
                           f"({record['runtime_seconds']:.1f}s)", flush=True)
     for model_id, tasks in arm_predictions.items():
         predictions = pd.concat(tasks, ignore_index=True)
@@ -242,7 +295,12 @@ def run(args):
     summary.to_csv(results / "scores.csv", index=False)
     pair = daytype_comparison(cohort, pd.concat(arm_predictions["G0a"]), pd.concat(arm_predictions["G0b"]),
                               calendar, seed=config["seed"], n_boot=config["bootstrap_draws"])
-    pair.to_csv(results / "daytype_paired.csv", index=False)
+    pair.to_csv(results / "daytype_paired.csv", index=False, float_format=PAIRED_FLOAT_FORMAT, lineterminator="\n")
+    run_record.update(elapsed_seconds=perf_counter() - started,
+                      fit_seconds_total=sum(model["fit_seconds"] for model in metadata),
+                      models_completed=len(metadata), models_stopped_early=sum(m["stopped_early"] for m in metadata),
+                      models_at_cap=sum(m["cap_reached"] for m in metadata))
+    write_json(results / "run.json", run_record)
     write_json(results / "artifacts.json", {
         "predictions": prediction_artifacts,
         "cohort": {"path": (artifacts / "cohort.parquet").relative_to(ROOT).as_posix(),

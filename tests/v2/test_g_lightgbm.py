@@ -1,5 +1,7 @@
 """Regression tests for the G0 paired feature design and validation export."""
 import json
+from pathlib import Path
+from tempfile import TemporaryDirectory
 import unittest
 
 import numpy as np
@@ -8,8 +10,8 @@ import pandas as pd
 from test_contracts import synthetic_calendar, synthetic_mapping, synthetic_panel
 from v2.contracts import TRAIN_END
 from v2.evaluation import build_regression_cohort, score_regression
-from v2_g_lightgbm import (CONFIG, ROOT, daytype_comparison, joint_origins, prediction_frame,
-                          task_frames)
+from v2_g_lightgbm import (CONFIG, ROOT, daytype_comparison, fit_task, iteration_metadata,
+                          joint_origins, prediction_frame, task_frames, text_sha256)
 
 
 class G0Tests(unittest.TestCase):
@@ -76,6 +78,33 @@ class G0Tests(unittest.TestCase):
         pair = daytype_comparison(cohort, arms["G0a"], arms["G0b"], self.calendar, seed=42, n_boot=100)
         self.assertEqual(len(pair), 16)
         self.assertTrue(pair[["delta_b_minus_a", "ci95_low", "ci95_high"]].eq(-1).all().all())
+
+    def test_iteration_metadata_counts_the_patience_tail(self):
+        train = self.frames[False, "train", 1]["entries"].assign(constant=0.0)
+        val = self.frames[False, "validation", 1]["entries"].assign(constant=0.0)
+        params = {"objective": "regression", "metric": "None", "num_threads": 1, "verbosity": -1}
+        model, curve = fit_task(train, val, ["constant"], params, rounds=6, patience=2)
+        info = iteration_metadata(model, curve, cap=6, patience=2)
+        self.assertEqual((info["best_iteration"], info["actual_iterations"]), (1, 3))
+        self.assertEqual(model.current_iteration(), 1)
+        self.assertTrue(info["stopped_early"])
+        self.assertFalse(info["cap_reached"])
+        self.assertEqual(info["stop_reason"], "patience")
+
+        model, curve = fit_task(train, val, ["constant"], params, rounds=2, patience=3)
+        info = iteration_metadata(model, curve, cap=2, patience=3)
+        self.assertEqual(info["actual_iterations"], 2)
+        self.assertFalse(info["early_stopping_enabled"])
+        self.assertFalse(info["stopped_early"])
+        self.assertTrue(info["cap_reached"])
+        self.assertEqual(info["stop_reason"], "round_cap")
+
+    def test_text_provenance_is_independent_of_checkout_line_endings(self):
+        with TemporaryDirectory() as directory:
+            posix, windows = (Path(directory) / name for name in ("lf.txt", "crlf.txt"))
+            posix.write_bytes(b"a\nb\n")
+            windows.write_bytes(b"a\r\nb\r\n")
+            self.assertEqual(text_sha256(posix), text_sha256(windows))
 
 
 if __name__ == "__main__":

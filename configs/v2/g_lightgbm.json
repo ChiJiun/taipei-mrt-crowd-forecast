@@ -11,8 +11,8 @@
     "entry_lag_week", "entry_roll_168", "hour", "daytype",
     "hist_dt", "hist_dt_s", "entry_anom_origin_s"
   ],
-  "max_rounds": 160,
-  "early_stopping_rounds": 25,
+  "max_rounds": 3000,
+  "early_stopping_rounds": 100,
   "num_threads": 2,
   "max_bin": 63,
   "bootstrap_draws": 2000,
