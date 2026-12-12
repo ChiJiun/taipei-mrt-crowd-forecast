@@ -24,7 +24,8 @@ from ..mapping import load_mapping
 from .data import ExternalFeatures, LOOKBACK, prepare_data
 from .graphs import build_support
 from .models import GRU, STGCN, TCN
-from .reporting import handoff_run, save_fixed_graph, sha256_file, write_tables
+from .reporting import (COHORT_KEY_HASH_FORMAT, cohort_key_sha256, handoff_run, save_fixed_graph,
+                        sha256_file, write_tables)
 from .trainer import SEEDS, TrainConfig, fit
 
 ROOT = Path(__file__).resolve().parents[3]
@@ -128,6 +129,7 @@ def main():
           if "od" in sources else None)
     cohort_keys = data.cohort[EVALUATION_KEY]
     cohort_hash = hashlib.sha256(cohort_keys.to_csv(index=False).encode()).hexdigest()
+    portable_cohort_hash = cohort_key_sha256(data.cohort)
     stage = "quick" if args.quick else "validation"
     aggregate = RunPaths(ROOT, stage, f"{args.run_id}-summary").directory()
     if aggregate.exists() and not args.resume:
@@ -160,6 +162,7 @@ def main():
             metadata = {
                 "run_id": run_id, "stage": stage, "git_sha": git_sha, "dirty": dirty,
                 "file_sha256": source_hashes, "cohort_sha256": cohort_hash,
+                "cohort_key_sha256_lf": portable_cohort_hash,
                 "settings_file_sha256": settings_hash,
                 "model_config": {"lookback": LOOKBACK, "hidden": config["hidden"],
                                  "od_top_k": config["od_top_k"], "support_count": int(support is not None),
@@ -174,6 +177,8 @@ def main():
             if args.quick and support is not None:
                 np.save(directory / "support.npy", support, allow_pickle=False)
             print(f"{directory}  best={summary['val_macro_mae']:.3f}", flush=True)
+            print(f"{model_id} seed={seed} stop={summary['epoch_budget']['stop_reason']} "
+                  f"epochs={summary['epochs_run']}/{settings.epochs} best_epoch={summary['best_epoch']}", flush=True)
             all_scores.append(pd.read_csv(directory / "scores.csv"))
             if not args.quick:
                 handoff.append(handoff_run(ROOT, directory, summary))
@@ -185,6 +190,7 @@ def main():
             "fit_cutoff": str(TRAIN_END), "timezone": "Asia/Taipei", "information_mode": data.information_mode,
             "od_information_mode": data.od_information_mode, "panel_sha256": source_hashes["panel"],
             "cohort_sha256": cohort_hash, "scored_rows": len(data.cohort),
+            "cohort_key_sha256_lf": portable_cohort_hash, "cohort_key_hash_format": COHORT_KEY_HASH_FORMAT,
             "validation_origins": len(data.validation.origin_ts),
             "station_order": list(data.station_order), "decoder_columns": list(data.decoder_columns),
             "input_paths": {name: path.relative_to(ROOT).as_posix() for name, path in sources.items()},
@@ -193,6 +199,8 @@ def main():
         }
         (aggregate / "j_handoff.json").write_text(json.dumps(manifest, ensure_ascii=False, indent=2) + "\n",
                                                   encoding="utf-8")
+        pd.DataFrame([{"model_id": run["model_id"], "seed": run["seed"], **run["epoch_budget"]} for run in handoff]
+                     ).to_csv(aggregate / "epoch_budget.csv", index=False)
 
 
 if __name__ == "__main__":

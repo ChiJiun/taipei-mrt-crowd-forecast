@@ -114,26 +114,34 @@
 > 與 G 並行。同步 main 後先接 `build_sequence_input`、`x_observed_mask`、固定目標遮罩和經核對的未來特徵，並用同一套 8 月 `score_regression` 驗收匯出。H2（Graph WaveNet）接續 H1.1–H1.4。
 
 ### 共用訓練介面（規劃 §6.2、§6.4）
-- [ ] H1.1 資料張量 `X_hist [B,L,N,F]`、`X_future [B,2,N,F]`、靜態特徵、mask；輸出 `[B,2,N,2]`
-- [ ] H1.2 訓練期正規化、輸出還原原始人次並非負、masked loss
-- [ ] H1.3 smoke test：shape、masked loss、梯度、GPU 記憶體、epoch 時間、checkpoint 恢復；依實測更新規劃 §10 時程
-- [ ] H1.4 seed `42, 123, 2026` 與 run 紀錄（epoch、運行時間、峰值顯存、參數量、訓練曲線、best epoch）
+- [x] H1.1 資料張量 `X_hist [B,L,N,F]`、`X_future [B,2,N,F]`、靜態特徵、mask；輸出 `[B,2,N,2]`
+- [x] H1.2 訓練期正規化、輸出還原原始人次並非負、masked loss
+- [x] H1.3 CPU／CUDA 驗證 shape、masked loss、梯度、記憶體、epoch 時間與 checkpoint 恢復
+- [x] H1.4 seed `42, 123, 2026`、逐 epoch 曲線、資源、參數量、best epoch；r2 另明列上限、停止原因和末段變化
 
 ### 圖建構（規劃 §6.3）
-- [ ] H1.5 Identity、Physical（含 TWINS）、OD（top-k、正規化、對稱化規則）圖，保存矩陣、站序、fit cutoff 至 `results/v2/graphs/`
+- [x] H1.5 Identity、Physical（含 TWINS）、OD 圖；固定矩陣、站序和訓練截止時間保存於 `results/v2/graphs/`
 - [ ] H1.6 〔選做〕Hybrid 圖；〔選做〕功能相似圖（與 G6a 同 k 與相似度）
 
 ### 正式訓練（各 3 seed）（規劃 §6.1）
-- [ ] H0 〔必做〕GRU
-- [ ] H1 〔必做〕TCN（時間不足時 GRU／TCN 可擇一，規劃 §10 第 9 項）
-- [ ] H2 〔必做〕STGCN Identity
-- [ ] H3 〔必做〕STGCN Physical
-- [ ] H4 〔必做〕STGCN OD
+- [x] H0 〔必做〕GRU（r1 已完成）
+- [x] H1 〔必做〕TCN（r1 已完成）
+- [x] H2 〔必做〕STGCN Identity（r1 已完成）
+- [x] H3 〔必做〕STGCN Physical（r1 已完成）
+- [x] H4 〔必做〕STGCN OD（r1 已完成）
 - [ ] H5 〔選做〕STGCN Hybrid
 - [ ] H9 〔選做〕STGCN 功能相似圖（可只跑 1 seed，須標示探索性，不計入 27 次）
 
 ### H1 驗收
-- [ ] H1✓ 必做組三 seed 完成、Identity／Physical／OD 齊全、masked 指標可重現、圖已保存（規劃 §6.5「H 驗收」）
+- [ ] H1✓ r2 共用 60 epoch 上限、patience 5，從原 seeds 重新初始化，三組 STGCN 優先，接著 GRU／TCN；依實際停止狀態交付 J。
+
+**r1 訓練上限。** `h1-stgcn-aug-r1` 與 `h1-temporal-aug-r1` 的訓練 SHA 是 `bf4a314`。兩組使用 F-3、`past_only / entries_only`、7/31 23:00 台灣時間擬合截止、743 個 8 月 origin 和 266,952 筆評分列。15 次都到 20 epoch 上限，5 次的最佳輪在第 20 epoch，早停未觸發。第 15 輪至末段最佳的 macro MAE 仍改善 1.91%–8.56%，收斂尚未確認。OD 較 Identity 低 2.94% 只是這一輪同預算下的暫定觀察。三個 seed 的 H3／H4 差異不足以判定穩定排序，截斷也可能影響報出的 seed 變異。8 月最佳輪與分數使用同一驗證集，解讀時需考慮選模的樂觀偏差。GRU（5,602）、TCN（14,530）和 STGCN（16,642）參數量不同，序列基準分數不能單獨歸因於架構。
+
+**H4 固定圖。** 先用訓練期 OD 聚合到 118 個實體站。每個接收站保留前 8 個來源，展回 122 個名稱時在來源別名間均分。實測 O→D 鄰邊保留方向。中原、中和、十四張、幸福、新北產業園區、新埔民生、景平、板新、橋和、秀朗橋缺少實測跨站入邊，其列改用自身實測出邊的反向代理；這是局部補接假設。Physical 含 TWINS 邊，對齊 OD 的 0.5 自環權重；OD 的配對名稱共用實體站鄰居。Identity 維持全自環。
+
+r1 中 OD − Identity 的配對平均 macro MAE 差，全樣本是 −2.84，評分時排除 10 站後是 −2.86。代理站子集的進站差為 −0.31。此檢查只切換評分樣本，模型仍以原圖訓練和推論，不能估計移除代理邊的效果。
+
+**重現與交接。** [STGCN r1](../results/v2/validation/h1-stgcn-aug-r1-summary/j_handoff.json) 與 [GRU／TCN r1](../results/v2/validation/h1-temporal-aug-r1-summary/j_handoff.json) 保留原分數、checkpoint、圖與 legacy cohort 雜湊。另存依共同鍵欄位排序、固定 LF 的 UTF-8 CSV 雜湊，供 J 核對同一 cohort。設定 `PYTHONPATH=src` 後，以 `python -B -m v2.h1.review --round r1` 重評逐筆結果並產出 [五模型總表](../results/v2/validation/h1-review-aug-r1/macro_summary.csv)、[停止與末段變化](../results/v2/validation/h1-review-aug-r1/epoch_budget.csv)、[OD 三子集對照](../results/v2/validation/h1-review-aug-r1/proxy_macro_summary.csv)。全樣本與排除 10 站均用四任務等權 macro；代理站子集只有有效進站，取兩個 horizon 的等權平均。逐筆 Parquet 與續訓檔由 H1 工作樹保管，個別相對路徑記在交接清單。Hybrid 與功能圖本輪未跑；9 月評估由 J 鎖定後執行。
 
 ---
 

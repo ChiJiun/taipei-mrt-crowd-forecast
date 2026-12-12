@@ -9,6 +9,44 @@ import numpy as np
 import pandas as pd
 
 from ..contracts import ContractError
+from ..evaluation import EVALUATION_KEY
+
+
+COHORT_KEY_HASH_FORMAT = "EVALUATION_KEY columns, sorted by those columns, UTF-8 CSV with LF and header"
+
+
+def cohort_key_sha256(cohort: pd.DataFrame) -> str:
+    """Portable hash of the shared evaluation keys, independent of input order."""
+    keys = cohort[EVALUATION_KEY].sort_values(EVALUATION_KEY, kind="stable")
+    canonical = keys.to_csv(index=False, lineterminator="\n").encode("utf-8")
+    return hashlib.sha256(canonical).hexdigest()
+
+
+def epoch_budget(curve: pd.DataFrame, *, cap: int, patience: int, best_epoch: int) -> dict:
+    """Summarize a completed run using the trainer's earliest minimum and stop policy."""
+    epochs = len(curve)
+    if not 1 <= best_epoch <= epochs <= cap or patience < 1:
+        raise ContractError("invalid completed H1 epoch budget")
+    if curve["epoch"].tolist() != list(range(1, epochs + 1)):
+        raise ContractError("completed H1 curve must contain each epoch in order")
+    mae = curve["val_macro_mae"].to_numpy(float)
+    if not np.isfinite(mae).all() or mae.argmin() + 1 != best_epoch:
+        raise ContractError("recorded H1 best epoch does not match the validation curve")
+    after_best = epochs - best_epoch
+    if epochs < cap and after_best != patience or after_best > patience:
+        raise ContractError("completed H1 curve does not satisfy its cap or patience")
+    start = max(0, epochs - 6)
+    tail_best = float(mae[start:].min())
+    return {
+        "epoch_cap": cap, "patience": patience, "epochs_run": epochs, "best_epoch": best_epoch,
+        "stop_reason": "epoch_cap" if epochs == cap else "patience_exhausted",
+        "epochs_after_best": after_best, "best_at_cap": best_epoch == cap,
+        "tail_start_epoch": start + 1, "tail_start_macro_mae": float(mae[start]),
+        "tail_best_macro_mae": tail_best, "last_macro_mae": float(mae[-1]),
+        "tail_best_improvement_pct": float(100 * (1 - tail_best / mae[start])) if mae[start] > 0 else 0.0,
+        "tail_start_train_loss": float(curve["train_loss"].iloc[start]),
+        "last_train_loss": float(curve["train_loss"].iloc[-1]),
+    }
 
 
 def sha256_file(path: Path) -> str:
@@ -73,6 +111,7 @@ def handoff_run(root: Path, directory: Path, run: dict) -> dict:
         "artifact_sha256": checkpoint["sha256"], "validation_predictions": artifact("predictions.parquet"),
         "scores": artifact("scores.csv"), "curve": artifact("curve.csv"), "run_record": artifact("run.json"),
         "graph": graph_files, "best_epoch": run["best_epoch"], "epochs_run": run["epochs_run"],
+        "epoch_budget": run["epoch_budget"],
         "val_macro_mae": run["val_macro_mae"], "runtime_seconds": run["runtime_seconds"],
         "peak_cuda_allocated_bytes": run["peak_cuda_allocated_bytes"],
         "peak_cuda_reserved_bytes": run["peak_cuda_reserved_bytes"],

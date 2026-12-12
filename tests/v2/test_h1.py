@@ -30,7 +30,7 @@ from v2.h1 import trainer
 from v2.h1.data import ExternalFeatures, UNVERIFIED_ORIGIN_WEATHER, prepare_data, validation_predictions
 from v2.h1.graphs import build_support, fixed_support
 from v2.h1.models import GRU, STGCN, TCN
-from v2.h1.reporting import write_tables
+from v2.h1.reporting import cohort_key_sha256, epoch_budget, write_tables
 from v2.mapping import load_mapping
 from v2.od import fit_od_probabilities
 
@@ -298,6 +298,30 @@ class H1Tests(unittest.TestCase):
             self.assertAlmostEqual(summary["sd"], 2 ** 0.5)
             with self.assertRaisesRegex(ContractError, "four evaluation tasks"):
                 write_tables(base, [task.iloc[:3]])
+
+    def test_epoch_budget_distinguishes_patience_and_cap(self):
+        curve = pd.DataFrame({"epoch": range(1, 8), "val_macro_mae": [15., 10., 11., 10., 12., 13., 14.],
+                              "train_loss": [0.7, 0.6, 0.5, 0.4, 0.3, 0.2, 0.1]})
+        stopped = epoch_budget(curve, cap=60, patience=5, best_epoch=2)
+        self.assertEqual(stopped["stop_reason"], "patience_exhausted")
+        self.assertEqual(stopped["epochs_after_best"], 5)
+        self.assertEqual(stopped["tail_start_epoch"], 2)
+        self.assertEqual(stopped["last_macro_mae"], 14.)
+        self.assertEqual(stopped["last_train_loss"], 0.1)
+        self.assertEqual(epoch_budget(curve, cap=7, patience=5, best_epoch=2)["stop_reason"], "epoch_cap")
+        capped = epoch_budget(curve.iloc[:2], cap=2, patience=5, best_epoch=2)
+        self.assertTrue(capped["best_at_cap"])
+        self.assertAlmostEqual(capped["tail_best_improvement_pct"], 100 / 3)
+        with self.assertRaisesRegex(ContractError, "cap or patience"):
+            epoch_budget(curve.iloc[:5], cap=60, patience=5, best_epoch=2)
+        with self.assertRaisesRegex(ContractError, "best epoch"):
+            epoch_budget(curve, cap=60, patience=5, best_epoch=4)
+
+    def test_portable_cohort_key_hash_ignores_row_order_and_non_key_fields(self):
+        keys = self.data.cohort
+        digest = cohort_key_sha256(keys)
+        self.assertEqual(digest, cohort_key_sha256(keys.iloc[::-1].assign(y_true=-1)))
+        self.assertNotEqual(digest, cohort_key_sha256(keys.iloc[1:]))
 
 
 if __name__ == "__main__":

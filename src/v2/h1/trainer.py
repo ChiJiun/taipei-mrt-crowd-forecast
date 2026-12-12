@@ -19,6 +19,7 @@ from torch.utils.data import DataLoader
 from ..contracts import CONTRACT_VERSION, TRAIN_END, ContractError, validate_run_metadata
 from ..evaluation import score_regression
 from .data import DIRECTIONS, HORIZONS, DeepData, validation_predictions
+from .reporting import epoch_budget
 
 SEEDS = (42, 123, 2026)
 CHECKPOINT_VERSION = 1
@@ -217,15 +218,18 @@ def fit(model_factory: Callable[[], nn.Module], data: DeepData, config: TrainCon
               f"epoch_seconds={row['epoch_seconds']:.2f}", flush=True)
 
     best = restore_model(best_path, model, data=data)
+    curve_frame = pd.DataFrame(curve)
+    budget = epoch_budget(curve_frame, cap=config.epochs, patience=config.patience, best_epoch=best["best_epoch"])
     pred = validation_predictions(data, _predict(model, validation, static, device),
                                   model_id=model_id, seed=seed)
     pred.to_parquet(output / "predictions.parquet", index=False)
     scores = score_regression(data.cohort, pred, mase_scales=data.mase_scales)
     scores.assign(model_id=model_id, seed=seed).to_csv(output / "scores.csv", index=False)
-    pd.DataFrame(curve).to_csv(output / "curve.csv", index=False)
+    curve_frame.to_csv(output / "curve.csv", index=False)
     summary = {
         **definition, "best_epoch": best["best_epoch"], "val_macro_mae": best["best_mae"],
         "epochs_run": len(curve), "parameter_count": sum(p.numel() for p in model.parameters()),
+        "epoch_budget": budget,
         "runtime_seconds": sum(row["epoch_seconds"] for row in curve),
         "peak_cuda_allocated_bytes": max((r["peak_cuda_allocated_bytes"] or 0 for r in curve), default=0),
         "peak_cuda_reserved_bytes": max((r["peak_cuda_reserved_bytes"] or 0 for r in curve), default=0),

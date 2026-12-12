@@ -213,7 +213,23 @@
       "val_macro_mae": 97.09521905945124,
       "runtime_seconds": 447.4941370000015,
       "peak_cuda_allocated_bytes": 122588672,
-      "peak_cuda_reserved_bytes": 134217728
+      "peak_cuda_reserved_bytes": 134217728,
+      "epoch_budget": {
+        "epoch_cap": 20,
+        "patience": 5,
+        "epochs_run": 20,
+        "best_epoch": 20,
+        "stop_reason": "epoch_cap",
+        "epochs_after_best": 0,
+        "best_at_cap": true,
+        "tail_start_epoch": 15,
+        "tail_start_macro_mae": 101.3199453414419,
+        "tail_best_macro_mae": 97.09521905945124,
+        "last_macro_mae": 97.09521905945124,
+        "tail_best_improvement_pct": 4.169688670630045,
+        "tail_start_train_loss": 0.11775430841436742,
+        "last_train_loss": 0.11323508869878628
+      }
     },
     {
       "model_id": "H2",
@@ -253,7 +269,23 @@
       "val_macro_mae": 96.11845147492298,
       "runtime_seconds": 414.00714770000195,
       "peak_cuda_allocated_bytes": 122588672,
-      "peak_cuda_reserved_bytes": 134217728
+      "peak_cuda_reserved_bytes": 134217728,
+      "epoch_budget": {
+        "epoch_cap": 20,
+        "patience": 5,
+        "epochs_run": 20,
+        "best_epoch": 19,
+        "stop_reason": "epoch_cap",
+        "epochs_after_best": 1,
+        "best_at_cap": false,
+        "tail_start_epoch": 15,
+        "tail_start_macro_mae": 103.23341658485622,
+        "tail_best_macro_mae": 96.11845147492298,
+        "last_macro_mae": 96.99544356541996,
+        "tail_best_improvement_pct": 6.892114341759525,
+        "tail_start_train_loss": 0.11590845716276682,
+        "last_train_loss": 0.11265342184494227
+      }
     },
     {
       "model_id": "H2",
@@ -293,7 +325,23 @@
       "val_macro_mae": 96.80929237638743,
       "runtime_seconds": 423.60863080006675,
       "peak_cuda_allocated_bytes": 122588672,
-      "peak_cuda_reserved_bytes": 134217728
+      "peak_cuda_reserved_bytes": 134217728,
+      "epoch_budget": {
+        "epoch_cap": 20,
+        "patience": 5,
+        "epochs_run": 20,
+        "best_epoch": 19,
+        "stop_reason": "epoch_cap",
+        "epochs_after_best": 1,
+        "best_at_cap": false,
+        "tail_start_epoch": 15,
+        "tail_start_macro_mae": 103.01230028610145,
+        "tail_best_macro_mae": 96.80929237638743,
+        "last_macro_mae": 99.1381055068052,
+        "tail_best_improvement_pct": 6.021618673193474,
+        "tail_start_train_loss": 0.1167856928638949,
+        "last_train_loss": 0.11321844687046727
+      }
     },
     {
       "model_id": "H3",
@@ -333,7 +381,23 @@
       "val_macro_mae": 95.93541354004063,
       "runtime_seconds": 422.5924905000138,
       "peak_cuda_allocated_bytes": 122588672,
-      "peak_cuda_reserved_bytes": 134217728
+      "peak_cuda_reserved_bytes": 134217728,
+      "epoch_budget": {
+        "epoch_cap": 20,
+        "patience": 5,
+        "epochs_run": 20,
+        "best_epoch": 18,
+        "stop_reason": "epoch_cap",
+        "epochs_after_best": 2,
+        "best_at_cap": false,
+        "tail_start_epoch": 15,
+        "tail_start_macro_mae": 97.80603224069567,
+        "tail_best_macro_mae": 95.93541354004063,
+        "last_macro_mae": 96.53656110285266,
+        "tail_best_improvement_pct": 1.9125800912274449,
+        "tail_start_train_loss": 0.11447530214817844,
+        "last_train_loss": 0.10946241117580412
+      }
     },
     {
       "model_id": "H3",
@@ -373,7 +437,23 @@
       "val_macro_mae": 94.07430397252274,
       "runtime_seconds": 402.8226293999469,
       "peak_cuda_allocated_bytes": 122588672,
-      "peak_cuda_reserved_bytes": 134217728
+      "peak_cuda_reserved_bytes": 134217728,
+      "epoch_budget": {
+        "epoch_cap": 20,
+        "patience": 5,
+        "epochs_run": 20,
+        "best_epoch": 19,
+        "stop_reason": "epoch_cap",
+        "epochs_after_best": 1,
+        "best_at_cap": false,
+        "tail_start_epoch": 15,
+        "tail_start_macro_mae": 100.17621784373331,
+        "tail_best_macro_mae": 94.07430397252274,
+        "last_macro_mae": 98.74234901820037,
+        "tail_best_improvement_pct": 6.091180124936491,
+        "tail_start_train_loss": 0.11206848724084155,
+        "last_train_loss": 0.10857054680327637
+      }
     },
     {
       "model_id": "H3",
@@ -413,7 +493,23 @@
       "val_macro_mae": 95.47928518942955,
       "runtime_seconds": 383.63836700003594,
       "peak_cuda_allocated_bytes": 122588672,
-      "peak_cuda_reserved_bytes": 134217728
+      "peak_cuda_reserved_bytes": 134217728,
+      "epoch_budget": {
+        "epoch_cap": 20,
+        "patience": 5,
+        "epochs_run": 20,
+        "best_epoch": 20,
+        "stop_reason": "epoch_cap",
+        "epochs_after_best": 0,
+        "best_at_cap": true,
+        "tail_start_epoch": 15,
+        "tail_start_macro_mae": 99.82149859145495,
+        "tail_best_macro_mae": 95.47928518942955,
+        "last_macro_mae": 95.47928518942955,
+        "tail_best_improvement_pct": 4.349978174337998,
+        "tail_start_train_loss": 0.1123494790236013,
+        "last_train_loss": 0.10832677620089443
+      }
     },
     {
       "model_id": "H4",
@@ -453,7 +549,23 @@
       "val_macro_mae": 95.14294675208922,
       "runtime_seconds": 379.56744309992064,
       "peak_cuda_allocated_bytes": 122588672,
-      "peak_cuda_reserved_bytes": 134217728
+      "peak_cuda_reserved_bytes": 134217728,
+      "epoch_budget": {
+        "epoch_cap": 20,
+        "patience": 5,
+        "epochs_run": 20,
+        "best_epoch": 20,
+        "stop_reason": "epoch_cap",
+        "epochs_after_best": 0,
+        "best_at_cap": true,
+        "tail_start_epoch": 15,
+        "tail_start_macro_mae": 97.88067119025592,
+        "tail_best_macro_mae": 95.14294675208922,
+        "last_macro_mae": 95.14294675208922,
+        "tail_best_improvement_pct": 2.7970021096864417,
+        "tail_start_train_loss": 0.1135633005757408,
+        "last_train_loss": 0.10786129596136308
+      }
     },
     {
       "model_id": "H4",
@@ -493,7 +605,23 @@
       "val_macro_mae": 92.57207317506709,
       "runtime_seconds": 386.3033397999825,
       "peak_cuda_allocated_bytes": 122588672,
-      "peak_cuda_reserved_bytes": 134217728
+      "peak_cuda_reserved_bytes": 134217728,
+      "epoch_budget": {
+        "epoch_cap": 20,
+        "patience": 5,
+        "epochs_run": 20,
+        "best_epoch": 19,
+        "stop_reason": "epoch_cap",
+        "epochs_after_best": 1,
+        "best_at_cap": false,
+        "tail_start_epoch": 15,
+        "tail_start_macro_mae": 101.23393257496107,
+        "tail_best_macro_mae": 92.57207317506709,
+        "last_macro_mae": 97.42129911084587,
+        "tail_best_improvement_pct": 8.556280665556582,
+        "tail_start_train_loss": 0.11005215858137603,
+        "last_train_loss": 0.10701199017517374
+      }
     },
     {
       "model_id": "H4",
@@ -533,7 +661,28 @@
       "val_macro_mae": 93.77551286282363,
       "runtime_seconds": 383.8368250000931,
       "peak_cuda_allocated_bytes": 122588672,
-      "peak_cuda_reserved_bytes": 134217728
+      "peak_cuda_reserved_bytes": 134217728,
+      "epoch_budget": {
+        "epoch_cap": 20,
+        "patience": 5,
+        "epochs_run": 20,
+        "best_epoch": 18,
+        "stop_reason": "epoch_cap",
+        "epochs_after_best": 2,
+        "best_at_cap": false,
+        "tail_start_epoch": 15,
+        "tail_start_macro_mae": 98.241374849931,
+        "tail_best_macro_mae": 93.77551286282363,
+        "last_macro_mae": 95.58069451826736,
+        "tail_best_improvement_pct": 4.545805668873449,
+        "tail_start_train_loss": 0.1118449495400577,
+        "last_train_loss": 0.10758471965642238
+      }
     }
-  ]
+  ],
+  "ranking_status": "provisional_same_20_epoch_budget",
+  "cohort_key_sha256_lf": "41c976170eb27ffa1d7bc4e94fcf9c5d4445977fb38acbe37bff37057b897261",
+  "cohort_key_hash_format": "EVALUATION_KEY columns, sorted by those columns, UTF-8 CSV with LF and header",
+  "budget_review": "results/v2/validation/h1-review-aug-r1/review.json",
+  "epoch_budget_table": "results/v2/validation/h1-review-aug-r1/epoch_budget.csv"
 }
