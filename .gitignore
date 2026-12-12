@@ -22,3 +22,4 @@ results/v2/quick/
 !/results/v2/validation/h2-validation-r1-summary/functional_weights.npy
 !/results/v2/validation/h2-validation-r1-summary/embedding_tsne.png
 *.log
+colab_runs/
