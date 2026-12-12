@@ -1,0 +1,361 @@
+{
+  "stage": "validation",
+  "contract_version": "v2-F-3",
+  "training_git_sha": "bf4a31402eb542bea343eb199533b7377da819d2",
+  "fit_cutoff": "2026-07-31 23:00:00",
+  "timezone": "Asia/Taipei",
+  "information_mode": "past_only",
+  "od_information_mode": "entries_only",
+  "panel_sha256": "4282fb567588b0c8b3e1eaa79803418adaf7c25bd87d91e913be8f30f9feca70",
+  "cohort_sha256": "6223afb2122d90bc4354877b64adcd1ba4bccde8ec2417e68d7c79271fbf49d1",
+  "scored_rows": 266952,
+  "validation_origins": 743,
+  "station_order": [
+    "BL板橋",
+    "G大坪林",
+    "O景安",
+    "O頭前庄",
+    "Y板橋",
+    "七張",
+    "三和國中",
+    "三民高中",
+    "三重",
+    "三重國小",
+    "中原",
+    "中和",
+    "中山",
+    "中山國中",
+    "中山國小",
+    "中正紀念堂",
+    "丹鳳",
+    "亞東醫院",
+    "信義安和",
+    "先嗇宮",
+    "內湖",
+    "公館",
+    "六張犁",
+    "劍南路",
+    "劍潭",
+    "動物園",
+    "北投",
+    "北門",
+    "十四張",
+    "南京三民",
+    "南京復興",
+    "南勢角",
+    "南港",
+    "南港展覽館",
+    "南港軟體園區",
+    "古亭",
+    "台北101/世貿",
+    "台北小巨蛋",
+    "台北橋",
+    "台北車站",
+    "台大醫院",
+    "台電大樓",
+    "唭哩岸",
+    "善導寺",
+    "國父紀念館",
+    "圓山",
+    "土城",
+    "士林",
+    "大坪林",
+    "大安",
+    "大安森林公園",
+    "大橋頭站",
+    "大湖公園",
+    "大直",
+    "奇岩",
+    "小南門",
+    "小碧潭",
+    "市政府",
+    "幸福",
+    "府中",
+    "後山埤",
+    "徐匯中學",
+    "復興崗",
+    "忠孝復興",
+    "忠孝敦化",
+    "忠孝新生",
+    "忠義",
+    "文德",
+    "新北投",
+    "新北產業園區",
+    "新埔",
+    "新埔民生",
+    "新店",
+    "新店區公所",
+    "新莊",
+    "昆陽",
+    "明德",
+    "景安",
+    "景平",
+    "景美",
+    "木柵",
+    "東湖",
+    "東門",
+    "松山",
+    "松山機場",
+    "松江南京",
+    "板新",
+    "橋和",
+    "民權西路",
+    "永安市場",
+    "永寧",
+    "永春",
+    "江子翠",
+    "海山",
+    "淡水",
+    "港墘",
+    "石牌",
+    "秀朗橋",
+    "科技大樓",
+    "竹圍",
+    "紅樹林",
+    "芝山",
+    "菜寮",
+    "萬芳社區",
+    "萬芳醫院",
+    "萬隆",
+    "葫洲",
+    "蘆洲",
+    "行天宮",
+    "西湖",
+    "西門",
+    "象山",
+    "輔大",
+    "辛亥",
+    "迴龍",
+    "關渡",
+    "雙連",
+    "頂埔",
+    "頂溪",
+    "頭前庄",
+    "麟光",
+    "龍山寺"
+  ],
+  "decoder_columns": [
+    "hour_sin",
+    "hour_cos",
+    "daytype_0",
+    "daytype_1",
+    "daytype_2",
+    "entries_target_minus_24h",
+    "exits_target_minus_24h",
+    "entries_target_minus_168h",
+    "exits_target_minus_168h",
+    "entries_train_profile",
+    "exits_train_profile",
+    "hour_sin_present",
+    "hour_cos_present",
+    "daytype_0_present",
+    "daytype_1_present",
+    "daytype_2_present",
+    "entries_target_minus_24h_present",
+    "exits_target_minus_24h_present",
+    "entries_target_minus_168h_present",
+    "exits_target_minus_168h_present",
+    "entries_train_profile_present",
+    "exits_train_profile_present"
+  ],
+  "input_paths": {
+    "panel": "data/processed/panel_station_hour.parquet",
+    "mapping": "data/processed/v2/station_mapping.csv",
+    "calendar": "data/external/calendar.csv"
+  },
+  "input_sha256": {
+    "panel": "4282fb567588b0c8b3e1eaa79803418adaf7c25bd87d91e913be8f30f9feca70",
+    "mapping": "2a0a43b234999f537182af3d073e0d60f41be5c490b313c81ac8cc4b27da4a0c",
+    "calendar": "cf4188ce2ef13faa58e29b1969a85603235897a1147216ac21823f2f5508f696"
+  },
+  "config_path": "configs/v2/h1.json",
+  "settings_file_sha256": "f0e368ffc275cd2f3ceebee2e34bcbbfaba2d322ace4f9e277af0483d7df4374",
+  "runs": [
+    {
+      "model_id": "H0",
+      "seed": 42,
+      "git_sha": "bf4a31402eb542bea343eb199533b7377da819d2",
+      "config_sha256": "8c2c255f501be65f57a3559a1b1e7482d0ab30cad227a28ff3283a9cc12880c7",
+      "artifact_path": "results/v2/validation/h1-temporal-aug-r1-H0-s42/best.pt",
+      "artifact_sha256": "0d0acdc0b266ca378386fdedee3e5df04b6648c38595cf8e8a3e9030bc02d226",
+      "validation_predictions": {
+        "path": "results/v2/validation/h1-temporal-aug-r1-H0-s42/predictions.parquet",
+        "sha256": "5da1c41387bde6c2291b2880aa15cfc34ce362a88ec7cf0f9a972d8b900e5dd6"
+      },
+      "scores": {
+        "path": "results/v2/validation/h1-temporal-aug-r1-H0-s42/scores.csv",
+        "sha256": "dd08ab882c2c0463fc9b81c91aa1c1818509ba07f695bcabc7536136e53cf1c1"
+      },
+      "curve": {
+        "path": "results/v2/validation/h1-temporal-aug-r1-H0-s42/curve.csv",
+        "sha256": "b8a29d075b5b87533ef4a20a185ed9e182c5413502acc4dce7176a1506b47123"
+      },
+      "run_record": {
+        "path": "results/v2/validation/h1-temporal-aug-r1-H0-s42/run.json",
+        "sha256": "f311eb2b444c3036c5c455016cbfaf8be388500505d5d90509b794f3fcdd5fd5"
+      },
+      "graph": null,
+      "best_epoch": 17,
+      "epochs_run": 20,
+      "val_macro_mae": 115.97958904334132,
+      "runtime_seconds": 270.5476091999735,
+      "peak_cuda_allocated_bytes": 161456640,
+      "peak_cuda_reserved_bytes": 207618048
+    },
+    {
+      "model_id": "H0",
+      "seed": 123,
+      "git_sha": "bf4a31402eb542bea343eb199533b7377da819d2",
+      "config_sha256": "8c2c255f501be65f57a3559a1b1e7482d0ab30cad227a28ff3283a9cc12880c7",
+      "artifact_path": "results/v2/validation/h1-temporal-aug-r1-H0-s123/best.pt",
+      "artifact_sha256": "dd79cfc382b0234c6ef9f66a69c2db4de32e2b39b551453961788a9d44a96798",
+      "validation_predictions": {
+        "path": "results/v2/validation/h1-temporal-aug-r1-H0-s123/predictions.parquet",
+        "sha256": "e8bbb9df6381b68f8416efdc2ec52ce95289418f2f23d5bff70134a5e05527da"
+      },
+      "scores": {
+        "path": "results/v2/validation/h1-temporal-aug-r1-H0-s123/scores.csv",
+        "sha256": "2bd426681446ab554fbcfb4cf7e9b4c6b4da579508770cbb92e3edce777fa61d"
+      },
+      "curve": {
+        "path": "results/v2/validation/h1-temporal-aug-r1-H0-s123/curve.csv",
+        "sha256": "cf9c570a876ae7c02344a6b801187182e741c543702c463f51fe2f23f4e7b295"
+      },
+      "run_record": {
+        "path": "results/v2/validation/h1-temporal-aug-r1-H0-s123/run.json",
+        "sha256": "d71af107a17709b22f5b29e9aaa7b82535101112a296842a467ea5147067124d"
+      },
+      "graph": null,
+      "best_epoch": 19,
+      "epochs_run": 20,
+      "val_macro_mae": 117.79912574554803,
+      "runtime_seconds": 268.16889539998374,
+      "peak_cuda_allocated_bytes": 160620544,
+      "peak_cuda_reserved_bytes": 207618048
+    },
+    {
+      "model_id": "H0",
+      "seed": 2026,
+      "git_sha": "bf4a31402eb542bea343eb199533b7377da819d2",
+      "config_sha256": "8c2c255f501be65f57a3559a1b1e7482d0ab30cad227a28ff3283a9cc12880c7",
+      "artifact_path": "results/v2/validation/h1-temporal-aug-r1-H0-s2026/best.pt",
+      "artifact_sha256": "48a9b8d4a89b4dbb852ea9164eef82eb331e3219722a6f715336cc3d89f6809d",
+      "validation_predictions": {
+        "path": "results/v2/validation/h1-temporal-aug-r1-H0-s2026/predictions.parquet",
+        "sha256": "04d8659d5a7e797cff9fc3a58adfda01ff7be61c7c4330aa8aea279059f84b6f"
+      },
+      "scores": {
+        "path": "results/v2/validation/h1-temporal-aug-r1-H0-s2026/scores.csv",
+        "sha256": "a5df593a9af51625b4d4a611b150466ea88e6d404c37beb1a64f74727e13be9f"
+      },
+      "curve": {
+        "path": "results/v2/validation/h1-temporal-aug-r1-H0-s2026/curve.csv",
+        "sha256": "9abb54a02499374e632996934f0eeafa26d48f0c2692aa2fcbda25a891e0a945"
+      },
+      "run_record": {
+        "path": "results/v2/validation/h1-temporal-aug-r1-H0-s2026/run.json",
+        "sha256": "ff23f0ecbb5c4e948ac214b3ae50a92626eec07ac035f168c5e93927df94758d"
+      },
+      "graph": null,
+      "best_epoch": 18,
+      "epochs_run": 20,
+      "val_macro_mae": 117.35370121523097,
+      "runtime_seconds": 265.04586270000436,
+      "peak_cuda_allocated_bytes": 160620544,
+      "peak_cuda_reserved_bytes": 207618048
+    },
+    {
+      "model_id": "H1",
+      "seed": 42,
+      "git_sha": "bf4a31402eb542bea343eb199533b7377da819d2",
+      "config_sha256": "8c2c255f501be65f57a3559a1b1e7482d0ab30cad227a28ff3283a9cc12880c7",
+      "artifact_path": "results/v2/validation/h1-temporal-aug-r1-H1-s42/best.pt",
+      "artifact_sha256": "107285139d42bf802a7e8c2b221975063c13105d6d45f2a6b4869a100489a5fe",
+      "validation_predictions": {
+        "path": "results/v2/validation/h1-temporal-aug-r1-H1-s42/predictions.parquet",
+        "sha256": "c2928bc2057f09a6fe25fa3997eceab96a2e19a7030a11afa9ddc24c804621f1"
+      },
+      "scores": {
+        "path": "results/v2/validation/h1-temporal-aug-r1-H1-s42/scores.csv",
+        "sha256": "5adfad08920381cc3a4754ec04be23c8385613bf65e6bdbb5d925e81e8b02e62"
+      },
+      "curve": {
+        "path": "results/v2/validation/h1-temporal-aug-r1-H1-s42/curve.csv",
+        "sha256": "238110125a82b063682c99d3730b342d59978b59ad91514f75ce955f675c92d3"
+      },
+      "run_record": {
+        "path": "results/v2/validation/h1-temporal-aug-r1-H1-s42/run.json",
+        "sha256": "0d4f164ee98b09c9f2e5ac5dadae8e56fcb40ca3ccfc9a02eb7e095d285a6be4"
+      },
+      "graph": null,
+      "best_epoch": 20,
+      "epochs_run": 20,
+      "val_macro_mae": 96.83063139365137,
+      "runtime_seconds": 330.2341086999513,
+      "peak_cuda_allocated_bytes": 110643200,
+      "peak_cuda_reserved_bytes": 207618048
+    },
+    {
+      "model_id": "H1",
+      "seed": 123,
+      "git_sha": "bf4a31402eb542bea343eb199533b7377da819d2",
+      "config_sha256": "8c2c255f501be65f57a3559a1b1e7482d0ab30cad227a28ff3283a9cc12880c7",
+      "artifact_path": "results/v2/validation/h1-temporal-aug-r1-H1-s123/best.pt",
+      "artifact_sha256": "c7616b8eeb455c7e4f3c9268a3f358aa01bc47a0846554a0265d7a52412b6dcd",
+      "validation_predictions": {
+        "path": "results/v2/validation/h1-temporal-aug-r1-H1-s123/predictions.parquet",
+        "sha256": "4194bafd335ac45d028f31504a9302d15a0503f4c79764baadbcdc64a034eacb"
+      },
+      "scores": {
+        "path": "results/v2/validation/h1-temporal-aug-r1-H1-s123/scores.csv",
+        "sha256": "f894091e23a01f6dfaa4ea557907c2eeeca9b78eafeb54e5d97a7c0fe9b651f2"
+      },
+      "curve": {
+        "path": "results/v2/validation/h1-temporal-aug-r1-H1-s123/curve.csv",
+        "sha256": "ed0f11d609a89ece806aa706c1ba8e45ebff3d0c3bae7f1bddb99b4a96ed5e39"
+      },
+      "run_record": {
+        "path": "results/v2/validation/h1-temporal-aug-r1-H1-s123/run.json",
+        "sha256": "1a397fa0773db4778dccb8e7ca050f6008fe2f509d5791556c67d67d654d684e"
+      },
+      "graph": null,
+      "best_epoch": 20,
+      "epochs_run": 20,
+      "val_macro_mae": 98.28972178157372,
+      "runtime_seconds": 307.28586609999184,
+      "peak_cuda_allocated_bytes": 110643200,
+      "peak_cuda_reserved_bytes": 207618048
+    },
+    {
+      "model_id": "H1",
+      "seed": 2026,
+      "git_sha": "bf4a31402eb542bea343eb199533b7377da819d2",
+      "config_sha256": "8c2c255f501be65f57a3559a1b1e7482d0ab30cad227a28ff3283a9cc12880c7",
+      "artifact_path": "results/v2/validation/h1-temporal-aug-r1-H1-s2026/best.pt",
+      "artifact_sha256": "066ebe7578aa15d2008e8ed66e6519fa98f48b83b290a8f94fe916f2c80f2ffb",
+      "validation_predictions": {
+        "path": "results/v2/validation/h1-temporal-aug-r1-H1-s2026/predictions.parquet",
+        "sha256": "4b322cfa087acfc8bcf9799d3fc118706384d1c32ad44cb3128d79902c56ff34"
+      },
+      "scores": {
+        "path": "results/v2/validation/h1-temporal-aug-r1-H1-s2026/scores.csv",
+        "sha256": "6d1ceea2fa02bd18dd90bd8060f4bc01c82f52ab810f663b43c579eb8e3cb399"
+      },
+      "curve": {
+        "path": "results/v2/validation/h1-temporal-aug-r1-H1-s2026/curve.csv",
+        "sha256": "53d76f9c0bd3aa275faf38ba5032440e24ab8a5d340d0048b95f50250a47646d"
+      },
+      "run_record": {
+        "path": "results/v2/validation/h1-temporal-aug-r1-H1-s2026/run.json",
+        "sha256": "11ad2cffabc97f9cc93e7fe900afb54ee627b66d4c82c57d35361fd8ea06064d"
+      },
+      "graph": null,
+      "best_epoch": 18,
+      "epochs_run": 20,
+      "val_macro_mae": 98.51464650057841,
+      "runtime_seconds": 301.41254019990447,
+      "peak_cuda_allocated_bytes": 110643200,
+      "peak_cuda_reserved_bytes": 207618048
+    }
+  ]
+}

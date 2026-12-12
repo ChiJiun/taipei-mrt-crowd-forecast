@@ -18,8 +18,10 @@ trainer.fit owns seeding, masked loss, augmentation-free validation,
 early stopping and output. Pass the original run metadata/configuration and
 resume=True to continue from last.pt at an epoch boundary. Use
 trainer.restore_model on best.pt to restore weights and obtain fitted scaler
-metadata. Each run includes predictions.parquet, scores.csv, curve.csv and
-run.json. The scores use the frozen F cohort and raw counts.
+metadata. Pass data= to check station order, decoder columns and fitted data
+identity. Each run includes predictions.parquet, scores.csv, curve.csv and
+run.json. Training uses all hours and validation scores use service hours on
+the frozen F cohort and the raw count scale.
 
 The committed H1 configuration uses past_only/entries_only and disables
 weather, events and typhoon, matching the G0 external-source policy. Pass

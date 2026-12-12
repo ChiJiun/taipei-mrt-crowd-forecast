@@ -5,6 +5,7 @@ import argparse
 from dataclasses import fields
 import hashlib
 import json
+import os
 from pathlib import Path
 import platform
 import re
@@ -16,28 +17,28 @@ import pandas as pd
 import torch
 
 from ..availability import load_typhoon_releases
-from ..contracts import ContractError, RunPaths, TRAIN_END
+from ..contracts import CONTRACT_VERSION, ContractError, RunPaths, TRAIN_END
 from ..evaluation import EVALUATION_KEY
 from ..io import load_panel_for_stage
 from ..mapping import load_mapping
 from .data import ExternalFeatures, LOOKBACK, prepare_data
 from .graphs import build_support
 from .models import GRU, STGCN, TCN
+from .reporting import handoff_run, save_fixed_graph, sha256_file, write_tables
 from .trainer import SEEDS, TrainConfig, fit
 
 ROOT = Path(__file__).resolve().parents[3]
 GRAPHS = {"H0": "none", "H1": "none", "H2": "identity", "H3": "physical", "H4": "od"}
-
-
-def _sha(path):
-    with path.open("rb") as source:
-        return hashlib.file_digest(source, "sha256").hexdigest()
+CORE_MODELS = ("H2", "H3", "H4")
+TEMPORAL_MODELS = ("H0", "H1")
 
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--device", choices=("cpu", "cuda"), required=True)
-    parser.add_argument("--models", nargs="+", choices=GRAPHS)
+    parser.add_argument("--device", choices=("cpu", "cuda"), required=True,
+                        help="CUDA errors stop the run without CPU fallback")
+    parser.add_argument("--models", nargs="+", choices=GRAPHS,
+                        help="H2/H3/H4: STGCN Identity/Physical/OD; H0/H1: GRU/TCN")
     parser.add_argument("--seeds", nargs="+", type=int, choices=SEEDS)
     parser.add_argument("--quick", action="store_true")
     parser.add_argument("--max-train-batches", type=int)
@@ -48,8 +49,11 @@ def main():
         parser.error("--run-id must start with h1- and contain lowercase letters, digits or hyphens")
     if args.max_train_batches is not None and not args.quick:
         parser.error("--max-train-batches requires --quick")
-    if args.device == "cuda" and not torch.cuda.is_available():
-        parser.error("CUDA unavailable for this PyTorch installation")
+    if args.device == "cuda":
+        os.environ.setdefault("CUBLAS_WORKSPACE_CONFIG", ":4096:8")
+        if not torch.cuda.is_available():
+            parser.error("CUDA unavailable for this PyTorch installation")
+        torch.backends.cudnn.benchmark = False
 
     # Fixed CPU thread count reduces contention with G and keeps smoke comparable.
     torch.set_num_threads(2)
@@ -63,8 +67,9 @@ def main():
         parser.error("origin-hour analysis weather has unverified release timing and requires --quick")
     models = args.models or config["models"]
     seeds = args.seeds or config["seeds"]
-    if not args.quick and (tuple(seeds) != SEEDS or tuple(models) != tuple(config["models"])):
-        parser.error("formal H1 matrix requires each configured model and seed")
+    if not args.quick and (tuple(seeds) != SEEDS or
+                           tuple(models) not in (CORE_MODELS, TEMPORAL_MODELS, CORE_MODELS + TEMPORAL_MODELS)):
+        parser.error("formal H1 requires all three seeds and a complete core, temporal or combined group")
     if config["lookback"] != LOOKBACK or tuple(config["seeds"]) != SEEDS:
         parser.error("config differs from the common H lookback or seed contract")
     train_settings = {field.name: config[field.name] for field in fields(TrainConfig)}
@@ -90,10 +95,14 @@ def main():
     if "H4" in models:
         sources["od"] = ROOT / "data/processed/od_hourprofile_monthly.parquet"
     git_sha = subprocess.check_output(["git", "rev-parse", "HEAD"], cwd=ROOT, text=True).strip()
-    dirty = bool(subprocess.check_output(["git", "status", "--porcelain"], cwd=ROOT, text=True).strip())
+    dirty = bool(subprocess.check_output(
+        ["git", "status", "--porcelain", "--", ".", ":(exclude,glob)results/v2/validation/h1-*/**",
+         ":(exclude,glob)results/v2/graphs/h1-*/**"], cwd=ROOT, text=True,
+    ).strip())
     if dirty and not args.quick:
         parser.error("formal H1 validation requires a committed configuration and code")
-    source_hashes = {name: _sha(path) for name, path in sources.items()}
+    source_hashes = {name: sha256_file(path) for name, path in sources.items()}
+    settings_hash = sha256_file(config_path)
     started = time.perf_counter()
     panel = load_panel_for_stage(sources["panel"], "validation")
     mapping = load_mapping(sources["mapping"])
@@ -120,12 +129,24 @@ def main():
     cohort_keys = data.cohort[EVALUATION_KEY]
     cohort_hash = hashlib.sha256(cohort_keys.to_csv(index=False).encode()).hexdigest()
     stage = "quick" if args.quick else "validation"
+    aggregate = RunPaths(ROOT, stage, f"{args.run_id}-summary").directory()
+    if aggregate.exists() and not args.resume:
+        parser.error("this run id already has a results summary")
     all_scores = []
+    handoff = []
     for model_id in models:
         graph = GRAPHS[model_id]
         support, graph_audit = (build_support(graph, data.station_order, mapping=mapping, line_sequence=sequence,
                                               od=od, top_k=config["od_top_k"])
                                 if graph != "none" else (None, None))
+        graph_path = support_hash = None
+        if support is not None:
+            support_hash = hashlib.sha256(support.tobytes()).hexdigest()
+            if not args.quick:
+                graph_path = save_fixed_graph(ROOT, args.run_id, model_id, support, {
+                    "graph": graph, "station_order": list(data.station_order), "fit_cutoff": str(TRAIN_END),
+                    "training_git_sha": git_sha, "support_sha256": support_hash, "audit": graph_audit,
+                })
 
         def factory():
             if model_id in {"H0", "H1"}:
@@ -139,11 +160,10 @@ def main():
             metadata = {
                 "run_id": run_id, "stage": stage, "git_sha": git_sha, "dirty": dirty,
                 "file_sha256": source_hashes, "cohort_sha256": cohort_hash,
-                "settings_file_sha256": _sha(config_path),
+                "settings_file_sha256": settings_hash,
                 "model_config": {"lookback": LOOKBACK, "hidden": config["hidden"],
                                  "od_top_k": config["od_top_k"], "support_count": int(support is not None),
-                                 "support_sha256": (hashlib.sha256(support.tobytes()).hexdigest()
-                                                    if support is not None else None),
+                                 "support_sha256": support_hash, "graph_path": graph_path,
                                  "graph_audit": graph_audit},
                 "python": platform.python_version(), "numpy": np.__version__,
                 "cpu_threads": torch.get_num_threads(),
@@ -151,19 +171,28 @@ def main():
             summary = fit(factory, data, settings, model_id=model_id, graph=graph, seed=seed,
                           device=args.device, output=directory, run_metadata=metadata,
                           max_train_batches=args.max_train_batches, resume=args.resume and directory.exists())
-            if support is not None:
+            if args.quick and support is not None:
                 np.save(directory / "support.npy", support, allow_pickle=False)
             print(f"{directory}  best={summary['val_macro_mae']:.3f}", flush=True)
-            scores = pd.read_csv(directory / "scores.csv")
-            macro = pd.DataFrame({"model_id": [model_id], "seed": [seed], "horizon": [0],
-                                  "direction": ["macro"], "mae": [summary["val_macro_mae"]]})
-            all_scores.extend([scores, macro])
-    aggregate = RunPaths(ROOT, stage, f"{args.run_id}-summary").directory()
+            all_scores.append(pd.read_csv(directory / "scores.csv"))
+            if not args.quick:
+                handoff.append(handoff_run(ROOT, directory, summary))
     aggregate.mkdir(parents=True, exist_ok=args.resume)
-    combined = pd.concat(all_scores, ignore_index=True)
-    combined.to_csv(aggregate / "per_seed.csv", index=False)
-    combined.groupby(["model_id", "horizon", "direction"])["mae"].agg(
-        mean="mean", sd="std", seeds="count").to_csv(aggregate / "mae_summary.csv")
+    write_tables(aggregate, all_scores)
+    if not args.quick:
+        manifest = {
+            "stage": stage, "contract_version": CONTRACT_VERSION, "training_git_sha": git_sha,
+            "fit_cutoff": str(TRAIN_END), "timezone": "Asia/Taipei", "information_mode": data.information_mode,
+            "od_information_mode": data.od_information_mode, "panel_sha256": source_hashes["panel"],
+            "cohort_sha256": cohort_hash, "scored_rows": len(data.cohort),
+            "validation_origins": len(data.validation.origin_ts),
+            "station_order": list(data.station_order), "decoder_columns": list(data.decoder_columns),
+            "input_paths": {name: path.relative_to(ROOT).as_posix() for name, path in sources.items()},
+            "input_sha256": source_hashes, "config_path": config_path.relative_to(ROOT).as_posix(),
+            "settings_file_sha256": settings_hash, "runs": handoff,
+        }
+        (aggregate / "j_handoff.json").write_text(json.dumps(manifest, ensure_ascii=False, indent=2) + "\n",
+                                                  encoding="utf-8")
 
 
 if __name__ == "__main__":
