@@ -8,6 +8,7 @@ import tempfile
 import unittest
 
 import numpy as np
+import pandas as pd
 try:
     import torch
 except ModuleNotFoundError as exc:
@@ -24,6 +25,7 @@ from v2.contracts import ContractError, RunPaths
 from v2.h1.data import prepare_data
 from v2.h1.trainer import TrainConfig, fit, masked_loss, restore_model
 from v2.h2.analyze import _align_mapping
+from v2.h2.station_analysis import balanced_embedding, functional_reference
 from v2.h2.graphs import SUPPORT_COUNT, AdaptiveGraph, FixedODGraph, bidirectional_supports
 from v2.h2.models import GraphWaveNet
 from v2.h2.run import persist_graph_artifacts
@@ -153,6 +155,25 @@ class H2Tests(unittest.TestCase):
                          list(reversed(mapping["physical_station_id"].tolist())))
         with self.assertRaisesRegex(ContractError, "station order"):
             _align_mapping(mapping, (reverse_order[0], reverse_order[0]))
+
+    def test_functional_reference_splits_sender_aliases_and_masks_missing_profiles(self):
+        hours = np.arange(24, dtype="float64")
+        block = np.stack((hours, hours ** 2, -hours))
+        profiles = pd.DataFrame(np.concatenate((block, block), axis=1), index=["A", "B", "C"],
+                                columns=[f"{d}_h{h:02d}" for d in ("in", "out") for h in range(24)])
+        matrix, eligible = functional_reference(profiles, pd.Series(["A", "A", "B", "C", None]), 1)
+        self.assertFalse(eligible[0, 1])
+        self.assertFalse(eligible[4].any())
+        self.assertFalse(matrix[3:].any())
+        self.assertGreater(matrix[2, 0], 0)
+        self.assertAlmostEqual(matrix[2, 0], matrix[2, 1])
+        self.assertAlmostEqual(matrix[2, 0] + matrix[2, 1], matrix[0, 2])
+
+    def test_balanced_embedding_reconstructs_both_roles(self):
+        left = np.array([[1., 2.], [3., 2.], [4., 1.]])
+        right = np.array([[2., 3., 4.], [-1., 5., 1.]])
+        embedding = balanced_embedding(left @ right, rank=2)
+        np.testing.assert_allclose(embedding[:, :2] @ embedding[:, 2:].T, left @ right, atol=1e-12)
 
 
 if __name__ == "__main__":

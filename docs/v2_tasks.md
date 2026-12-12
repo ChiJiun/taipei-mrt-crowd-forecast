@@ -139,18 +139,27 @@
 
 ## 4. H2：Graph WaveNet（#18）
 
-> F 已合併，等 H1.1–H1.4 的共用介面穩定再接入。沿用 H1 的視窗、站序、方向遮罩、seed 和 8 月評分口徑。
+沿用 H1 的視窗、站序、方向遮罩、seed 和 8 月評分口徑。正式 run 為 `h2-validation-r1`，訓練版本 `61a267f`，兩組共用 `past_only / entries_only` 與 266,952 筆 8 月評分樣本。
 
-- [ ] H6 〔必做〕Graph WaveNet 固定 OD（3 seed）
-- [ ] H7 〔必做〕Graph WaveNet Adaptive（3 seed）
-- [ ] H8 〔選做〕固定 OD + Adaptive（3 seed）
-- [ ] H2.1 保存各 seed 的 adaptive adjacency；跨 seed 矩陣相關、top-k Jaccard；與 OD／Physical 比較（規劃 §6.5）
-- [ ] H2.2 〔建議做〕H2-a：Adaptive 圖 vs. 功能相似圖、K-means 同群矩陣（文獻 [91]）
-- [ ] H2.3 〔建議做〕H2-b：Adaptive embedding 視覺化與 ARI／NMI（逐 seed 計算後報均值與範圍）
+- [x] H6 〔必做〕Graph WaveNet 固定 OD（3 seed）
+- [x] H7 〔必做〕Graph WaveNet Adaptive（3 seed）
+- [ ] H8 〔選做〕固定 OD + Adaptive（3 seed，留待單 GPU 排程）
+- [x] H2.1 保存各 seed 的 adaptive adjacency；跨 seed 矩陣相關、top-k Jaccard；與 OD／Physical 比較（規劃 §6.5）
+- [x] H2.2 H2-a：以截至 7/31 的平日進出站剖面建構功能相似參照，並比較 K-means 同群矩陣。功能圖的 H2 定義與 G6a 是否一致，留待 G 的定義確認。
+- [x] H2.3 H2-b：三個 seed 各自從最佳 checkpoint 取 embedding，以 t-SNE 呈現並保存 ARI／NMI。
 - [ ] H2.4 解讀段落：可學習 embedding 的效果 vs. 跨站傳播，與 Identity（H2）差距並列（文獻 [26][74]）
 
+8 月 macro MAE（seed 平均 ± 樣本標準差）為 H6 **95.06 ± 0.55**、H7 **83.97 ± 1.87**。H7 的跨 seed Top-8 邊重疊平均 **22.5%**。H7 與功能相似參照的非對角 Pearson 平均 **−0.027**，Top-8 Jaccard **0.024**。在 108 個獨立 K-means 單位上，用 checkpoint 的接收與發送角色分解出的 embedding 進行分群後，ARI 平均 **0.284**（0.223–0.385），NMI 平均 **0.391**（0.354–0.459）。Embedding 有部分站型訊息，使用它算出的邊與功能參照仍只有很弱的對應。H7 的節點 embedding 增加 2,440 個參數。若 J 並列 STGCN Identity，應把它當成跨架構對照，同一架構內仍需額外控制組才能估計可學習 embedding 與跨站傳播各自的效果。
+
+H2 交接給 J 的 `results/v2/validation/h2-validation-r1-summary/j_handoff.json` 記錄 6 組最佳 checkpoint、設定、輸入、站序與圖檔雜湊。同目錄含逐 seed 成績、圖比較與 embedding 圖。正式輸出由 Git 忽略，移交時須帶上所有 `h2-validation-r1-*` 目錄。交接清單屬 8 月驗證，最終鎖定的 cohort、指標、門檻與清單由 J 建立。
+
+~~~powershell
+$env:PYTHONPATH = 'src'
+python -B -m v2.h2.analyze --run-id h2-validation-r1 --top-k 8
+~~~
+
 ### H2 驗收
-- [ ] H2✓ 固定／Adaptive 對照齊全、跨 seed 圖分析保存、不挑單張圖（規劃 §6.5）
+- [x] H2✓ 固定／Adaptive 三 seed 對照齊全，跨 seed 圖分析與三張 embedding 投影均已保存（規劃 §6.5）
 
 ---
 
