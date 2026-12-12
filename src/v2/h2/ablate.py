@@ -15,13 +15,14 @@ from torch.utils.data import DataLoader
 from ..contracts import ContractError, RunPaths
 from ..evaluation import EVALUATION_KEY, score_regression
 from ..h1.data import ExternalFeatures, prepare_data, validation_predictions
-from ..h1.trainer import SEEDS, _predict, restore_model
+from ..h1.trainer import SEEDS, _predict
 from ..io import load_panel_for_stage
 from ..mapping import load_mapping
 from .analyze import _load_run, _run_directory
 from .graphs import FixedODGraph
 from .models import GraphWaveNet
-from .run import ROOT, _sha
+from .reporting import matches_input_sha256, write_mae_tables
+from .run import ROOT, _sha, restore_h2_checkpoint
 
 
 def main() -> None:
@@ -36,7 +37,6 @@ def main() -> None:
         "mapping": ROOT / "data/processed/v2/station_mapping.csv",
         "calendar": ROOT / "data/external/calendar.csv",
     }
-    hashes = {name: _sha(path) for name, path in paths.items()}
     reference_path = _run_directory(args.run_id, "H7", SEEDS[0]) / "run.json"
     reference = json.loads(reference_path.read_text(encoding="utf-8"))
     order = tuple(reference["station_order"])
@@ -48,8 +48,10 @@ def main() -> None:
                       "decoder_columns"):
             if run[field] != reference[field]:
                 raise ContractError(f"ablation runs disagree on {field}")
-        if any(run["file_sha256"][name] != digest for name, digest in hashes.items()):
-            raise ContractError("ablation inputs differ from the validation runs")
+        if run["file_sha256"] != reference["file_sha256"]:
+            raise ContractError("ablation runs disagree on input fingerprints")
+    if any(not matches_input_sha256(path, reference["file_sha256"][name]) for name, path in paths.items()):
+        raise ContractError("ablation inputs differ from the validation runs")
 
     torch.set_num_threads(2)
     panel = load_panel_for_stage(paths["panel"], "validation")
@@ -59,9 +61,13 @@ def main() -> None:
         od_information_mode=reference["od_information_mode"],
         external_features=ExternalFeatures(**reference["external_features"]),
     )
-    cohort_hash = hashlib.sha256(data.cohort[EVALUATION_KEY].to_csv(index=False).encode()).hexdigest()
-    if cohort_hash != reference["cohort_sha256"] or data.station_order != order:
-        raise ContractError("ablation did not reconstruct the saved August cohort and station order")
+    cohort_hash = reference["cohort_sha256"]
+    cohort_keys = data.cohort[EVALUATION_KEY]
+    hashes = {hashlib.sha256(cohort_keys.to_csv(index=False, lineterminator=eol).encode()).hexdigest()
+              for eol in ("\n", "\r\n")}
+    if (cohort_hash not in hashes or data.station_order != order
+            or list(data.decoder_columns) != reference["decoder_columns"]):
+        raise ContractError("ablation did not reconstruct the saved August cohort or model axes")
     loader = DataLoader(data.validation.tensors, batch_size=reference["train_config"]["batch_size"])
     device = torch.device("cpu")
     rows = []
@@ -73,9 +79,7 @@ def main() -> None:
             diffusion_order=config["diffusion_order"], embedding_dim=config["adaptive_embedding_dim"],
             dropout=config["dropout"],
         )
-        checkpoint = restore_model(_run_directory(args.run_id, "H7", seed) / "best.pt", model)
-        if checkpoint["signature"] != run["run_signature"]:
-            raise ContractError("H7 checkpoint signature differs from the validation run")
+        restore_h2_checkpoint(_run_directory(args.run_id, "H7", seed) / "best.pt", model, run)
         interventions = {
             "learned": None,
             "identity": torch.eye(len(order), dtype=torch.float32),
@@ -93,17 +97,14 @@ def main() -> None:
             macro_mae = float(scores["mae"].mean())
             if name == "learned" and not np.isclose(macro_mae, run["val_macro_mae"], atol=0.001, rtol=0):
                 raise ContractError(f"CPU replay differs from saved H7 validation MAE for seed {seed}")
-            macro = pd.DataFrame({"seed": [seed], "graph": [name], "horizon": [0],
-                                  "direction": ["macro"], "mae": [macro_mae], "n": [len(data.cohort)]})
-            rows.extend((scores, macro))
+            rows.append(scores)
             print(f"H7 seed={seed} graph={name} macro MAE={macro_mae:.3f}", flush=True)
 
     summary = RunPaths(ROOT, "validation", f"{args.run_id}-summary").directory()
-    results = pd.concat(rows, ignore_index=True)
-    results.to_csv(summary / "frozen_h7_ablation.csv", index=False)
-    results.groupby(["graph", "horizon", "direction"])["mae"].agg(
-        mean="mean", sd="std", seeds="count"
-    ).to_csv(summary / "frozen_h7_ablation_summary.csv")
+    write_mae_tables(summary, pd.concat(rows, ignore_index=True), group="graph",
+                     task_file="frozen_h7_ablation.csv",
+                     task_summary="frozen_h7_ablation_summary.csv",
+                     macro_prefix="frozen_h7_ablation_macro")
     metadata = {
         "run_id": args.run_id, "split": "validation", "cohort_sha256": cohort_hash,
         "ablation_source_sha256": _sha(Path(__file__)), "training_git_sha": reference["git_sha"],

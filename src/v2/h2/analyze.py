@@ -15,6 +15,7 @@ from ..contracts import ContractError, RunPaths
 from ..graphs import physical_adjacency, validate_adjacency
 from ..mapping import load_mapping
 from ..h1.trainer import SEEDS
+from .reporting import matches_input_sha256
 from .run import ROOT, _sha
 from .station_analysis import (PERPLEXITY, RANDOM_STATE, checkpoint_embedding, evaluate_embeddings,
                                functional_reference, plot_embeddings)
@@ -98,7 +99,7 @@ def compare(left, right, eligible, k):
 
 def _handoff(prefix, first_run, runs):
     settings = ROOT / "configs/v2/h2.json"
-    if _sha(settings) != first_run["settings_file_sha256"]:
+    if not matches_input_sha256(settings, first_run["settings_file_sha256"]):
         raise ContractError("H2 settings file differs from the validation runs")
     artifacts = []
     for (model, seed), (_, run, adjacency_hash) in runs.items():
@@ -151,7 +152,7 @@ def main():
         first = runs["H6", SEEDS[0]][1][field]
         if any(run[field] != first for _, run, _ in runs.values()):
             raise ContractError(f"formal graph runs disagree on {field}")
-    if runs["H6", SEEDS[0]][1]["file_sha256"]["mapping"] != files["station_mapping"]:
+    if not matches_input_sha256(mapping_path, first_run["file_sha256"]["mapping"]):
         raise ContractError("analysis uses a different station mapping from training")
     od = runs["H6", SEEDS[0]][0]
     if any(not np.array_equal(runs["H6", seed][0], od) for seed in SEEDS):

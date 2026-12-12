@@ -56,7 +56,8 @@ def balanced_embedding(logits: np.ndarray, rank: int) -> np.ndarray:
 def checkpoint_embedding(path: Path, run: dict, adjacency: np.ndarray) -> np.ndarray:
     state = torch.load(path, map_location="cpu", weights_only=True)
     if (state["checkpoint_version"] != CHECKPOINT_VERSION or state["signature"] != run["run_signature"]
-            or state["definition"]["station_order"] != run["station_order"]):
+            or state["definition"]["station_order"] != run["station_order"]
+            or state["definition"]["decoder_columns"] != run["decoder_columns"]):
         raise ContractError(f"unexpected H7 checkpoint metadata in {path}")
     source, target = state["model"]["graph.source"], state["model"]["graph.target"]
     rank = run["model_config"]["adaptive_embedding_dim"]

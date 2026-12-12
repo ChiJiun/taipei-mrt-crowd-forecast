@@ -143,7 +143,7 @@
 
 - [x] H6 〔必做〕Graph WaveNet 固定 OD（3 seed）
 - [x] H7 〔必做〕Graph WaveNet Adaptive（3 seed）
-- [ ] H8 〔選做〕固定 OD + Adaptive（3 seed，留待單 GPU 排程）
+- [ ] H8 〔選做〕固定 OD + Adaptive（3 seed，留待單 GPU 排程）。混合圖需要擴充 support 組合；若增加 support，投影層的參數量也會增加，比較時須另報。
 - [x] H2.1 保存各 seed 的 adaptive adjacency；跨 seed 矩陣相關、top-k Jaccard；與 OD／Physical 比較（規劃 §6.5）
 - [x] H2.2 H2-a：以截至 7/31 的平日進出站剖面建構功能相似參照，並比較 K-means 同群矩陣。功能圖的 H2 定義與 G6a 是否一致，留待 G 的定義確認。
 - [x] H2.3 H2-b：三個 seed 各自從最佳 checkpoint 取 embedding，以 t-SNE 呈現並保存 ARI／NMI。
@@ -153,16 +153,22 @@
 
 凍結三個 H7 checkpoint 後，只在推論時換圖。相同 8 月 cohort 的 macro MAE 為學習圖 **83.97 ± 1.87**、換成 Identity **576.88 ± 85.77**、換成 H6 固定 OD **572.90 ± 75.94**。這項消融反映已訓練 H7 對換圖的敏感度。替代圖與模型權重、BatchNorm 統計都沒有重新配適，因此其分數不能代替各圖重訓的結果。
 
-H2 交接給 J 的 `results/v2/validation/h2-validation-r1-summary/j_handoff.json` 記錄 6 組最佳 checkpoint、設定、輸入、站序與圖檔雜湊。同目錄含逐 seed 成績、圖比較與 embedding 圖。正式輸出由 Git 忽略，移交時須帶上所有 `h2-validation-r1-*` 目錄。交接清單屬 8 月驗證，最終鎖定的 cohort、指標、門檻與清單由 J 建立。
+H7 對學習鄰接矩陣取正向與轉置後列正規化的反向 support，藉此和 H6 維持相同的兩個 support。原版 Graph WaveNet 的 adaptive 圖只佔一個 support（[Wu et al., 2019，式 6–7](https://ijcai.org/proceedings/2019/0264.pdf#page=3)）。H6 的正向固定圖沿用 H1，連通節點自環權重為 0.5。反向列正規化後自環權重會變動。兩組卷積另外都保留零階 identity 項。感受野 31 小時，其中最近 24 小時是實際輸入，其餘由左側零補齊。
+
+H2-b 的 SVD 使用 ReLU 前 logits，保留了建圖時被截平的負值差異。ARI／NMI 描述 embedding 的站型資訊。這三組 H7 跨 seed 比較的 Top-8 邊界同分列均為 0。
+
+J 可從 [交接清單](../results/v2/validation/h2-validation-r1-summary/j_handoff.json) 核對 6 組最佳 checkpoint、設定、輸入、站序與圖檔雜湊。[分任務成績](../results/v2/validation/h2-validation-r1-summary/mae_summary.csv)、[macro MAE](../results/v2/validation/h2-validation-r1-summary/macro_summary.csv)、[圖比較](../results/v2/validation/h2-validation-r1-summary/graph_comparisons.csv) 與 [embedding 圖](../results/v2/validation/h2-validation-r1-summary/embedding_tsne.png) 隨版本納入。逐筆預測與用來續訓的 `last.pt` 保存在原 worktree。H2 的 8 月 cohort SHA-256 為 `6223afb2122d90bc4354877b64adcd1ba4bccde8ec2417e68d7c79271fbf49d1`，跨架構並列前由 J 核對 H1 與 G0 的完整鍵雜湊，再建立最終 9 月鎖定清單。
 
 ~~~powershell
 $env:PYTHONPATH = 'src'
+# Use a new run ID to train from scratch without overwriting the frozen run.
+python -B -m v2.h2.run --device cuda --run-id h2-validation-r2
 python -B -m v2.h2.analyze --run-id h2-validation-r1 --top-k 8
 python -B -m v2.h2.ablate --run-id h2-validation-r1
 ~~~
 
 ### H2 驗收
-- [x] H2✓ 固定／Adaptive 三 seed 對照齊全，跨 seed 圖分析與三張 embedding 投影均已保存（規劃 §6.5）
+- [x] H2✓ 固定／Adaptive 三 seed 對照齊全，跨 seed 圖分析與三張 embedding 投影均已保存（規劃 §6.5）。H2.4 的 STGCN Identity 並列交由 J 報告。
 
 ---
 

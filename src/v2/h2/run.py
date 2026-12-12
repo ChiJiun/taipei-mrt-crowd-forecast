@@ -24,6 +24,7 @@ from ..h1.graphs import build_support
 from ..h1.trainer import SEEDS, TrainConfig, fit, restore_model
 from .graphs import SUPPORT_COUNT, adjacency_numpy, bidirectional_supports
 from .models import GraphWaveNet
+from .reporting import write_mae_tables
 
 ROOT = Path(__file__).resolve().parents[3]
 GRAPHS = {"H6": "od_bidirectional", "H7": "adaptive_bidirectional"}
@@ -32,6 +33,15 @@ GRAPHS = {"H6": "od_bidirectional", "H7": "adaptive_bidirectional"}
 def _sha(path: Path) -> str:
     with path.open("rb") as source:
         return hashlib.file_digest(source, "sha256").hexdigest()
+
+
+def restore_h2_checkpoint(path: Path, model: GraphWaveNet, run: dict) -> dict:
+    checkpoint = restore_model(path, model)
+    fields = ("station_order", "decoder_columns")
+    if (checkpoint["signature"] != run["run_signature"]
+            or any(checkpoint["definition"][field] != run[field] for field in fields)):
+        raise ContractError(f"H2 checkpoint signature or feature axes differ from the run: {path}")
+    return checkpoint
 
 
 def persist_graph_artifacts(directory: Path, model: GraphWaveNet, *, model_id: str, seed: int,
@@ -87,6 +97,7 @@ def main() -> None:
         parser.error("CUDA unavailable for this PyTorch installation")
 
     torch.set_num_threads(2)
+    torch.backends.cudnn.benchmark = False
     config_path = ROOT / "configs/v2/h2.json"
     config = json.loads(config_path.read_text(encoding="utf-8"))
     try:
@@ -146,6 +157,10 @@ def main() -> None:
                                   "construction": "softmax(relu(source_embedding @ target_embedding))",
                                   "training_window_end": str(TRAIN_END),
                               }))
+        graph_audit["reverse_support"] = "transpose the forward support and renormalize by receiver row"
+        graph_audit["zero_hop_term"] = "identity is concatenated in addition to each support's self edges"
+        if model_id == "H6":
+            graph_audit["reverse_self_weight"] = "varies because the transpose is row-renormalized"
 
         def factory() -> GraphWaveNet:
             return GraphWaveNet(
@@ -171,10 +186,12 @@ def main() -> None:
                     "adaptive_embedding_dim": config["adaptive_embedding_dim"],
                     "dropout": config["dropout"], "od_top_k": config["od_top_k"],
                     "support_count": SUPPORT_COUNT, "graph_audit": graph_audit,
+                    "dilations": list(GraphWaveNet.DILATIONS), "temporal_kernel_size": 2,
                     "controlled_comparison": (
                         "H6/H7 share data, station order, information policy, temporal blocks, "
                         "diffusion order, head, loss and validation selection; graph source differs, "
-                        "and H7 adds only adaptive node-embedding parameters"
+                        "and H7 adds only adaptive node-embedding parameters. On CPU these extra "
+                        "initialization draws can offset the later dropout RNG sequence."
                     ),
                     "fixed_seed_adjacency_sha256": (
                         hashlib.sha256(fixed.tobytes()).hexdigest() if fixed is not None else None
@@ -182,31 +199,33 @@ def main() -> None:
                 },
                 "python": platform.python_version(), "numpy": np.__version__,
                 "cpu_threads": torch.get_num_threads(),
+                "cudnn_benchmark": torch.backends.cudnn.benchmark,
             }
+            resuming = args.resume and directory.exists()
+            if resuming and not (directory / "last.pt").is_file():
+                raise ContractError(f"{directory} has no last.pt to resume; choose a new --run-id")
             summary = fit(
                 factory, data, settings, model_id=model_id, graph=GRAPHS[model_id], seed=seed,
                 device=args.device, output=directory, run_metadata=metadata,
-                max_train_batches=args.max_train_batches, resume=args.resume and directory.exists(),
+                max_train_batches=args.max_train_batches, resume=resuming,
             )
             fitted = factory()
-            restore_model(directory / "best.pt", fitted)
+            restore_h2_checkpoint(directory / "best.pt", fitted, summary)
             persist_graph_artifacts(
                 directory, fitted, model_id=model_id, seed=seed,
                 station_order=data.station_order, parameter_count=summary["parameter_count"],
                 run_signature=summary["run_signature"],
             )
             print(f"{directory}  best={summary['val_macro_mae']:.3f}", flush=True)
-            scores = pd.read_csv(directory / "scores.csv")
-            macro = pd.DataFrame({"model_id": [model_id], "seed": [seed], "horizon": [0],
-                                  "direction": ["macro"], "mae": [summary["val_macro_mae"]]})
-            all_scores.extend([scores, macro])
+            summary["artifact_path"] = (directory / "best.pt").relative_to(ROOT).as_posix()
+            (directory / "run.json").write_text(
+                json.dumps(summary, ensure_ascii=False, indent=2) + "\n", encoding="utf-8"
+            )
+            all_scores.append(pd.read_csv(directory / "scores.csv"))
 
     aggregate = RunPaths(ROOT, stage, f"{args.run_id}-summary").directory()
     aggregate.mkdir(parents=True, exist_ok=args.resume)
-    combined = pd.concat(all_scores, ignore_index=True)
-    combined.to_csv(aggregate / "per_seed.csv", index=False)
-    combined.groupby(["model_id", "horizon", "direction"])["mae"].agg(
-        mean="mean", sd="std", seeds="count").to_csv(aggregate / "mae_summary.csv")
+    write_mae_tables(aggregate, pd.concat(all_scores, ignore_index=True), group="model_id")
 
 
 if __name__ == "__main__":

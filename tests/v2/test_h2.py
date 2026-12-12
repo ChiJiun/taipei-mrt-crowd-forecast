@@ -1,6 +1,7 @@
 """H6/H7 Graph WaveNet CPU, graph, mask and checkpoint regression tests."""
 from __future__ import annotations
 
+import hashlib
 import json
 from pathlib import Path
 import sys
@@ -28,7 +29,8 @@ from v2.h2.analyze import _align_mapping
 from v2.h2.station_analysis import balanced_embedding, functional_reference
 from v2.h2.graphs import SUPPORT_COUNT, AdaptiveGraph, FixedODGraph, bidirectional_supports
 from v2.h2.models import GraphWaveNet
-from v2.h2.run import persist_graph_artifacts
+from v2.h2.reporting import matches_input_sha256, write_mae_tables
+from v2.h2.run import persist_graph_artifacts, restore_h2_checkpoint
 
 
 class H2Tests(unittest.TestCase):
@@ -123,6 +125,10 @@ class H2Tests(unittest.TestCase):
                     )
                     restored = factory()
                     checkpoint = restore_model(output / "best.pt", restored)
+                    restore_h2_checkpoint(output / "best.pt", restored, summary)
+                    wrong = {**summary, "decoder_columns": list(reversed(summary["decoder_columns"]))}
+                    with self.assertRaisesRegex(ContractError, "feature axes"):
+                        restore_h2_checkpoint(output / "best.pt", restored, wrong)
                     for name, value in restored.state_dict().items():
                         torch.testing.assert_close(value, checkpoint["model"][name], atol=0, rtol=0)
                     audit = persist_graph_artifacts(
@@ -174,6 +180,28 @@ class H2Tests(unittest.TestCase):
         right = np.array([[2., 3., 4.], [-1., 5., 1.]])
         embedding = balanced_embedding(left @ right, rank=2)
         np.testing.assert_allclose(embedding[:, :2] @ embedding[:, 2:].T, left @ right, atol=1e-12)
+
+    def test_report_keeps_macro_out_of_task_horizons(self):
+        scores = pd.DataFrame({
+            "model_id": ["H7"] * 4, "seed": [42] * 4, "horizon": [1, 1, 2, 2],
+            "direction": ["entries", "exits"] * 2, "mae": [10., 20., 30., 40.],
+        })
+        with tempfile.TemporaryDirectory() as temporary:
+            directory = Path(temporary)
+            write_mae_tables(directory, scores, group="model_id")
+            self.assertEqual(set(pd.read_csv(directory / "mae_summary.csv")["horizon"]), {1, 2})
+            self.assertEqual(pd.read_csv(directory / "macro_summary.csv")["mean"].item(), 25.)
+            with self.assertRaisesRegex(ContractError, "four tasks"):
+                write_mae_tables(directory, scores.iloc[:3], group="model_id")
+
+    def test_csv_checkout_line_endings_preserve_input_hash_verification(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            path = Path(temporary) / "fixture.csv"
+            path.write_bytes(b"station\nA\n")
+            windows_hash = hashlib.sha256(b"station\r\nA\r\n").hexdigest()
+            self.assertTrue(matches_input_sha256(path, windows_hash))
+            path.write_bytes(b"station\nB\n")
+            self.assertFalse(matches_input_sha256(path, windows_hash))
 
 
 if __name__ == "__main__":
