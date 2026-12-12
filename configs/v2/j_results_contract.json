@@ -1,0 +1,169 @@
+{
+  "contract_version": "v2-J-preflight-1",
+  "locked": false,
+  "purpose": "Schema and required-comparison contract only; this file never unlocks the September test split.",
+  "upstream_contract_version": "v2-F-3",
+  "fit_cutoff": "2026-07-31 23:00:00",
+  "validation_split": "2026-08",
+  "test_split": "2026-09 (sealed until J creates results/v2/locked_manifest.json on or after the planned 2026-12-18 freeze)",
+  "information_scope": {
+    "main_information_mode": "past_only",
+    "main_od_information_mode": "entries_only",
+    "service_hour_rule": "target hour excludes 01-05 and retains 00 (PR #27)",
+    "prediction_time_note": "origin_ts is the completed observation hour; target_ts = origin_ts + horizon",
+    "entries_note": "entry-hour gate volume",
+    "exits_note": "destination trips indexed by entry hour, not physical exit-time flow"
+  },
+  "station_views": [
+    {
+      "view": "v1_compatible",
+      "units": 122,
+      "definition": "Original panel station names and historical v1 metric convention",
+      "reporting_rule": "Comparison-only; do not mix with v2 masked numbers without an explicit scope column"
+    },
+    {
+      "view": "v2_masked",
+      "units": 122,
+      "definition": "Original panel names with the fixed valid-direction mask",
+      "reporting_rule": "Primary fair model comparison"
+    },
+    {
+      "view": "physical",
+      "units": 118,
+      "definition": "Verified physical network nodes derived from the authoritative mapping",
+      "reporting_rule": "Supplementary analysis and dashboard view"
+    },
+    {
+      "view": "station_type_cluster_subset",
+      "units": 108,
+      "definition": "Units admitted to the existing five-cluster K-means analysis",
+      "reporting_rule": "Station-type subgroup only; it is not the network-node count"
+    }
+  ],
+  "prediction_columns": [
+    "station_id",
+    "origin_ts",
+    "target_ts",
+    "horizon",
+    "direction",
+    "y_true",
+    "y_pred",
+    "valid_mask",
+    "model_id",
+    "seed",
+    "split",
+    "information_mode",
+    "od_information_mode",
+    "panel_version"
+  ],
+  "score_columns": [
+    "workflow",
+    "architecture",
+    "model_id",
+    "graph",
+    "seed",
+    "station_view",
+    "horizon",
+    "direction",
+    "n",
+    "mae",
+    "rmse",
+    "wape",
+    "mase",
+    "sample_ci_low",
+    "sample_ci_high",
+    "information_mode",
+    "od_information_mode",
+    "contract_version",
+    "data_version",
+    "fit_cutoff",
+    "git_sha",
+    "artifact_sha256",
+    "config_sha256",
+    "cohort_key_sha256"
+  ],
+  "model_registry": [
+    {"workflow": "G", "model_id": "G0a", "architecture": "LightGBM", "graph": "none", "role": "legacy two-class-effective day-type control"},
+    {"workflow": "G", "model_id": "G0b", "architecture": "LightGBM", "graph": "none", "role": "corrected three-class day-type baseline"},
+    {"workflow": "H1", "model_id": "H0", "architecture": "GRU", "graph": "none", "role": "deep temporal baseline"},
+    {"workflow": "H1", "model_id": "H1", "architecture": "TCN", "graph": "none", "role": "deep temporal baseline"},
+    {"workflow": "H1", "model_id": "H2", "architecture": "STGCN", "graph": "identity", "role": "STGCN Identity control; not the H2 workflow"},
+    {"workflow": "H1", "model_id": "H3", "architecture": "STGCN", "graph": "physical", "role": "STGCN physical graph"},
+    {"workflow": "H1", "model_id": "H4", "architecture": "STGCN", "graph": "od", "role": "STGCN OD graph"},
+    {"workflow": "H2", "model_id": "H6", "architecture": "Graph WaveNet", "graph": "od_bidirectional", "role": "Graph WaveNet fixed-OD control"},
+    {"workflow": "H2", "model_id": "H7", "architecture": "Graph WaveNet", "graph": "adaptive_bidirectional", "role": "Graph WaveNet adaptive graph"}
+  ],
+  "required_validation_handoffs": {
+    "G": {
+      "required_comparisons": ["history-only", "G0a", "G0b", "G1", "G2", "G3", "G4", "G5"],
+      "currently_verified": ["history-only", "G0a", "G0b"],
+      "pending": ["G1", "G2", "G3", "G4", "G5", "validation-selected G7 or an explicit no-combination decision"]
+    },
+    "H1": {
+      "required_comparisons": ["H0 GRU", "H1 TCN", "H2 STGCN Identity", "H3 STGCN Physical", "H4 STGCN OD"],
+      "seeds": [42, 123, 2026],
+      "pending": ["all formal three-seed handoff metadata and checkpoints"]
+    },
+    "H2": {
+      "required_comparisons": ["H6 Graph WaveNet fixed OD", "H7 Graph WaveNet Adaptive"],
+      "seeds": [42, 123, 2026],
+      "currently_verified": ["six committed best.pt checkpoints and j_handoff.json"]
+    },
+    "I": {
+      "pending": ["Issue #36 v2 ingestion contract and offline acceptance evidence"]
+    }
+  },
+  "report_tables": [
+    {
+      "table_id": "scope_registry",
+      "required_fields": ["station_view", "unit_count", "direction_mask", "period", "information_mode", "od_information_mode", "source_version", "limitations"]
+    },
+    {
+      "table_id": "main_regression",
+      "required_fields": ["workflow", "architecture", "model_id", "graph", "station_view", "horizon", "direction", "n", "seed_mean_mae", "seed_sd_mae", "wape", "mase", "sample_ci", "information_mode", "od_information_mode"]
+    },
+    {
+      "table_id": "g_ablation",
+      "required_fields": ["comparison", "feature_or_target_change", "horizon", "direction", "n", "mae", "paired_delta_mae", "paired_ci", "selection_status", "negative_or_null_result"]
+    },
+    {
+      "table_id": "graph_controls",
+      "required_fields": ["workflow", "architecture", "model_id", "graph", "seed", "support_definition", "parameter_count", "mae", "checkpoint_sha256", "config_sha256"]
+    },
+    {
+      "table_id": "alerts_and_events",
+      "required_fields": ["method", "subset", "candidate_negative_definition", "threshold_source", "ap", "precision", "recall", "f1", "alerts_per_network_day", "cost_ratio", "limitations"]
+    },
+    {
+      "table_id": "link_load",
+      "required_fields": ["input_entry_type", "fixed_assignment_version", "estimated_load_metric", "station_view", "period", "source", "limitations"],
+      "required_wording": "Estimated link load from actual or predicted station entries under a fixed assignment; not observed section load or station-transfer load accuracy."
+    },
+    {
+      "table_id": "negative_results_and_omissions",
+      "required_fields": ["experiment", "status", "result_or_reason", "decision_timing", "impact_on_claims", "source"]
+    }
+  ],
+  "lock_manifest_required_fields": [
+    "locked",
+    "locked_at",
+    "git_sha",
+    "panel_sha256",
+    "cohort_sha256",
+    "cohort_key_sha256",
+    "cohort_key_serialization",
+    "evaluation_config_sha256",
+    "output_schema_sha256",
+    "runs",
+    "alert_thresholds",
+    "required_comparisons",
+    "information_scope"
+  ],
+  "prohibitions": [
+    "Do not create results/v2/locked_manifest.json during preflight.",
+    "Do not load, inspect, score, or summarize September targets during preflight.",
+    "Do not fill report or slide result cells with placeholders presented as final values.",
+    "Do not hide null or negative results.",
+    "Do not describe Link Load as measured ground-truth load accuracy."
+  ]
+}
