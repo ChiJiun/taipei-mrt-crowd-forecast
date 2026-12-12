@@ -1,0 +1,13 @@
+model_id,direction,horizon,best_iteration,actual_iterations,stopped_early,last_minus_250_earlier,best_at_cap
+G0a,entries,1,2998,3000,False,-0.0664776609930513,False
+G0a,exits,1,2978,3000,False,-0.13321766077666553,False
+G0b,entries,1,3000,3000,False,-0.0749145292496678,True
+history-only,entries,1,3000,3000,False,-0.3522919407841698,True
+G0b,exits,1,3000,3000,False,-0.1061411090470159,True
+history-only,exits,1,3000,3000,False,-0.7934142443546648,True
+G0a,entries,2,2994,3000,False,-0.10961896311094677,False
+G0a,exits,2,2940,3000,False,-0.13182434796945586,False
+G0b,entries,2,2994,3000,False,-0.038381641150806445,False
+history-only,entries,2,2994,3000,False,-0.5298653693789248,False
+G0b,exits,2,2517,2617,True,-0.10818788882467345,False
+history-only,exits,2,2995,3000,False,-0.7028746495859082,False

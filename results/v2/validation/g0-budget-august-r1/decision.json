@@ -1,0 +1,35 @@
+{
+  "historical_run_id": "g0-validation-f3-3000",
+  "extra_rounds": 500,
+  "minimum_gain_in_both_tasks_to_extend": 0.5,
+  "diagnostic": "Warm start from the two G0b h1 3000-tree checkpoints. Restarted LightGBM sampling can differ from uninterrupted fitting.",
+  "fit_cutoff": "2026-07-31 23:00:00",
+  "validation_month": "2026-08",
+  "cohort_sha256": "fb183cede51647119ac6337cf09ff45dcf31230252a0000052b86d8e4e6f9c45",
+  "other_ceiling_cases": "Both history-only h1 tasks reached best_iteration=3000. Their terminal slopes are audited in g0_tail.csv. They do not set the candidate selection budget.",
+  "tasks": [
+    {
+      "direction": "entries",
+      "horizon": 1,
+      "initial_checkpoint_sha256": "b83e0a43423a04d25b98865908471d5f5ec434ba960694fd4134d22c01c3d902",
+      "initial_mae": 56.243133774115435,
+      "best_warm_start_mae": 56.121855706047135,
+      "best_warm_start_round": 3375,
+      "evaluated_additional_rounds": 475,
+      "gain": 0.12127806806829966
+    },
+    {
+      "direction": "exits",
+      "horizon": 1,
+      "initial_checkpoint_sha256": "e6dcdb9b174216981565f99dfa45bc209359dc5c0fa1a8debfb2a7a2ae680ef5",
+      "initial_mae": 79.27011018128869,
+      "best_warm_start_mae": 79.03685728416075,
+      "best_warm_start_round": 3499,
+      "evaluated_additional_rounds": 500,
+      "gain": 0.23325289712794017
+    }
+  ],
+  "common_rounds": 3000,
+  "common_patience": 100,
+  "elapsed_seconds": 852.4339284999878
+}
