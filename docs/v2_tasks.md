@@ -139,18 +139,42 @@
 
 ## 4. H2：Graph WaveNet（#18）
 
-> F 已合併，等 H1.1–H1.4 的共用介面穩定再接入。沿用 H1 的視窗、站序、方向遮罩、seed 和 8 月評分口徑。
+沿用 H1 的視窗、站序、方向遮罩、seed 和 8 月評分口徑。正式 run 為 `h2-validation-r1`，訓練版本 `61a267f`，兩組共用 `past_only / entries_only` 與 266,952 筆 8 月評分樣本。
 
-- [ ] H6 〔必做〕Graph WaveNet 固定 OD（3 seed）
-- [ ] H7 〔必做〕Graph WaveNet Adaptive（3 seed）
-- [ ] H8 〔選做〕固定 OD + Adaptive（3 seed）
-- [ ] H2.1 保存各 seed 的 adaptive adjacency；跨 seed 矩陣相關、top-k Jaccard；與 OD／Physical 比較（規劃 §6.5）
-- [ ] H2.2 〔建議做〕H2-a：Adaptive 圖 vs. 功能相似圖、K-means 同群矩陣（文獻 [91]）
-- [ ] H2.3 〔建議做〕H2-b：Adaptive embedding 視覺化與 ARI／NMI（逐 seed 計算後報均值與範圍）
+- [x] H6 〔必做〕Graph WaveNet 固定 OD（3 seed）
+- [x] H7 〔必做〕Graph WaveNet Adaptive（3 seed）
+- [ ] H8 〔選做〕固定 OD + Adaptive（3 seed，留待單 GPU 排程）。混合圖需要擴充 support 組合；若增加 support，投影層的參數量也會增加，比較時須另報。
+- [x] H2.1 保存各 seed 的 adaptive adjacency；跨 seed 矩陣相關、top-k Jaccard；與 OD／Physical 比較（規劃 §6.5）
+- [x] H2.2 H2-a：以截至 7/31 的平日進出站剖面建構功能相似參照，並比較 K-means 同群矩陣。功能圖的 H2 定義與 G6a 是否一致，留待 G 的定義確認。
+- [x] H2.3 H2-b：三個 seed 各自從最佳 checkpoint 取 embedding，以 t-SNE 呈現並保存 ARI／NMI。
 - [ ] H2.4 解讀段落：可學習 embedding 的效果 vs. 跨站傳播，與 Identity（H2）差距並列（文獻 [26][74]）
 
+8 月 macro MAE（seed 平均 ± 樣本標準差）為 H6 **95.06 ± 0.55**、H7 **83.97 ± 1.87**。H7 的跨 seed Top-8 邊重疊平均 **22.5%**。H7 與功能相似參照的非對角 Pearson 平均 **−0.027**，Top-8 Jaccard **0.024**。在 108 個獨立 K-means 單位上，用 checkpoint 的接收與發送角色分解出的 embedding 進行分群後，ARI 平均 **0.284**（0.223–0.385），NMI 平均 **0.391**（0.354–0.459）。Embedding 有部分站型訊息，使用它算出的邊與功能參照仍只有很弱的對應。H7 的節點 embedding 增加 2,440 個參數。若 J 並列 STGCN Identity，應把它當成跨架構對照，同一架構內仍需額外控制組才能估計可學習 embedding 與跨站傳播各自的效果。
+
+凍結三個 H7 checkpoint 後，只在推論時換圖。相同 8 月 cohort 的 macro MAE 為學習圖 **83.97 ± 1.87**、換成 Identity **576.88 ± 85.77**、換成 H6 固定 OD **572.90 ± 75.94**。這項消融反映已訓練 H7 對換圖的敏感度。替代圖與模型權重、BatchNorm 統計都沒有重新配適，因此其分數不能代替各圖重訓的結果。
+
+H7 對學習鄰接矩陣取正向與轉置後列正規化的反向 support，藉此和 H6 維持相同的兩個 support。原版 Graph WaveNet 的 adaptive 圖只佔一個 support（[Wu et al., 2019，式 6–7](https://ijcai.org/proceedings/2019/0264.pdf#page=3)）。H6 的正向固定圖沿用 H1，連通節點自環權重為 0.5。反向列正規化後自環權重會變動。兩組卷積另外都保留零階 identity 項。感受野 31 小時，其中最近 24 小時是實際輸入，其餘由左側零補齊。
+
+H2-b 的 SVD 使用 ReLU 前 logits，保留了建圖時被截平的負值差異。ARI／NMI 描述 embedding 的站型資訊。這三組 H7 跨 seed 比較的 Top-8 邊界同分列均為 0。
+
+J 可從 [交接清單](../results/v2/validation/h2-validation-r1-summary/j_handoff.json) 核對 6 組最佳 checkpoint、設定、輸入、站序與圖檔雜湊。[分任務成績](../results/v2/validation/h2-validation-r1-summary/mae_summary.csv)、[macro MAE](../results/v2/validation/h2-validation-r1-summary/macro_summary.csv)、[圖比較](../results/v2/validation/h2-validation-r1-summary/graph_comparisons.csv) 與 [embedding 圖](../results/v2/validation/h2-validation-r1-summary/embedding_tsne.png) 隨版本納入。逐筆預測與用來續訓的 `last.pt` 保存在原 worktree。H2 的 8 月 cohort SHA-256 為 `6223afb2122d90bc4354877b64adcd1ba4bccde8ec2417e68d7c79271fbf49d1`，跨架構並列前由 J 核對 H1 與 G0 的完整鍵雜湊，再建立最終 9 月鎖定清單。
+
+**r1 複審交接註記**
+
+- 六組都跑滿 20 epochs，early stopping 均未觸發，最佳 epoch 落在第 16–20 個。驗證曲線後段仍有波動，8 月分數來自用同一驗證集選出的最佳 checkpoint。
+- 交接清單原始 cohort 雜湊採 Windows 的 CRLF。用同一批 266,952 個評分鍵與相同順序重序列化為 UTF-8／LF，SHA-256 為 `8a470f0926d908a622170a59885ad8b43b69c9637154b5e47ce7678ac9fb3136`。J 可先統一換行再核對跨平台結果。分析程式的 `*_source_sha256` 記錄執行當下的原始位元組，也會受 checkout 換行影響。
+- `ba567e4` 公布 r1 結果時，只將六份 `run.json` 的 `artifact_path` 轉成 repo 相對路徑。r1 訓練沿用 PyTorch 的 cuDNN benchmark 預設 `False`，當時的 metadata 未單獨記錄該旗標。
+
+~~~powershell
+$env:PYTHONPATH = 'src'
+# Use a new run ID to train from scratch without overwriting the frozen run.
+python -B -m v2.h2.run --device cuda --run-id h2-validation-r2
+python -B -m v2.h2.analyze --run-id h2-validation-r1 --top-k 8
+python -B -m v2.h2.ablate --run-id h2-validation-r1
+~~~
+
 ### H2 驗收
-- [ ] H2✓ 固定／Adaptive 對照齊全、跨 seed 圖分析保存、不挑單張圖（規劃 §6.5）
+- [x] H2✓ 固定／Adaptive 三 seed 對照齊全，跨 seed 圖分析與三張 embedding 投影均已保存（規劃 §6.5）。H2.4 的 STGCN Identity 並列交由 J 報告。
 
 ---
 
