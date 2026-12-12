@@ -7,7 +7,7 @@
 ## 前置
 
 ```bash
-uv tool install google-colab-cli      # 或 pip install google-colab-cli（僅支援 Linux / macOS）
+uv tool install 'google-colab-cli>=0.8.1'   # 已安裝者：uv tool upgrade google-colab-cli（僅支援 Linux / macOS）
 colab usage                           # 第一次會印出授權連結，貼回授權碼後完成登入
 ```
 
@@ -26,7 +26,13 @@ QUICK=1 bash colab/run_colab.sh        # 43 加 --quick（只跑 2026-09；不�
 DRIVE=1 bash colab/run_colab.sh        # 互動終端機限定：開機後先授權掛載 Drive，結果備份到 MyDrive/Colab-AI/outputs/
 ```
 
-- 不論成功或失敗，腳本結束時都會 `colab stop` 釋放機器。
+- 需要 google-colab-cli >= 0.8.1（之前的版本遠端出錯時 `colab exec` 仍回傳 0），腳本會先檢查版本；
+  每一步另外要求輸出出現成功標記才算成功。
+- 不論成功或失敗，腳本結束時都會 `colab stop` 釋放機器；停止失敗會印出警告，請用 `colab sessions` 確認。
+  `colab new --high-mem` 若逾時後改開一般機器，先前那台可能仍在伺服器端，同樣用 `colab sessions` 確認。
+- `APPLY=1` 時若 `results/`、`figures/` 有未 commit 的變更會拒絕執行；工作目錄有未 commit 的程式或資料變更時，
+  模型檔名會標記 `-dirty`。`APPLY=1` 不會更新本機 `data/interim/reg_models/`，需要時從 `colab_runs/<時間戳>/models/` 複製。
+- `DRIVE=1` 在 detached tmux 內仍視為互動終端機，`drivemount` 會等待授權最多約 10 分鐘（期間 VM 計費）。
 - Colab 會安裝 `fonts-noto-cjk`，圖表中文可正常顯示。
 - 套件版本由 `colab/constraints.txt` 固定。Colab 為 Python 3.13，與 README 的 3.11 不同，數值可能有極小差異。
 - 全部步驟約 65 分鐘（20：約 38 分鐘，42：約 11 分鐘，43 完整版：約 12 分鐘）。

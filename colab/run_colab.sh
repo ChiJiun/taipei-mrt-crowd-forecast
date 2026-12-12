@@ -19,8 +19,22 @@ export COLUMNS=${COLUMNS:-200}
 
 ROOT=$(git rev-parse --show-toplevel)
 cd "$ROOT"
+
+# 0.8.1 起 colab exec 才會把遠端例外／SystemExit 轉成非 0 結束碼（--timeout 0 不限時需 0.7.6+）
+CLI_VER=$(colab version 2>/dev/null | grep -oE '[0-9]+\.[0-9]+\.[0-9]+' | head -1 || true)
+if [[ -z "$CLI_VER" || "$(printf '%s\n' 0.8.1 "$CLI_VER" | sort -V | head -1)" != "0.8.1" ]]; then
+  echo "[colab_run] 需要 google-colab-cli >= 0.8.1（目前：${CLI_VER:-未知}），請先 uv tool upgrade google-colab-cli" >&2
+  exit 2
+fi
+if [[ "${APPLY:-0}" == "1" && -n "$(git status --porcelain -- results figures)" ]]; then
+  echo "[colab_run] results/ 或 figures/ 有未 commit 的變更，APPLY=1 覆寫後將無法用 git 還原，請先處理" >&2
+  exit 2
+fi
+
 TS=$(date +%Y%m%d-%H%M%S)
 REV=$(git rev-parse --short HEAD)
+# 打包的是工作目錄；有未 commit 的程式或資料變更時，模型檔名標記 -dirty
+if [[ -n "$(git status --porcelain -- src data requirements.txt colab)" ]]; then REV="$REV-dirty"; fi
 OUT="$ROOT/colab_runs/$TS"
 S="mrt-$TS"
 WORK=$(mktemp -d)
@@ -28,7 +42,13 @@ mkdir -p "$OUT"
 
 cleanup() {
   # 不論成功或失敗都釋放 Colab VM，避免持續扣 compute units
-  colab stop -s "$S" >/dev/null 2>&1 && echo "[colab_run] session $S 已釋放" || true
+  if [[ "${SESSION_STARTED:-0}" == "1" ]]; then
+    if colab stop -s "$S" >/dev/null 2>&1; then
+      echo "[colab_run] session $S 已釋放"
+    else
+      echo "[colab_run] 警告：colab stop -s $S 失敗，VM 可能仍在計費，請用 colab sessions 確認並手動停止" >&2
+    fi
+  fi
   rm -rf "$WORK"
 }
 trap cleanup EXIT
@@ -44,6 +64,7 @@ echo "[colab_run] commit=$REV steps=$STEPS out=$OUT"
 tar czf "$WORK/bundle.tgz" requirements.txt colab/constraints.txt src/*.py \
   data/processed data/external results/cluster_assignments.csv
 
+SESSION_STARTED=1
 colab new -s "$S" --high-mem || colab new -s "$S"
 colab upload -s "$S" "$WORK/bundle.tgz" /content/bundle.tgz
 
@@ -64,17 +85,31 @@ os.makedirs("/content/proj", exist_ok=True)
 t = time.time()
 p = subprocess.Popen(cmd, shell=True, cwd="/content/proj", stdout=subprocess.PIPE,
                      stderr=subprocess.STDOUT, text=True)
+missing_glyph = 0
 for line in p.stdout:
-    if "missing from font" in line or "fig.savefig" in line:
+    if "missing from font" in line:
+        missing_glyph += 1
+        continue
+    if "fig.savefig" in line:
         continue
     print(line, end="", flush=True)
 p.wait()
+if missing_glyph:
+    print(f"[warn] {missing_glyph} 筆 matplotlib 缺字警告（中文字型可能未生效）", flush=True)
 print(f"[exit={p.returncode} elapsed={time.time() - t:.0f}s] {cmd}", flush=True)
 if p.returncode:
     raise SystemExit(p.returncode)
+print("__COLAB_STEP_OK__", flush=True)
 PY
 
-run() { colab exec -s "$S" -f "$WORK/step.py" --timeout "${2:-0}" --env "STEP_CMD=$1"; }
+# 除了 colab exec 的結束碼，也要求輸出出現成功標記，才算該步驟成功
+run() {
+  colab exec -s "$S" -f "$WORK/step.py" --timeout "${2:-0}" --env "STEP_CMD=$1" | tee "$WORK/step.log"
+  if ! grep -q "__COLAB_STEP_OK__" "$WORK/step.log"; then
+    echo "[colab_run] 步驟失敗：$1" >&2
+    return 1
+  fi
+}
 
 # 解壓、安裝中文字型（圖表標籤用）與固定版本套件
 run "mkdir -p /content/proj && cd /content/proj && tar xzf /content/bundle.tgz && mkdir -p results figures" 300
