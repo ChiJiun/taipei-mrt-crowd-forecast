@@ -151,11 +151,14 @@
 
 8 月 macro MAE（seed 平均 ± 樣本標準差）為 H6 **95.06 ± 0.55**、H7 **83.97 ± 1.87**。H7 的跨 seed Top-8 邊重疊平均 **22.5%**。H7 與功能相似參照的非對角 Pearson 平均 **−0.027**，Top-8 Jaccard **0.024**。在 108 個獨立 K-means 單位上，用 checkpoint 的接收與發送角色分解出的 embedding 進行分群後，ARI 平均 **0.284**（0.223–0.385），NMI 平均 **0.391**（0.354–0.459）。Embedding 有部分站型訊息，使用它算出的邊與功能參照仍只有很弱的對應。H7 的節點 embedding 增加 2,440 個參數。若 J 並列 STGCN Identity，應把它當成跨架構對照，同一架構內仍需額外控制組才能估計可學習 embedding 與跨站傳播各自的效果。
 
+凍結三個 H7 checkpoint 後，只在推論時換圖。相同 8 月 cohort 的 macro MAE 為學習圖 **83.97 ± 1.87**、換成 Identity **576.88 ± 85.77**、換成 H6 固定 OD **572.90 ± 75.94**。這項消融反映已訓練 H7 對換圖的敏感度。替代圖與模型權重、BatchNorm 統計都沒有重新配適，因此其分數不能代替各圖重訓的結果。
+
 H2 交接給 J 的 `results/v2/validation/h2-validation-r1-summary/j_handoff.json` 記錄 6 組最佳 checkpoint、設定、輸入、站序與圖檔雜湊。同目錄含逐 seed 成績、圖比較與 embedding 圖。正式輸出由 Git 忽略，移交時須帶上所有 `h2-validation-r1-*` 目錄。交接清單屬 8 月驗證，最終鎖定的 cohort、指標、門檻與清單由 J 建立。
 
 ~~~powershell
 $env:PYTHONPATH = 'src'
 python -B -m v2.h2.analyze --run-id h2-validation-r1 --top-k 8
+python -B -m v2.h2.ablate --run-id h2-validation-r1
 ~~~
 
 ### H2 驗收
