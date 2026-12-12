@@ -1,0 +1,11 @@
+{
+  "baseline_run": "g0-validation-f3-3000",
+  "budget_run": "g0-budget-august-r1",
+  "spatial": {
+    "G1": ["sp_neighbor_entries_t", "sp_line_entries_t", "sp_network_entries_t"],
+    "G2": ["sp_od_expected_t", "sp_od_expected_target", "sp_od_expected_t_rel", "sp_od_expected_target_rel"]
+  },
+  "svd_total_dimensions": [8, 16],
+  "od_month_start": "202510",
+  "g5": {"train_target": "(y - hist_dt) / scale", "weight": "scale"}
+}

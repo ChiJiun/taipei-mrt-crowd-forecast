@@ -89,25 +89,30 @@ def joint_origins() -> pd.DatetimeIndex:
                          VALID_END - pd.Timedelta(hours=2), freq="h")
 
 
-def fit_task(train, validation, columns, params, rounds, patience):
+def fit_task(train, validation, columns, params, rounds, patience, *, residual=False, init_model=None):
     train = train.loc[train["valid_mask"]]
     val = validation.loc[validation["valid_mask"] & service_mask(validation)]
     if train.empty or val.empty or not np.isfinite(train["y"]).all() or not np.isfinite(val["y"]).all():
         raise ContractError("training and early-stop samples require finite valid labels")
     categorical = ["station_id"] if "station_id" in columns else []
-    dataset = lgb.Dataset(train[columns], label=train["y"] / train["scale"],
+    offset = train["hist_dt"] if residual else 0.0
+    val_offset = val["hist_dt"].to_numpy() if residual else 0.0
+    if residual and (not np.isfinite(offset).all() or not np.isfinite(val_offset).all()):
+        raise ContractError("residual fit requires a finite historical profile on valid rows")
+    dataset = lgb.Dataset(train[columns], label=(train["y"] - offset) / train["scale"],
                           weight=train["scale"], categorical_feature=categorical)
-    validation_set = lgb.Dataset(val[columns], reference=dataset, label=val["y"] / val["scale"])
+    validation_set = lgb.Dataset(val[columns], reference=dataset,
+                                 label=(val["y"] - val_offset) / val["scale"])
     scale, y = val["scale"].to_numpy(), val["y"].to_numpy()
 
     def original_mae(prediction, _dataset):
-        return "service_mae", float(np.abs(np.maximum(0, scale * prediction) - y).mean()), False
+        return "service_mae", float(np.abs(np.maximum(0, val_offset + scale * prediction) - y).mean()), False
 
     curve = {}
     callbacks = [lgb.record_evaluation(curve), lgb.log_evaluation(period=250)]
     if patience < rounds:
         callbacks.append(lgb.early_stopping(patience, first_metric_only=True, verbose=False))
-    model = lgb.train(params, dataset, num_boost_round=rounds, valid_sets=[validation_set],
+    model = lgb.train(params, dataset, num_boost_round=rounds, init_model=init_model, valid_sets=[validation_set],
                       feval=original_mae, callbacks=callbacks)
     return model, curve
 
