@@ -159,6 +159,12 @@ H2-b 的 SVD 使用 ReLU 前 logits，保留了建圖時被截平的負值差異
 
 J 可從 [交接清單](../results/v2/validation/h2-validation-r1-summary/j_handoff.json) 核對 6 組最佳 checkpoint、設定、輸入、站序與圖檔雜湊。[分任務成績](../results/v2/validation/h2-validation-r1-summary/mae_summary.csv)、[macro MAE](../results/v2/validation/h2-validation-r1-summary/macro_summary.csv)、[圖比較](../results/v2/validation/h2-validation-r1-summary/graph_comparisons.csv) 與 [embedding 圖](../results/v2/validation/h2-validation-r1-summary/embedding_tsne.png) 隨版本納入。逐筆預測與用來續訓的 `last.pt` 保存在原 worktree。H2 的 8 月 cohort SHA-256 為 `6223afb2122d90bc4354877b64adcd1ba4bccde8ec2417e68d7c79271fbf49d1`，跨架構並列前由 J 核對 H1 與 G0 的完整鍵雜湊，再建立最終 9 月鎖定清單。
 
+**r1 複審交接註記**
+
+- 六組都跑滿 20 epochs，early stopping 均未觸發，最佳 epoch 落在第 16–20 個。驗證曲線後段仍有波動，8 月分數來自用同一驗證集選出的最佳 checkpoint。
+- 交接清單原始 cohort 雜湊採 Windows 的 CRLF。用同一批 266,952 個評分鍵與相同順序重序列化為 UTF-8／LF，SHA-256 為 `8a470f0926d908a622170a59885ad8b43b69c9637154b5e47ce7678ac9fb3136`。J 可先統一換行再核對跨平台結果。分析程式的 `*_source_sha256` 記錄執行當下的原始位元組，也會受 checkout 換行影響。
+- `ba567e4` 公布 r1 結果時，只將六份 `run.json` 的 `artifact_path` 轉成 repo 相對路徑。r1 訓練沿用 PyTorch 的 cuDNN benchmark 預設 `False`，當時的 metadata 未單獨記錄該旗標。
+
 ~~~powershell
 $env:PYTHONPATH = 'src'
 # Use a new run ID to train from scratch without overwriting the frozen run.
