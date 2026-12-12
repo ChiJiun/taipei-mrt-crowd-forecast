@@ -2,6 +2,8 @@
 from __future__ import annotations
 
 import json
+import os
+from dataclasses import replace
 from pathlib import Path
 import sys
 import tempfile
@@ -28,6 +30,7 @@ from v2.h1 import trainer
 from v2.h1.data import ExternalFeatures, UNVERIFIED_ORIGIN_WEATHER, prepare_data, validation_predictions
 from v2.h1.graphs import build_support, fixed_support
 from v2.h1.models import GRU, STGCN, TCN
+from v2.h1.reporting import write_tables
 from v2.mapping import load_mapping
 from v2.od import fit_od_probabilities
 
@@ -237,11 +240,16 @@ class H1Tests(unittest.TestCase):
                 self.assertGreater(np.count_nonzero(support[i]), 1)
 
     def test_checkpoint_restores_training_and_exports_identical_predictions(self):
-        factory = lambda: GRU(self.data.feature_sizes, 4)
+        self._verify_resume("cpu", lambda: GRU(self.data.feature_sizes, 4))
+        if os.environ.get("H1_TEST_CUDA") == "1":
+            support = torch.eye(len(self.data.station_order))
+            self._verify_resume("cuda", lambda: STGCN(self.data.feature_sizes, 4, support.clone()))
+
+    def _verify_resume(self, device, factory):
         config = trainer.TrainConfig(batch_size=4, epochs=2, patience=2)
         with tempfile.TemporaryDirectory() as temporary:
             base = Path(temporary)
-            common = dict(model_id="synthetic", graph="none", seed=42, device="cpu", max_train_batches=3)
+            common = dict(model_id="synthetic", graph="none", seed=42, device=device, max_train_batches=3)
 
             def fit(run_id, **kwargs):
                 output = RunPaths(base, "quick", run_id).directory()
@@ -250,6 +258,8 @@ class H1Tests(unittest.TestCase):
                             **common, **kwargs)
                 return output
 
+            with self.assertRaisesRegex(ContractError, "no last.pt"):
+                fit("absent", resume=True)
             baseline = fit("baseline")
             save = trainer._atomic_checkpoint
 
@@ -262,12 +272,32 @@ class H1Tests(unittest.TestCase):
                 with self.assertRaises(InterruptedError):
                     fit("resumed")
             resumed = fit("resumed", resume=True)
-            first = trainer.restore_model(baseline / "last.pt", factory())
-            second = trainer.restore_model(resumed / "last.pt", factory())
+            first = trainer.restore_model(baseline / "last.pt", factory(), data=self.data)
+            second = trainer.restore_model(resumed / "last.pt", factory(), data=self.data)
             for name in first["model"]:
                 torch.testing.assert_close(first["model"][name], second["model"][name], atol=0, rtol=0)
             pd.testing.assert_frame_equal(pd.read_parquet(baseline / "predictions.parquet"),
                                           pd.read_parquet(resumed / "predictions.parquet"))
+            for key in ("station_order", "decoder_columns"):
+                reversed_axis = tuple(reversed(getattr(self.data, key)))
+                with self.subTest(device=device, key=key), self.assertRaisesRegex(ContractError, key):
+                    trainer.restore_model(baseline / "last.pt", factory(),
+                                          data=replace(self.data, **{key: reversed_axis}))
+
+    def test_handoff_tables_keep_task_and_macro_rows_separate(self):
+        task = pd.DataFrame({"model_id": "H2", "seed": 42, "horizon": [1, 1, 2, 2],
+                             "direction": ["entries", "exits"] * 2, "mae": [1., 2., 3., 4.]})
+        other = task.assign(seed=123, mae=task["mae"] + 2)
+        with tempfile.TemporaryDirectory() as temporary:
+            base = Path(temporary)
+            write_tables(base, [task, other])
+            self.assertEqual(len(pd.read_csv(base / "per_seed.csv")), 8)
+            summary = pd.read_csv(base / "macro_summary.csv").iloc[0]
+            self.assertEqual(summary["seeds"], 2)
+            self.assertAlmostEqual(summary["mean"], 3.5)
+            self.assertAlmostEqual(summary["sd"], 2 ** 0.5)
+            with self.assertRaisesRegex(ContractError, "four evaluation tasks"):
+                write_tables(base, [task.iloc[:3]])
 
 
 if __name__ == "__main__":

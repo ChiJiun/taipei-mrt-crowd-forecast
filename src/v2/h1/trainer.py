@@ -34,11 +34,13 @@ class TrainConfig:
 
 
 def seed_everything(seed: int, device: torch.device) -> None:
+    """Seed the run and set process-wide deterministic PyTorch behavior."""
     random.seed(seed)
     np.random.seed(seed)
     # Required by cuBLAS when deterministic algorithms are enabled.
     if device.type == "cuda":
         os.environ.setdefault("CUBLAS_WORKSPACE_CONFIG", ":4096:8")
+    torch.backends.cudnn.benchmark = False
     torch.manual_seed(seed)
     torch.use_deterministic_algorithms(True)
 
@@ -68,9 +70,24 @@ def _read_checkpoint(path: Path) -> dict:
     return state
 
 
-def restore_model(path: Path, model: nn.Module) -> dict:
-    """Load model weights and return the checkpoint metadata/state for handoff."""
+def _data_identity(data: DeepData) -> dict:
+    return {
+        "contract_version": CONTRACT_VERSION, "data_version": data.panel_version,
+        "information_mode": data.information_mode, "od_information_mode": data.od_information_mode,
+        "station_order": list(data.station_order), "external_features": asdict(data.external_features),
+        "valid_mask": data.valid_mask.tolist(), "decoder_columns": list(data.decoder_columns),
+        "flow_scale": data.flow_scale.record(), "decoder_scale": data.decoder_scale.record(),
+    }
+
+
+def restore_model(path: Path, model: nn.Module, *, data: DeepData | None = None) -> dict:
+    """Load model weights, optionally checking fitted input identity before applying them."""
     state = _read_checkpoint(path)
+    if data is not None:
+        definition = state["definition"]
+        for key, value in _data_identity(data).items():
+            if definition.get(key) != value:
+                raise ContractError(f"checkpoint {key} differs from the supplied H data")
     model.load_state_dict(state["model"])
     return state
 
@@ -97,6 +114,7 @@ def fit(model_factory: Callable[[], nn.Module], data: DeepData, config: TrainCon
     features, and returns standardized [B,2,N,2]. The factory is seeded here.
     The caller supplies a dedicated quick or validation directory and data/model
     provenance. Only quick runs may cap the number of training batches.
+    Resume requires the original signed run definition, including the Git SHA.
     """
     if min(config.batch_size, config.epochs, config.patience) < 1 or config.learning_rate <= 0:
         raise ContractError("invalid training or early-stopping settings")
@@ -111,6 +129,9 @@ def fit(model_factory: Callable[[], nn.Module], data: DeepData, config: TrainCon
         raise ContractError("H outputs must be in results/v2/<stage>/<run_id>")
     if max_train_batches is not None and (run_metadata["stage"] != "quick" or max_train_batches < 1):
         raise ContractError("truncated training is limited to quick runs")
+    best_path, last_path = output / "best.pt", output / "last.pt"
+    if resume and not last_path.is_file():
+        raise ContractError(f"{output} has no last.pt to resume; use a new run id")
     device = torch.device(device)
     if device.type not in {"cpu", "cuda"} or (device.type == "cuda" and not torch.cuda.is_available()):
         raise ContractError(f"device unavailable: {device}")
@@ -122,17 +143,11 @@ def fit(model_factory: Callable[[], nn.Module], data: DeepData, config: TrainCon
     validation = DataLoader(data.validation.tensors, batch_size=config.batch_size)
     static, valid_mask = data.static.to(device), data.valid_mask.to(device)
     output.mkdir(parents=True, exist_ok=resume)
-    best_path, last_path = output / "best.pt", output / "last.pt"
 
     definition = {
         **run_metadata, "model_id": model_id, "graph": graph, "seed": seed, "split": "validation",
         "horizon": list(HORIZONS), "direction": list(DIRECTIONS),
-        "fit_cutoff": str(TRAIN_END), "contract_version": CONTRACT_VERSION,
-        "data_version": data.panel_version, "information_mode": data.information_mode,
-        "od_information_mode": data.od_information_mode, "station_order": list(data.station_order),
-        "external_features": asdict(data.external_features),
-        "valid_mask": data.valid_mask.tolist(), "decoder_columns": list(data.decoder_columns),
-        "flow_scale": data.flow_scale.record(), "decoder_scale": data.decoder_scale.record(),
+        "fit_cutoff": str(TRAIN_END), **_data_identity(data),
         "train_config": asdict(config), "max_train_batches": max_train_batches, "device": str(device),
     }
     signature = _fingerprint(definition)
@@ -201,7 +216,7 @@ def fit(model_factory: Callable[[], nn.Module], data: DeepData, config: TrainCon
         print(f"{model_id} seed={seed} epoch={epoch} val_mae={mae:.3f} "
               f"epoch_seconds={row['epoch_seconds']:.2f}", flush=True)
 
-    best = restore_model(best_path, model)
+    best = restore_model(best_path, model, data=data)
     pred = validation_predictions(data, _predict(model, validation, static, device),
                                   model_id=model_id, seed=seed)
     pred.to_parquet(output / "predictions.parquet", index=False)
@@ -215,7 +230,7 @@ def fit(model_factory: Callable[[], nn.Module], data: DeepData, config: TrainCon
         "peak_cuda_allocated_bytes": max((r["peak_cuda_allocated_bytes"] or 0 for r in curve), default=0),
         "peak_cuda_reserved_bytes": max((r["peak_cuda_reserved_bytes"] or 0 for r in curve), default=0),
         "validation_origins": len(data.validation.origin_ts), "evaluation_rows": len(data.cohort),
-        "artifact_path": str(best_path), "run_signature": signature,
+        "artifact_path": best_path.relative_to(output.parents[3]).as_posix(), "run_signature": signature,
         "config_hash": _fingerprint({
             "train": asdict(config), "model": run_metadata.get("model_config", {}),
             "external_features": definition["external_features"], "decoder_columns": definition["decoder_columns"],
@@ -224,6 +239,7 @@ def fit(model_factory: Callable[[], nn.Module], data: DeepData, config: TrainCon
         "gpu": torch.cuda.get_device_name(device) if device.type == "cuda" else None,
         "gpu_total_bytes": torch.cuda.get_device_properties(device).total_memory if device.type == "cuda" else None,
         "deterministic_algorithms": torch.are_deterministic_algorithms_enabled(),
+        "cudnn_benchmark": torch.backends.cudnn.benchmark,
         "cublas_workspace_config": os.getenv("CUBLAS_WORKSPACE_CONFIG"),
     }
     with best_path.open("rb") as artifact:
