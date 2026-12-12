@@ -1,0 +1,7 @@
+# Colab 執行時固定的套件版本（與 VM 開發環境 .venv 相同），減少跨環境數值差異
+pandas==3.1.2
+pyarrow==26.0.1
+numpy==2.5.5
+scikit-learn==1.10.0
+lightgbm==4.7.0
+matplotlib==3.11.2
