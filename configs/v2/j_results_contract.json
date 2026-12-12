@@ -1,11 +1,19 @@
 {
-  "contract_version": "v2-J-preflight-1",
+  "contract_version": "v2-J-preflight-2",
   "locked": false,
-  "purpose": "Schema and required-comparison contract only; this file never unlocks the September test split.",
+  "purpose": "Executable validation/result schema only; this file never unlocks the September test split.",
   "upstream_contract_version": "v2-F-3",
   "fit_cutoff": "2026-07-31 23:00:00",
   "validation_split": "2026-08",
-  "test_split": "2026-09 (sealed until J creates results/v2/locked_manifest.json on or after the planned 2026-12-18 freeze)",
+  "test_split": "2026-09 (sealed until J creates and verifies results/v2/locked_manifest.json)",
+  "final_output_directory": "results/v2/final",
+  "test_entry_preconditions": {
+    "manifest_locked": "The manifest exists and locked is exactly true.",
+    "j_checkout_clean": "The J checkout is clean and HEAD equals manifest.git_sha.",
+    "manifest_hashes_match_artifacts": "Every declared panel, cohort-key, evaluation, output-schema, model, config, and graph hash matches the actual path before any September panel is opened.",
+    "no_prior_final_output": "results/v2/final does not exist or is empty; an existing run requires the separately documented correction/re-evaluation procedure.",
+    "fail_closed_order": "Verify every condition above before loading, inspecting, scoring, or summarizing September targets."
+  },
   "information_scope": {
     "main_information_mode": "past_only",
     "main_od_information_mode": "entries_only",
@@ -15,153 +23,75 @@
     "exits_note": "destination trips indexed by entry hour, not physical exit-time flow"
   },
   "station_views": [
-    {
-      "view": "v1_compatible",
-      "units": 122,
-      "definition": "Original panel station names and historical v1 metric convention",
-      "reporting_rule": "Comparison-only; do not mix with v2 masked numbers without an explicit scope column"
-    },
-    {
-      "view": "v2_masked",
-      "units": 122,
-      "definition": "Original panel names with the fixed valid-direction mask",
-      "reporting_rule": "Primary fair model comparison"
-    },
-    {
-      "view": "physical",
-      "units": 118,
-      "definition": "Verified physical network nodes derived from the authoritative mapping",
-      "reporting_rule": "Supplementary analysis and dashboard view"
-    },
-    {
-      "view": "station_type_cluster_subset",
-      "units": 108,
-      "definition": "Units admitted to the existing five-cluster K-means analysis",
-      "reporting_rule": "Station-type subgroup only; it is not the network-node count"
-    }
+    {"view": "v1_compatible", "units": 122, "definition": "Original panel station names and historical v1 metric convention", "reporting_rule": "Comparison-only; never mix with v2 masked numbers without an explicit scope column"},
+    {"view": "v2_masked", "units": 122, "definition": "Original panel names with the fixed valid-direction mask", "reporting_rule": "Primary fair model comparison"},
+    {"view": "physical", "units": 118, "definition": "Verified physical network nodes derived from the authoritative mapping", "reporting_rule": "Supplementary network/dashboard view"},
+    {"view": "station_type_cluster_subset", "units": 108, "definition": "Units admitted to the existing five-cluster K-means analysis", "reporting_rule": "Station-type subgroup only; not the network-node count"}
   ],
-  "prediction_columns": [
-    "station_id",
-    "origin_ts",
-    "target_ts",
-    "horizon",
-    "direction",
-    "y_true",
-    "y_pred",
-    "valid_mask",
-    "model_id",
-    "seed",
-    "split",
-    "information_mode",
-    "od_information_mode",
-    "panel_version"
-  ],
+  "allowed_subsets": ["overall", "workday", "saturday", "sunday_or_special_holiday"],
+  "task_sample_counts": {"1_entries": 69972, "1_exits": 63504, "2_entries": 69972, "2_exits": 63504},
+  "prediction_columns": ["station_id", "origin_ts", "target_ts", "horizon", "direction", "y_true", "y_pred", "valid_mask", "model_id", "seed", "split", "information_mode", "od_information_mode", "panel_version"],
   "score_columns": [
-    "workflow",
-    "architecture",
-    "model_id",
-    "graph",
-    "seed",
-    "station_view",
-    "horizon",
-    "direction",
-    "n",
-    "mae",
-    "rmse",
-    "wape",
-    "mase",
-    "sample_ci_low",
-    "sample_ci_high",
-    "information_mode",
-    "od_information_mode",
-    "contract_version",
-    "data_version",
-    "fit_cutoff",
-    "git_sha",
-    "artifact_sha256",
-    "config_sha256",
-    "cohort_key_sha256"
+    "workflow", "architecture", "model_id", "graph", "station_view", "seed", "subset", "horizon", "direction", "n",
+    "mae", "rmse", "wape", "mase", "stage", "split", "information_mode", "od_information_mode",
+    "contract_version", "data_version", "panel_sha256", "cohort_key_sha256", "git_sha",
+    "artifact_sha256", "config_sha256", "budget_unit", "max_budget", "actual_budget",
+    "best_iteration_or_epoch", "cap_reached", "stop_reason", "convergence_status"
   ],
+  "summary_columns": [
+    "workflow", "architecture", "model_id", "graph", "station_view", "information_mode", "od_information_mode", "subset", "task", "horizon", "direction", "n",
+    "n_seeds", "mae_mean", "mae_sd", "wape_mean", "wape_sd", "mase_mean", "mase_sd", "sd_status",
+    "aggregation", "budget_unit", "max_budget", "cap_reached_count", "stop_reasons", "convergence_status"
+  ],
+  "result_validation_rules": {
+    "shared_fingerprint": "All rows in one confirmatory comparison table have one panel_sha256 and one ordered cohort_key_sha256.",
+    "four_tasks_per_seed_subset": "Each model/seed/subset has entries/exits at horizons 1 and 2 exactly once.",
+    "seed_budget": "Each model has exactly its registry expected_seeds; G single-seed SD is N/A, never zero.",
+    "training_budget": "Every task row records max/actual/best budget, cap_reached, stop_reason, and convergence_status.",
+    "stage_split": "Validation adapters accept only stage=validation and split=validation; final adapters separately require stage=final and split=test.",
+    "macro": "Macro is the equal-weight mean of the four per-seed task metrics, then summarized across seeds."
+  },
   "model_registry": [
-    {"workflow": "G", "model_id": "G0a", "architecture": "LightGBM", "graph": "none", "role": "legacy two-class-effective day-type control"},
-    {"workflow": "G", "model_id": "G0b", "architecture": "LightGBM", "graph": "none", "role": "corrected three-class day-type baseline"},
-    {"workflow": "H1", "model_id": "H0", "architecture": "GRU", "graph": "none", "role": "deep temporal baseline"},
-    {"workflow": "H1", "model_id": "H1", "architecture": "TCN", "graph": "none", "role": "deep temporal baseline"},
-    {"workflow": "H1", "model_id": "H2", "architecture": "STGCN", "graph": "identity", "role": "STGCN Identity control; not the H2 workflow"},
-    {"workflow": "H1", "model_id": "H3", "architecture": "STGCN", "graph": "physical", "role": "STGCN physical graph"},
-    {"workflow": "H1", "model_id": "H4", "architecture": "STGCN", "graph": "od", "role": "STGCN OD graph"},
-    {"workflow": "H2", "model_id": "H6", "architecture": "Graph WaveNet", "graph": "od_bidirectional", "role": "Graph WaveNet fixed-OD control"},
-    {"workflow": "H2", "model_id": "H7", "architecture": "Graph WaveNet", "graph": "adaptive_bidirectional", "role": "Graph WaveNet adaptive graph"}
+    {"workflow": "G", "model_id": "history-only", "architecture": "LightGBM", "graph": "none", "role": "at-most-24-hour observed-entry history control", "expected_seeds": [42], "required_subsets": ["overall"]},
+    {"workflow": "G", "model_id": "G0a", "architecture": "LightGBM", "graph": "none", "role": "legacy two-class-effective day-type control", "expected_seeds": [42], "required_subsets": ["overall", "workday", "saturday", "sunday_or_special_holiday"]},
+    {"workflow": "G", "model_id": "G0b", "architecture": "LightGBM", "graph": "none", "role": "corrected three-class day-type baseline", "expected_seeds": [42], "required_subsets": ["overall", "workday", "saturday", "sunday_or_special_holiday"]},
+    {"workflow": "H1", "model_id": "H0", "architecture": "GRU", "graph": "none", "role": "deep temporal baseline", "expected_seeds": [42, 123, 2026], "required_subsets": ["overall"]},
+    {"workflow": "H1", "model_id": "H1", "architecture": "TCN", "graph": "none", "role": "deep temporal baseline", "expected_seeds": [42, 123, 2026], "required_subsets": ["overall"]},
+    {"workflow": "H1", "model_id": "H2", "architecture": "STGCN", "graph": "identity", "role": "STGCN Identity control; not the H2 workflow", "expected_seeds": [42, 123, 2026], "required_subsets": ["overall"]},
+    {"workflow": "H1", "model_id": "H3", "architecture": "STGCN", "graph": "physical", "role": "STGCN physical graph", "expected_seeds": [42, 123, 2026], "required_subsets": ["overall"]},
+    {"workflow": "H1", "model_id": "H4", "architecture": "STGCN", "graph": "od", "role": "STGCN OD graph", "expected_seeds": [42, 123, 2026], "required_subsets": ["overall"]},
+    {"workflow": "H2", "model_id": "H6", "architecture": "Graph WaveNet", "graph": "od_bidirectional", "role": "Graph WaveNet fixed-OD control", "expected_seeds": [42, 123, 2026], "required_subsets": ["overall"]},
+    {"workflow": "H2", "model_id": "H7", "architecture": "Graph WaveNet", "graph": "adaptive_bidirectional", "role": "Graph WaveNet adaptive graph", "expected_seeds": [42, 123, 2026], "required_subsets": ["overall"]}
   ],
   "required_validation_handoffs": {
-    "G": {
-      "required_comparisons": ["history-only", "G0a", "G0b", "G1", "G2", "G3", "G4", "G5"],
-      "currently_verified": ["history-only", "G0a", "G0b"],
-      "pending": ["G1", "G2", "G3", "G4", "G5", "validation-selected G7 or an explicit no-combination decision"]
-    },
-    "H1": {
-      "required_comparisons": ["H0 GRU", "H1 TCN", "H2 STGCN Identity", "H3 STGCN Physical", "H4 STGCN OD"],
-      "seeds": [42, 123, 2026],
-      "pending": ["all formal three-seed handoff metadata and checkpoints"]
-    },
-    "H2": {
-      "required_comparisons": ["H6 Graph WaveNet fixed OD", "H7 Graph WaveNet Adaptive"],
-      "seeds": [42, 123, 2026],
-      "currently_verified": ["six committed best.pt checkpoints and j_handoff.json"]
-    },
-    "I": {
-      "pending": ["Issue #36 v2 ingestion contract and offline acceptance evidence"]
-    }
+    "G": {"required_comparisons": ["history-only", "G0a", "G0b", "G1", "G2", "G3", "G4", "G5"], "currently_verified": ["history-only", "G0a", "G0b"], "pending": ["G1", "G2", "G3", "G4", "G5", "validation-selected G7 or explicit no-combination decision", "G0a/G0b WAPE and MASE for all four day-type subsets"]},
+    "H1": {"required_comparisons": ["H0 GRU", "H1 TCN", "H2 STGCN Identity", "H3 STGCN Physical", "H4 STGCN OD"], "seeds": [42, 123, 2026], "interim_verified": "r1 adapters only", "pending": ["formal r2 handoff and freeze decision"]},
+    "H2": {"required_comparisons": ["H6 Graph WaveNet fixed OD", "H7 Graph WaveNet Adaptive"], "seeds": [42, 123, 2026], "currently_verified": ["six committed best.pt checkpoints and j_handoff.json"]},
+    "I": {"pending": ["Issue #36 v2 ingestion contract and offline acceptance evidence"]}
   },
   "report_tables": [
-    {
-      "table_id": "scope_registry",
-      "required_fields": ["station_view", "unit_count", "direction_mask", "period", "information_mode", "od_information_mode", "source_version", "limitations"]
-    },
-    {
-      "table_id": "main_regression",
-      "required_fields": ["workflow", "architecture", "model_id", "graph", "station_view", "horizon", "direction", "n", "seed_mean_mae", "seed_sd_mae", "wape", "mase", "sample_ci", "information_mode", "od_information_mode"]
-    },
-    {
-      "table_id": "g_ablation",
-      "required_fields": ["comparison", "feature_or_target_change", "horizon", "direction", "n", "mae", "paired_delta_mae", "paired_ci", "selection_status", "negative_or_null_result"]
-    },
-    {
-      "table_id": "graph_controls",
-      "required_fields": ["workflow", "architecture", "model_id", "graph", "seed", "support_definition", "parameter_count", "mae", "checkpoint_sha256", "config_sha256"]
-    },
-    {
-      "table_id": "alerts_and_events",
-      "required_fields": ["method", "subset", "candidate_negative_definition", "threshold_source", "ap", "precision", "recall", "f1", "alerts_per_network_day", "cost_ratio", "limitations"]
-    },
-    {
-      "table_id": "link_load",
-      "required_fields": ["input_entry_type", "fixed_assignment_version", "estimated_load_metric", "station_view", "period", "source", "limitations"],
-      "required_wording": "Estimated link load from actual or predicted station entries under a fixed assignment; not observed section load or station-transfer load accuracy."
-    },
-    {
-      "table_id": "negative_results_and_omissions",
-      "required_fields": ["experiment", "status", "result_or_reason", "decision_timing", "impact_on_claims", "source"]
-    }
+    {"table_id": "scope_registry", "required_fields": ["station_view", "unit_count", "direction_mask", "period", "information_mode", "od_information_mode", "source_version", "limitations"]},
+    {"table_id": "main_regression", "required_fields": ["workflow", "architecture", "model_id", "graph", "station_view", "subset", "task", "horizon", "direction", "n", "n_seeds", "mae_mean", "mae_sd", "wape_mean", "wape_sd", "mase_mean", "mase_sd", "sd_status", "aggregation", "budget_unit", "max_budget", "cap_reached_count", "stop_reasons", "convergence_status", "information_mode", "od_information_mode"]},
+    {"table_id": "g_ablation", "required_fields": ["comparison", "feature_or_target_change", "subset", "horizon", "direction", "n", "mae", "paired_delta_mae", "paired_ci", "selection_status", "cap_reached", "stop_reason", "negative_or_null_result"]},
+    {"table_id": "graph_controls", "required_fields": ["workflow", "architecture", "model_id", "graph", "seed", "support_definition", "parameter_count", "max_budget", "actual_budget", "best_iteration_or_epoch", "cap_reached", "stop_reason", "mae", "checkpoint_sha256", "config_sha256"]},
+    {"table_id": "alerts_and_events", "required_fields": ["method", "subset", "candidate_negative_definition", "threshold_source", "ap", "precision", "recall", "f1", "alerts_per_network_day", "cost_ratio", "limitations"]},
+    {"table_id": "dm_tests", "required_fields": ["predeclared_comparison", "loss", "aggregation", "hac_lag", "statistic", "p_value", "multiple_comparison_method", "decision", "limitations"]},
+    {"table_id": "link_load", "required_fields": ["input_entry_type", "fixed_assignment_version", "estimated_load_metric", "station_view", "period", "source", "limitations"], "required_wording": "Estimated link load from actual or predicted station entries under a fixed assignment; not observed section load or station-transfer load accuracy."},
+    {"table_id": "negative_results_and_omissions", "required_fields": ["experiment", "status", "result_or_reason", "decision_timing", "impact_on_claims", "source"]}
   ],
-  "lock_manifest_required_fields": [
-    "locked",
-    "locked_at",
-    "git_sha",
-    "panel_sha256",
-    "cohort_sha256",
-    "cohort_key_sha256",
-    "cohort_key_serialization",
-    "evaluation_config_sha256",
-    "output_schema_sha256",
-    "runs",
-    "alert_thresholds",
-    "required_comparisons",
-    "information_scope"
+  "report_sections": ["Abstract", "Introduction", "Method", "Experiments/Dataset and Environment", "Experiments/Experimental Setup", "Experiments/Evaluation Metrics", "Experiments/Results", "Discussion and Analysis", "Conclusion", "References"],
+  "attribution": [
+    {"source": "Open-Meteo", "license": "CC BY 4.0"},
+    {"source": "Taipei MRT OD dataset 128506", "license": "Government Data Open License"},
+    {"source": "TaiwanCalendar / Directorate-General of Personnel Administration", "license": "record exact source in final report"}
   ],
+  "lock_manifest_required_fields": ["locked", "locked_at", "git_sha", "git_dirty", "panel_sha256", "cohort_sha256", "cohort_key_sha256", "cohort_key_serialization", "evaluation_config_sha256", "output_schema_sha256", "hash_targets", "runs", "alert_thresholds", "required_comparisons", "information_scope", "final_output_directory"],
+  "locked_run_required_fields": ["workflow", "model_id", "seed", "artifact_path", "artifact_sha256", "config_path", "config_sha256", "graph_hashes", "max_budget", "stop_reason"],
   "prohibitions": [
     "Do not create results/v2/locked_manifest.json during preflight.",
     "Do not load, inspect, score, or summarize September targets during preflight.",
+    "Do not enter the final runner unless all test_entry_preconditions pass before panel loading.",
+    "Do not overwrite or append to an existing results/v2/final run.",
     "Do not fill report or slide result cells with placeholders presented as final values.",
     "Do not hide null or negative results.",
     "Do not describe Link Load as measured ground-truth load accuracy."
