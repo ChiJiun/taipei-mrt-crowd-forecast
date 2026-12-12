@@ -1,0 +1,271 @@
+{
+  "preflight_version": "v2-J-preflight-1",
+  "generated_at": "2026-12-12T18:54:21+08:00",
+  "locked": false,
+  "test_data_accessed": false,
+  "status": "ready_with_pending",
+  "summary": {
+    "passed": 23,
+    "failed": 0,
+    "pending": 4
+  },
+  "verified_handoffs": {
+    "G0": {
+      "workflow": "G",
+      "data_version": "panel_station_hour@main-afd5c74",
+      "fit_cutoff": "2026-07-31 23:00:00",
+      "cohort_rows": 266952,
+      "cohort_file_sha256": "fb183cede51647119ac6337cf09ff45dcf31230252a0000052b86d8e4e6f9c45",
+      "cohort_key_sha256": {
+        "lf": "8a470f0926d908a622170a59885ad8b43b69c9637154b5e47ce7678ac9fb3136",
+        "crlf": "6223afb2122d90bc4354877b64adcd1ba4bccde8ec2417e68d7c79271fbf49d1"
+      },
+      "checkpoint_count": 12,
+      "seed": 42,
+      "information_mode": "past_only",
+      "od_information_mode": "entries_only"
+    },
+    "H2_graph_wavenet": {
+      "workflow": "H2 Graph WaveNet",
+      "data_version": "panel_station_hour@main-afd5c74",
+      "fit_cutoff": "2026-07-31 23:00:00",
+      "cohort_rows": 266952,
+      "cohort_key_sha256": "6223afb2122d90bc4354877b64adcd1ba4bccde8ec2417e68d7c79271fbf49d1",
+      "checkpoint_count": 6,
+      "seeds": [
+        42,
+        123,
+        2026
+      ],
+      "models": [
+        "H6 Graph WaveNet fixed OD",
+        "H7 Graph WaveNet Adaptive"
+      ],
+      "information_mode": "past_only",
+      "od_information_mode": "entries_only"
+    }
+  },
+  "checks": [
+    {
+      "check_id": "j.seal.locked_manifest_absent",
+      "status": "pass",
+      "detail": "Preflight does not run alongside a formal locked manifest.",
+      "evidence": {
+        "path": "results/v2/locked_manifest.json"
+      }
+    },
+    {
+      "check_id": "j.contract.unlocked",
+      "status": "pass",
+      "detail": "The J results contract is a schema, not an unlock token."
+    },
+    {
+      "check_id": "j.contract.upstream",
+      "status": "pass",
+      "detail": "The J schema names the current F-3 upstream contract."
+    },
+    {
+      "check_id": "g.metadata.contract",
+      "status": "pass",
+      "detail": "G0 uses the F-3 contract.",
+      "evidence": {
+        "actual": "v2-F-3"
+      }
+    },
+    {
+      "check_id": "g.metadata.fit_cutoff",
+      "status": "pass",
+      "detail": "G0 fit cutoff is at the July boundary.",
+      "evidence": {
+        "actual": "2026-07-31 23:00:00"
+      }
+    },
+    {
+      "check_id": "g.metadata.scope",
+      "status": "pass",
+      "detail": "G0 uses the conservative main information scope."
+    },
+    {
+      "check_id": "g.cohort.rows",
+      "status": "pass",
+      "detail": "G0 cohort has the expected August row count.",
+      "evidence": {
+        "rows": 266952
+      }
+    },
+    {
+      "check_id": "g.cohort.unique",
+      "status": "pass",
+      "detail": "G0 cohort evaluation keys are unique."
+    },
+    {
+      "check_id": "g.cohort.file_sha256",
+      "status": "pass",
+      "detail": "G0 Parquet file hash matches both tracked metadata records.",
+      "evidence": {
+        "sha256": "fb183cede51647119ac6337cf09ff45dcf31230252a0000052b86d8e4e6f9c45",
+        "hash_policy": "raw Parquet bytes"
+      }
+    },
+    {
+      "check_id": "g.checkpoints.matrix",
+      "status": "pass",
+      "detail": "G0 handoff enumerates the twelve required fitted artifacts.",
+      "evidence": {
+        "count": 12
+      }
+    },
+    {
+      "check_id": "g.checkpoints.sha256",
+      "status": "pass",
+      "detail": "All twelve gitignored G0 checkpoints match tracked SHA-256 values.",
+      "evidence": {
+        "checked": 12,
+        "failures": []
+      }
+    },
+    {
+      "check_id": "g.config.sha256",
+      "status": "pass",
+      "detail": "G configuration matches its normalized-text hash.",
+      "evidence": {
+        "sha256": "d29121139a4d131cb45b5ce54d5e665b0e9ce3b42af0193c47219f311e7cd762"
+      }
+    },
+    {
+      "check_id": "g.models.metadata",
+      "status": "pass",
+      "detail": "G0 model records agree on contract, cutoff, seed, and information scope."
+    },
+    {
+      "check_id": "h2.handoff.unlocked",
+      "status": "pass",
+      "detail": "H2 handoff is validation-only and explicitly unlocked."
+    },
+    {
+      "check_id": "h2.metadata.contract",
+      "status": "pass",
+      "detail": "H2 uses the F-3 contract.",
+      "evidence": {
+        "actual": "v2-F-3"
+      }
+    },
+    {
+      "check_id": "h2.metadata.fit_cutoff",
+      "status": "pass",
+      "detail": "H2 fit cutoff is at the July boundary.",
+      "evidence": {
+        "actual": "2026-07-31 23:00:00"
+      }
+    },
+    {
+      "check_id": "h2.checkpoints.matrix",
+      "status": "pass",
+      "detail": "H2 handoff contains H6/H7 for all three predefined seeds.",
+      "evidence": {
+        "count": 6
+      }
+    },
+    {
+      "check_id": "h2.settings.sha256",
+      "status": "pass",
+      "detail": "H2 settings file matches its handoff hash.",
+      "evidence": {
+        "sha256": "f1c3510473a1be62efac1da001fab56332379456e05d6cb080e3b4a980c806b2"
+      }
+    },
+    {
+      "check_id": "h2.checkpoints.sha256",
+      "status": "pass",
+      "detail": "All six committed H2 best.pt checkpoints match the handoff.",
+      "evidence": {
+        "checked": 6,
+        "failures": []
+      }
+    },
+    {
+      "check_id": "h2.graphs.sha256",
+      "status": "pass",
+      "detail": "H2 learned/fixed adjacency and diffusion-support artifacts match graph metadata.",
+      "evidence": {
+        "checked": 6,
+        "failures": []
+      }
+    },
+    {
+      "check_id": "h2.runs.metadata",
+      "status": "pass",
+      "detail": "H2 run records agree on model, graph, seed, scope, cohort, config, and checkpoint.",
+      "evidence": {
+        "checked": 6,
+        "failures": []
+      }
+    },
+    {
+      "check_id": "cross_workflow.cohort_keys",
+      "status": "pass",
+      "detail": "G and H2 use the same ordered 266,952 August evaluation keys.",
+      "evidence": {
+        "g_parquet_sha256": "fb183cede51647119ac6337cf09ff45dcf31230252a0000052b86d8e4e6f9c45",
+        "h2_ordered_csv_sha256": "6223afb2122d90bc4354877b64adcd1ba4bccde8ec2417e68d7c79271fbf49d1",
+        "matching_csv_line_endings": [
+          "crlf"
+        ],
+        "note": "G's cohort hash is a Parquet file hash; H2's is an ordered-key CSV hash."
+      }
+    },
+    {
+      "check_id": "cross_workflow.provenance",
+      "status": "pass",
+      "detail": "G and H2 agree on data version, cutoff, and conservative information scope.",
+      "evidence": {
+        "data_version": "panel_station_hour@main-afd5c74",
+        "fit_cutoff": "2026-07-31 23:00:00"
+      }
+    },
+    {
+      "check_id": "g.formal_extensions",
+      "status": "pending",
+      "detail": "G1-G5 and the validation-selected G7/no-combination decision are not frozen yet.",
+      "evidence": {
+        "required": [
+          "G1",
+          "G2",
+          "G3",
+          "G4",
+          "G5",
+          "G7 decision"
+        ]
+      }
+    },
+    {
+      "check_id": "h1.formal_matrix",
+      "status": "pending",
+      "detail": "H1 formal H0/H1 and STGCN Identity/Physical/OD three-seed handoff is not frozen yet.",
+      "evidence": {
+        "required_models": [
+          "H0 GRU",
+          "H1 TCN",
+          "H2 STGCN Identity",
+          "H3 STGCN Physical",
+          "H4 STGCN OD"
+        ],
+        "seeds": [
+          42,
+          123,
+          2026
+        ]
+      }
+    },
+    {
+      "check_id": "i.issue_36",
+      "status": "pending",
+      "detail": "I must provide Issue #36 ingestion and offline acceptance evidence before lock."
+    },
+    {
+      "check_id": "alerts.thresholds",
+      "status": "pending",
+      "detail": "Validation-selected alert thresholds and non-routine evaluation handoff are required before lock."
+    }
+  ]
+}
