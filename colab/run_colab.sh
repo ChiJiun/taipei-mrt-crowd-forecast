@@ -8,7 +8,9 @@
 #   DRIVE=1 bash colab/run_colab.sh    # 另外備份到 MyDrive/Colab-AI/outputs/taipei-mrt-crowd-forecast/
 #                                      # （需在互動終端機執行：開機後會先印出 Drive 授權連結並等待按 Enter）
 #   QUICK=1 bash colab/run_colab.sh    # 43_alert_backtest.py 加 --quick（只跑 2026-09 主切分，較快）
-#   STEPS="43" bash colab/run_colab.sh # 只跑指定步驟（20、42、43，以空白分隔），預設全部
+#   STEPS="43" bash colab/run_colab.sh # 只跑指定步驟（20、42、43、tune，以空白分隔），預設 20 42 43
+#   STEPS="tune" bash colab/run_colab.sh   # LightGBM-B 超參數搜尋（src/20_tune.py，背景執行並定期輪詢）
+#     TUNE_ARGS="--trials 30 --timeout-min 60"（傳給 20_tune.py）、TUNE_MAX_HOURS=6（輪詢上限）
 #
 # 注意：--quick 產生的 clf_backtest*.csv 只有 2026-09，會蓋掉 repo 內的多月回測結果，
 #       因此 QUICK=1 時不允許 APPLY=1。
@@ -104,7 +106,13 @@ PY
 
 # 除了 colab exec 的結束碼，也要求輸出出現成功標記，才算該步驟成功
 run() {
-  colab exec -s "$S" -f "$WORK/step.py" --timeout "${2:-0}" --env "STEP_CMD=$1" | tee "$WORK/step.log"
+  local t=${2:-0}
+  # colab exec 在連線中斷（Connection was lost）後可能不會結束，有時限的步驟再用 timeout 包一層
+  if (( t > 0 )) && command -v timeout >/dev/null; then
+    timeout -k 30 $((t + 120)) colab exec -s "$S" -f "$WORK/step.py" --timeout "$t" --env "STEP_CMD=$1"
+  else
+    colab exec -s "$S" -f "$WORK/step.py" --timeout "$t" --env "STEP_CMD=$1"
+  fi | tee "$WORK/step.log"
   if ! grep -q "__COLAB_STEP_OK__" "$WORK/step.log"; then
     echo "[colab_run] 步驟失敗：$1" >&2
     return 1
@@ -121,11 +129,26 @@ for step in $STEPS; do
     20) run "python -u src/20_regression.py" ;;
     42) run "python -u src/42_crowd_main.py" ;;
     43) run "python -u src/43_alert_backtest.py${QUICK_FLAG}" ;;
+    tune)
+      # 搜尋需數小時，單一 colab exec 連線不保證撐得住，所以在遠端背景執行並每 5 分鐘輪詢
+      run "pip install -q optuna -c colab/constraints.txt && rm -f tune.log tune.exit && (setsid nohup bash -c 'python -u src/20_tune.py ${TUNE_ARGS:---trials 30 --timeout-min 60} > tune.log 2>&1; echo \$? > tune.exit' </dev/null >/dev/null 2>&1 &) && echo started" 600
+      polls=$(( ${TUNE_MAX_HOURS:-6} * 12 ))
+      done_ok=0
+      for ((i = 1; i <= polls; i++)); do
+        sleep 300
+        if run "tail -n 2 tune.log; test -f tune.exit" 120; then done_ok=1; break; fi
+      done
+      if [[ "$done_ok" != "1" ]]; then
+        echo "[colab_run] 調參超過 ${TUNE_MAX_HOURS:-6} 小時仍未結束，停止" >&2
+        exit 1
+      fi
+      run "tail -n 25 tune.log; exit \$(cat tune.exit)" 120
+      ;;
     *) echo "[colab_run] 未知步驟：$step" >&2; exit 2 ;;
   esac
 done
 
-run "mkdir -p data/interim/reg_models && tar czf /content/out.tgz results figures data/interim/reg_models && ls -la /content/out.tgz" 600
+run "mkdir -p data/interim/reg_models data/interim/reg_models_tuned && tar czf /content/out.tgz results figures data/interim/reg_models data/interim/reg_models_tuned && ls -la /content/out.tgz" 600
 if [[ "$DRIVE_OK" == "1" ]]; then
   run "d=/content/drive/MyDrive/Colab-AI/outputs/taipei-mrt-crowd-forecast/$TS-$REV && mkdir -p \$d && cp /content/out.tgz \$d/ && ls -la \$d" 600 \
     || echo "[colab_run] 警告：Drive 備份失敗，繼續下載"
@@ -135,11 +158,14 @@ colab download -s "$S" /content/out.tgz "$OUT/out.tgz"
 tar xzf "$OUT/out.tgz" -C "$OUT"
 echo "$REV" > "$OUT/COMMIT"
 mkdir -p "$OUT/models"
-mv "$OUT/data/interim/reg_models" "$OUT/models/reg_models" && rm -rf "$OUT/data"
-if [[ -n "$(ls -A "$OUT/models/reg_models")" ]]; then
-  tar czf "$OUT/reg_models-$REV.tgz" -C "$OUT/models" reg_models
-  echo "[colab_run] 模型：$(ls "$OUT/models/reg_models" | wc -l) 個檔案 -> $OUT/reg_models-$REV.tgz"
-fi
+for d in reg_models reg_models_tuned; do
+  mv "$OUT/data/interim/$d" "$OUT/models/$d"
+  if [[ -n "$(ls -A "$OUT/models/$d")" ]]; then
+    tar czf "$OUT/$d-$REV.tgz" -C "$OUT/models" "$d"
+    echo "[colab_run] 模型：$(ls "$OUT/models/$d" | wc -l) 個檔案 -> $OUT/$d-$REV.tgz"
+  fi
+done
+rm -rf "$OUT/data"
 
 if [[ "${APPLY:-0}" == "1" ]]; then
   cp -r "$OUT/results/." results/

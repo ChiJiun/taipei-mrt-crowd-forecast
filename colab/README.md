@@ -23,6 +23,7 @@ bash colab/run_colab.sh                # 結果放到 colab_runs/<時間戳>/，
 APPLY=1 bash colab/run_colab.sh        # 另外覆寫 results/、figures/
 STEPS="43" APPLY=1 bash colab/run_colab.sh   # 只跑指定步驟（20 / 42 / 43）
 QUICK=1 bash colab/run_colab.sh        # 43 加 --quick（只跑 2026-09；不可與 APPLY=1 併用）
+STEPS="tune" bash colab/run_colab.sh  # LightGBM-B 超參數搜尋（src/20_tune.py），約 4–5 小時
 DRIVE=1 bash colab/run_colab.sh        # 互動終端機限定：開機後先授權掛載 Drive，結果備份到 MyDrive/Colab-AI/outputs/
 ```
 
@@ -39,6 +40,11 @@ DRIVE=1 bash colab/run_colab.sh        # 互動終端機限定：開機後先授
 - Colab 重跑的數值與 repo 內 `results/` 有小數點後一、二位的差異（LightGBM 多執行緒與環境差異），
   使用 `APPLY=1` 覆寫後 `src/50_check_report_numbers.py` 會回報與 `report/final_report.md` 不一致；
   除非同時更新報告，否則不要 commit 覆寫後的 `results/`。
+
+## 超參數搜尋（STEPS="tune"）
+
+- 在 Colab 背景執行 `src/20_tune.py`，本機每 5 分鐘輪詢一次進度；`TUNE_ARGS` 傳參數給腳本（預設 `--trials 30 --timeout-min 60`），`TUNE_MAX_HOURS`（預設 6）為輪詢上限。
+- 輸出 `results/reg_tuned*.csv`／`.md` 與 `models/reg_models_tuned/`；不改主結果 `reg_main*` 與 `20_reglib` 的預設參數。
 
 ## 輸出
 
