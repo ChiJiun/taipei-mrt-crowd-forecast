@@ -62,6 +62,8 @@ class JPreflightTests(unittest.TestCase):
                 _h1_epoch_budget(run, {**item, "epoch_budget": modified}, settings)
         with self.assertRaisesRegex(ResultContractError, "epoch_budget"):
             _h1_epoch_budget(run, item, dict(epochs=60, patience=4))
+        with self.assertRaisesRegex(ResultContractError, "^H2 epoch_budget"):
+            _h1_epoch_budget(run, {**item, "best_epoch": 44}, settings, workflow="H2")
 
     def test_dirty_g_is_excluded_from_august_main_table(self):
         clean = {"git_sha": "a" * 40, "git_dirty": False, "status_entries": 0}

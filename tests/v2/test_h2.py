@@ -30,6 +30,7 @@ from v2.h2.station_analysis import balanced_embedding, functional_reference
 from v2.h2.graphs import SUPPORT_COUNT, AdaptiveGraph, FixedODGraph, bidirectional_supports
 from v2.h2.models import GraphWaveNet
 from v2.h2.reporting import matches_input_sha256, write_mae_tables
+from v2.h2.review import convergence_status, ordered_key_hashes
 from v2.h2.run import persist_graph_artifacts, restore_h2_checkpoint
 
 
@@ -151,6 +152,7 @@ class H2Tests(unittest.TestCase):
                          ("past_only", "entries_only"))
         self.assertEqual(config["external_features"],
                          {"weather": "off", "events": "off", "typhoon": "off"})
+        self.assertEqual((config["epochs"], config["patience"]), (60, 5))
 
     def test_graph_analysis_aligns_mapping_to_saved_tensor_order(self):
         mapping = synthetic_mapping()
@@ -202,6 +204,27 @@ class H2Tests(unittest.TestCase):
             self.assertTrue(matches_input_sha256(path, windows_hash))
             path.write_bytes(b"station\nB\n")
             self.assertFalse(matches_input_sha256(path, windows_hash))
+
+    def test_review_key_hashes_keep_cohort_order_and_line_endings_apart(self):
+        frame = pd.DataFrame({
+            "station_id": ["B", "A"], "origin_ts": pd.to_datetime(["2026-08-01 00:00"] * 2),
+            "target_ts": pd.to_datetime(["2026-08-01 01:00"] * 2), "horizon": [1, 1],
+            "direction": ["entries", "entries"],
+        })
+        hashes = ordered_key_hashes(frame)
+        self.assertEqual(len(set(hashes.values())), 3)
+        lf = frame.to_csv(index=False, lineterminator="\n").encode()
+        self.assertEqual(hashes["lf"], hashlib.sha256(lf).hexdigest())
+        self.assertEqual(hashes["crlf"], hashlib.sha256(lf.replace(b"\n", b"\r\n")).hexdigest())
+        self.assertEqual(hashes["sorted_lf"], ordered_key_hashes(frame.iloc[::-1])["lf"])
+
+    def test_review_convergence_status_follows_stop_and_best_epoch(self):
+        self.assertEqual(convergence_status({"best_at_cap": False, "stop_reason": "patience_exhausted"}),
+                         "validation_patience_stop")
+        self.assertEqual(convergence_status({"best_at_cap": False, "stop_reason": "epoch_cap"}),
+                         "unverified_at_cap")
+        self.assertEqual(convergence_status({"best_at_cap": True, "stop_reason": "epoch_cap"}),
+                         "unverified_best_at_cap")
 
 
 if __name__ == "__main__":
