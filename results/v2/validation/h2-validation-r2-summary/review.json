@@ -1,0 +1,26 @@
+{
+  "round": "r2",
+  "ranking_status": "august_comparison_patience_stopped",
+  "split": "validation",
+  "training_git_sha": "fef23ffaa810968c849653ab4cc96be8b2ce6448",
+  "epoch_cap": 60,
+  "patience": 5,
+  "config_source": {
+    "git_sha": "fef23ffaa810968c849653ab4cc96be8b2ce6448",
+    "path": "configs/v2/h2.json",
+    "git_blob_sha256": "70ba4253de31cda0e8d7ce8e6b8c6061d6b1f244d5e55fefaa6bc33c4a026494",
+    "epochs": 60,
+    "patience": 5
+  },
+  "runs": 6,
+  "runs_stopped_at_cap": 0,
+  "runs_best_at_cap": 0,
+  "panel_sha256": "4282fb567588b0c8b3e1eaa79803418adaf7c25bd87d91e913be8f30f9feca70",
+  "cohort_key_sha256": "8a470f0926d908a622170a59885ad8b43b69c9637154b5e47ce7678ac9fb3136",
+  "cohort_key_serialization": "F-3 build_regression_cohort order, EVALUATION_KEY, UTF-8 CSV with header and LF",
+  "cohort_sha256_ordered_crlf": "6223afb2122d90bc4354877b64adcd1ba4bccde8ec2417e68d7c79271fbf49d1",
+  "cohort_key_sha256_sorted_lf": "41c976170eb27ffa1d7bc4e94fcf9c5d4445977fb38acbe37bff37057b897261",
+  "sorted_lf_format": "EVALUATION_KEY columns, sorted by those columns, UTF-8 CSV with LF and header",
+  "scored_rows": 266952,
+  "best_epoch_selection": "August four-task macro MAE; August values are conditional on this selection"
+}

@@ -72,6 +72,18 @@ def _require(valid: bool, message: str) -> None:
         raise ResultContractError(message)
 
 
+def _training_blob(root: Path, revision: str, path: str, workflow: str) -> bytes:
+    """Read a settings file at its training commit, failing as a contract error if absent."""
+    try:
+        return subprocess.check_output(["git", "-C", str(root), "show", f"{revision}:{path}"],
+                                       stderr=subprocess.DEVNULL)
+    except (OSError, subprocess.CalledProcessError) as exc:
+        raise ResultContractError(
+            f"{workflow} training commit {revision} does not provide {path} in {root.name}; "
+            "fetch full history (not a shallow clone) before running preflight"
+        ) from exc
+
+
 def _source_path(root: Path, relative: str, prefix: str) -> Path:
     path = (root / relative).resolve()
     allowed = (root / prefix).resolve()
@@ -460,13 +472,31 @@ def _verify_g_extensions(g_root, spec, audit, cohort, base, scales, base_rows):
             scores.loc[scores["model_id"].ne("G0b")])
 
 
+H2_ROUND = "r2"
+H2_REVIEW_STATUS = "august_comparison_patience_stopped"
+
+
 def _verify_h2(root: Path, spec: dict[str, Any], audit: Audit, base: dict) -> tuple[dict[str, Any], pd.DataFrame]:
-    summary = root / "results/v2/validation/h2-validation-r1-summary"
+    summary_dir = f"results/v2/validation/h2-validation-{H2_ROUND}-summary"
+    summary = root / summary_dir
     handoff = _json(summary / "j_handoff.json")
-    _require(handoff["validation_cohort_sha256"] == base["cohort_key_sha256"]["crlf"],
-             "H2 ordered CRLF fingerprint differs from the August cohort")
+    review = _json(summary / "review.json")
     runs = handoff["runs"]
     expected = {(model, seed) for model in ("H6", "H7") for seed in EXPECTED_SEEDS}
+    _require(handoff["validation_cohort_sha256"] == review["cohort_sha256_ordered_crlf"]
+             == base["cohort_key_sha256"]["crlf"],
+             "H2 ordered CRLF fingerprint differs from the August cohort")
+    _require(handoff["cohort_key_sha256"] == review["cohort_key_sha256"] == base["cohort_key_sha256"]["lf"]
+             and handoff["cohort_key_serialization"] == review["cohort_key_serialization"] == COHORT_SERIALIZATION,
+             "H2 ordered LF cohort key hash differs from the August cohort")
+    _require(handoff["panel_sha256"] == review["panel_sha256"] == handoff["inputs_sha256"]["panel"]
+             == base["panel_sha256"], "H2 panel fingerprint differs from G0")
+    audit.add("h2.r2.review", review["round"] == H2_ROUND and review["split"] == "validation"
+              and review["runs"] == 6 and review["ranking_status"] == handoff["ranking_status"] == H2_REVIEW_STATUS
+              and handoff["budget_review"] == f"{summary_dir}/review.json"
+              and handoff["epoch_budget_table"] == f"{summary_dir}/epoch_budget.csv",
+              "H2 r2 review declares a patience-stopped August comparison.",
+              ranking_status=review["ranking_status"], epoch_cap=review["epoch_cap"])
     audit.add("h2.handoff.unlocked", handoff.get("locked") is False,
               "H2 handoff is validation-only and explicitly unlocked.")
     audit.add("h2.metadata.contract", handoff.get("contract_version") == CONTRACT_VERSION,
@@ -476,18 +506,38 @@ def _verify_h2(root: Path, spec: dict[str, Any], audit: Audit, base: dict) -> tu
     audit.add("h2.checkpoints.matrix", len(runs) == 6
               and {(run["model_id"], run["seed"]) for run in runs} == expected,
               "H2 contains H6/H7 for all three predefined seeds.", count=len(runs))
-    audit.add("h2.settings.sha256", handoff["settings_file_sha256"] in _text_hashes(root / handoff["settings_path"]),
-              "H2 settings match the handoff hash.")
+    config = handoff["config_source"]
+    blob = _training_blob(root, config["git_sha"], config["path"], "H2")
+    settings = json.loads(blob)
+    train_config = {key: settings[key] for key in ("batch_size", "epochs", "patience", "learning_rate", "weight_decay")}
+    audit.add("h2.settings.sha256", config == review["config_source"] and config["path"] == handoff["settings_path"]
+              and hashlib.sha256(blob).hexdigest() == config["git_blob_sha256"]
+              and handoff["settings_file_sha256"] in _text_hashes(root / handoff["settings_path"])
+              and handoff["settings_file_sha256"] in {hashlib.sha256(v).hexdigest() for v in
+                                                       (blob, blob.replace(b"\r\n", b"\n"))}
+              and train_config["epochs"] == review["epoch_cap"] and train_config["patience"] == review["patience"],
+              "H2 settings match the training commit, the handoff hash, and the reviewed budget.")
+    budget_table = pd.read_csv(root / summary_dir / "epoch_budget.csv", float_precision="round_trip")
+    _require(len(budget_table) == 6
+             and set(budget_table[["model_id", "seed"]].itertuples(index=False, name=None)) == expected,
+             "H2 r2 review budget table lacks one or more seeds")
+    budgets = budget_table.set_index(["model_id", "seed"])
     failures, graph_failures, metadata_failures, rows = [], [], [], []
     run_records = []
     for item in runs:
         artifact = root / item["artifact_path"]
         directory = artifact.parent
+        prefix = f'results/v2/validation/h2-validation-{H2_ROUND}-{item["model_id"]}-s{item["seed"]}'
+        _require(directory.relative_to(root).as_posix() == prefix, "H2 artifact is outside its r2 run directory")
         run = _json(directory / "run.json")
         run_records.append(run)
         graph = _json(directory / "graph.json")
-        if not artifact.is_file() or file_sha256(artifact) != item["artifact_sha256"]:
-            failures.append(item["artifact_path"])
+        targets = [(item["artifact_path"], item["artifact_sha256"])] + [
+            (item[key]["path"], item[key]["sha256"]) for key in ("run_record", "curve", "scores")]
+        for relative, expected_hash in targets:
+            path = _source_path(root, relative, prefix)
+            if not path.is_file() or file_sha256(path) != expected_hash:
+                failures.append(relative)
         if (file_sha256(directory / "seed_adjacency.npy") != item["adjacency_sha256"]
                 or file_sha256(directory / "diffusion_supports.npy") != item["supports_sha256"]
                 or graph["seed_adjacency_sha256"] != item["adjacency_sha256"]
@@ -499,42 +549,77 @@ def _verify_h2(root: Path, spec: dict[str, Any], audit: Audit, base: dict) -> tu
                 or run.get("split") != "validation" or run.get("contract_version") != CONTRACT_VERSION
                 or str(run.get("fit_cutoff")) != EXPECTED_FIT_CUTOFF
                 or run.get("information_mode") != "past_only" or run.get("od_information_mode") != "entries_only"
-                or run.get("evaluation_rows") != EXPECTED_ROWS
+                or run.get("evaluation_rows") != EXPECTED_ROWS or run.get("dirty") is not False
+                or run.get("max_train_batches") is not None
+                or not run.get("git_sha") == item["training_git_sha"] == config["git_sha"]
+                or run.get("file_sha256") != handoff["inputs_sha256"]
+                or run.get("settings_file_sha256") != handoff["settings_file_sha256"]
                 or run.get("cohort_sha256") != handoff["validation_cohort_sha256"]
                 or run.get("artifact_sha256") != item["artifact_sha256"]
                 or run.get("config_hash") != item["config_sha256"]):
             metadata_failures.append(item["run_id"])
-        max_budget = int(run["train_config"]["epochs"])
-        cap = int(run["epochs_run"]) == max_budget
-        for score in pd.read_csv(directory / "scores.csv").itertuples(index=False):
+        budget = _h1_epoch_budget(run, item, train_config, workflow="H2")
+        _require(all(budgets.loc[(item["model_id"], item["seed"])][key] == value for key, value in budget.items()),
+                 "H2 r2 per-seed epoch_budget differs from the review table")
+        cap = budget["epochs_run"] == budget["epoch_cap"]
+        status = ("unverified_best_at_cap" if budget["best_at_cap"]
+                  else "unverified_at_cap" if cap else "validation_patience_stop")
+        _require(item["max_budget"] == budget["epoch_cap"] and item["actual_budget"] == budget["epochs_run"]
+                 and item["best_iteration_or_epoch"] == budget["best_epoch"] and item["cap_reached"] is cap
+                 and item["stop_reason"] == budget["stop_reason"] and item["convergence_status"] == status,
+                 "H2 r2 handoff J budget fields differ from the epoch record")
+        scores = pd.read_csv(directory / "scores.csv")
+        _require(np.isclose(scores["mae"].mean(), item["val_macro_mae"], rtol=1e-12),
+                 "H2 r2 scores differ from the August macro in the handoff")
+        for score in scores.itertuples(index=False):
             rows.append(_normalized_row(score, run, _model_spec(spec, "H2", run["model_id"]), workflow="H2",
-                        panel_sha256=handoff["inputs_sha256"]["panel"],
-                        cohort_sha256=base["cohort_key_sha256"]["lf"],
+                        panel_sha256=handoff["panel_sha256"], cohort_sha256=handoff["cohort_key_sha256"],
                         artifact_sha256=item["artifact_sha256"], config_sha256=item["config_sha256"],
-                        budget_unit="epoch", max_budget=max_budget, actual_budget=run["epochs_run"],
-                        best_budget=run["best_epoch"], cap_reached=cap,
-                        stop_reason="epoch_cap" if cap else "early_stopping",
-                        convergence_status="unverified_at_cap" if cap else "early_stopped",
-                        data_version=run["data_version"]))
-    audit.add("h2.checkpoints.sha256", not failures, "All six H2 best.pt files match.", failures=failures)
+                        budget_unit="epoch", max_budget=budget["epoch_cap"], actual_budget=budget["epochs_run"],
+                        best_budget=budget["best_epoch"], cap_reached=cap, stop_reason=budget["stop_reason"],
+                        convergence_status=status, data_version=run["data_version"]))
+    audit.add("h2.checkpoints.sha256", not failures,
+              "All six H2 r2 checkpoints, run records, curves and scores match.", failures=failures)
     audit.add("h2.graphs.sha256", not graph_failures, "H2 graph/support artifacts match.", failures=graph_failures)
     audit.add("h2.runs.metadata", not metadata_failures, "H2 run metadata is complete.", failures=metadata_failures)
     budget_valid, budget = _epoch_budget(run_records)
-    audit.add("h2.training_budget", budget_valid, "H2 stopping counts are derived from per-run epoch records.",
-              **budget)
+    budget["best_at_cap"] = sum(item["epoch_budget"]["best_at_cap"] for item in runs)
+    audit.add("h2.training_budget", budget_valid and budget["runs_at_cap"] == review["runs_stopped_at_cap"]
+              and budget["best_at_cap"] == review["runs_best_at_cap"],
+              "H2 r2 stopping evidence agrees with each run and the review summary.", **budget)
     first_run = run_records[0]
-    return ({"workflow": "H2 Graph WaveNet", "training_git_sha": sorted({r["training_git_sha"] for r in runs}),
-             "data_version": first_run["data_version"], "panel_sha256": handoff["inputs_sha256"]["panel"],
+    return ({"workflow": "H2 Graph WaveNet r2", "training_git_sha": sorted({r["training_git_sha"] for r in runs}),
+             "data_version": first_run["data_version"], "panel_sha256": handoff["panel_sha256"],
              "fit_cutoff": handoff["fit_cutoff"], "cohort_rows": first_run["evaluation_rows"],
-             "cohort_key_sha256": base["cohort_key_sha256"]["lf"], "checkpoint_count": len(runs),
+             "cohort_key_sha256": handoff["cohort_key_sha256"], "checkpoint_count": len(runs),
              "source_ordered_crlf_sha256": handoff["validation_cohort_sha256"],
+             "source_sorted_lf_sha256": handoff["cohort_key_sha256_sorted_lf"],
              "seeds": list(EXPECTED_SEEDS), "models": ["H6 fixed OD", "H7 Adaptive"],
-             "training_budget": budget,
+             "ranking_status": review["ranking_status"], "training_budget": budget,
              "information_mode": first_run["information_mode"],
              "od_information_mode": first_run["od_information_mode"]}, pd.DataFrame(rows))
 
 
-def _h1_epoch_budget(run, item, train_config):
+def _h2_r1_diagnostic(root: Path) -> dict:
+    handoff = _json(root / "results/v2/validation/h2-validation-r1-summary/j_handoff.json")
+    superseded = _json(root / "results/v2/validation/h2-validation-r1-summary/superseded_by.json")
+    _require(handoff.get("stage") == "validation" and handoff.get("locked") is False
+             and handoff.get("contract_version") == CONTRACT_VERSION
+             and str(handoff.get("fit_cutoff")) == EXPECTED_FIT_CUTOFF
+             and superseded["replacement_handoff"] == f"results/v2/validation/h2-validation-{H2_ROUND}-summary/j_handoff.json",
+             "H2 r1 historical handoff is outside validation or not superseded by r2")
+    runs = []
+    for item in handoff["runs"]:
+        artifact = _source_path(root, item["artifact_path"], f'results/v2/validation/{item["run_id"]}')
+        _require(_matches_file(artifact, item["artifact_sha256"]), "H2 r1 historical checkpoint checksum differs")
+        runs.append(_json(artifact.parent / "run.json"))
+    valid, budget = _epoch_budget(runs)
+    _require(valid and len(runs) == 6, "H2 r1 historical budget is incomplete")
+    return {"reporting_role": "historical budget diagnostic", "superseded_by": superseded["replacement_handoff"],
+            "training_budget": budget}
+
+
+def _h1_epoch_budget(run, item, train_config, *, workflow="H1"):
     budget = item["epoch_budget"]
     cap, actual, best = (budget[key] for key in ("epoch_cap", "epochs_run", "best_epoch"))
     patience = budget["patience"]
@@ -547,7 +632,7 @@ def _h1_epoch_budget(run, item, train_config):
              and budget["best_at_cap"] is (best == cap)
              and budget["stop_reason"] == ("epoch_cap" if actual == cap else "patience_exhausted")
              and (actual - best == patience if actual < cap else actual - best <= patience),
-             "H1 epoch_budget differs from the run, settings, or stop policy")
+             f"{workflow} epoch_budget differs from the run, settings, or stop policy")
     return budget
 
 
@@ -586,7 +671,7 @@ def _verify_h1(h1_root: Path, spec: dict[str, Any], audit: Audit, base: dict) ->
         _require(config == review["config_source"] and config["path"] == handoff["config_path"] == "configs/v2/h1.json"
                  and config["git_sha"] == handoff["training_git_sha"] == review["training_git_sha"],
                  "H1 r2 settings provenance differs")
-        blob = subprocess.check_output(["git", "-C", str(h1_root), "show", f'{config["git_sha"]}:{config["path"]}'])
+        blob = _training_blob(h1_root, config["git_sha"], config["path"], "H1")
         _require(hashlib.sha256(blob).hexdigest() == config["git_blob_sha256"] == handoff["settings_file_sha256"]
                  and config["git_blob_sha256"] in _text_hashes(h1_root / config["path"]),
                  "H1 r2 settings do not match the training commit")
@@ -755,6 +840,7 @@ def run_preflight(root: Path, g_root: Path, h1_root: Path | None = None, *,
             h2, h2_rows = _verify_h2(root, spec, audit, g)
             verified["H2_graph_wavenet"] = h2
             tables.append(h2_rows)
+            verified["H2_r1_diagnostic"] = _h2_r1_diagnostic(root)
             source = "H1"
             if h1_root is not None:
                 h1_root = h1_root.resolve()

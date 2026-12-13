@@ -25,11 +25,12 @@ from test_contracts import synthetic_calendar, synthetic_mapping, synthetic_pane
 from v2.contracts import ContractError, RunPaths
 from v2.h1.data import prepare_data
 from v2.h1.trainer import TrainConfig, fit, masked_loss, restore_model
-from v2.h2.analyze import _align_mapping
+from v2.h2.analyze import _align_mapping, merge_handoff
 from v2.h2.station_analysis import balanced_embedding, functional_reference
 from v2.h2.graphs import SUPPORT_COUNT, AdaptiveGraph, FixedODGraph, bidirectional_supports
 from v2.h2.models import GraphWaveNet
 from v2.h2.reporting import matches_input_sha256, write_mae_tables
+from v2.h2.review import annotate_handoff, convergence_status, ordered_key_hashes
 from v2.h2.run import persist_graph_artifacts, restore_h2_checkpoint
 
 
@@ -151,6 +152,7 @@ class H2Tests(unittest.TestCase):
                          ("past_only", "entries_only"))
         self.assertEqual(config["external_features"],
                          {"weather": "off", "events": "off", "typhoon": "off"})
+        self.assertEqual((config["epochs"], config["patience"]), (60, 5))
 
     def test_graph_analysis_aligns_mapping_to_saved_tensor_order(self):
         mapping = synthetic_mapping()
@@ -202,6 +204,56 @@ class H2Tests(unittest.TestCase):
             self.assertTrue(matches_input_sha256(path, windows_hash))
             path.write_bytes(b"station\nB\n")
             self.assertFalse(matches_input_sha256(path, windows_hash))
+
+    def test_review_key_hashes_keep_cohort_order_and_line_endings_apart(self):
+        frame = pd.DataFrame({
+            "station_id": ["B", "A"], "origin_ts": pd.to_datetime(["2026-08-01 00:00"] * 2),
+            "target_ts": pd.to_datetime(["2026-08-01 01:00"] * 2), "horizon": [1, 1],
+            "direction": ["entries", "entries"],
+        })
+        hashes = ordered_key_hashes(frame)
+        self.assertEqual(len(set(hashes.values())), 3)
+        lf = frame.to_csv(index=False, lineterminator="\n").encode()
+        self.assertEqual(hashes["lf"], hashlib.sha256(lf).hexdigest())
+        self.assertEqual(hashes["crlf"], hashlib.sha256(lf.replace(b"\n", b"\r\n")).hexdigest())
+        self.assertEqual(hashes["sorted_lf"], ordered_key_hashes(frame.iloc[::-1])["lf"])
+
+    def test_handoff_keeps_review_fields_in_either_order(self):
+        def analysis():
+            return {"run_id": "h2-x", "stage": "validation", "validation_cohort_sha256": "c",
+                    "contract_version": "v2-F-3", "data_version": "d", "fit_cutoff": "t",
+                    "inputs_sha256": {"panel": "p"}, "settings_file_sha256": "s",
+                    "runs": [{"run_id": f"h2-x-{model}-s{seed}", "model_id": model, "seed": seed,
+                              "training_git_sha": "g", "best_epoch": 3,
+                              "artifact_sha256": f"a{model}{seed}", "config_sha256": "k",
+                              "run_signature": "r", "adjacency_sha256": "j", "supports_sha256": "u"}
+                             for model in ("H6", "H7") for seed in (42, 123)]}
+
+        run_fields = {(model, seed): {"max_budget": 60, "stop_reason": "patience_exhausted",
+                                      "convergence_status": "validation_patience_stop"}
+                      for model in ("H6", "H7") for seed in (42, 123)}
+        top_fields = {"cohort_key_sha256": "lf", "panel_sha256": "p", "ranking_status": "ok"}
+        dump = lambda value: json.dumps(value, ensure_ascii=False, indent=2)
+        analyze_then_review = annotate_handoff(merge_handoff(None, analysis()), run_fields, top_fields)
+        review_then_analyze = merge_handoff(json.loads(dump(analyze_then_review)), analysis())
+        self.assertEqual(dump(review_then_analyze), dump(analyze_then_review))
+        self.assertEqual(review_then_analyze["cohort_key_sha256"], "lf")
+        self.assertTrue(all(run["stop_reason"] == "patience_exhausted"
+                            for run in review_then_analyze["runs"]))
+
+        retrained = analysis()
+        retrained["runs"][0]["artifact_sha256"] = "changed"
+        stale = merge_handoff(json.loads(dump(analyze_then_review)), retrained)
+        self.assertEqual(stale, retrained)
+        self.assertNotIn("cohort_key_sha256", stale)
+
+    def test_review_convergence_status_follows_stop_and_best_epoch(self):
+        self.assertEqual(convergence_status({"best_at_cap": False, "stop_reason": "patience_exhausted"}),
+                         "validation_patience_stop")
+        self.assertEqual(convergence_status({"best_at_cap": False, "stop_reason": "epoch_cap"}),
+                         "unverified_at_cap")
+        self.assertEqual(convergence_status({"best_at_cap": True, "stop_reason": "epoch_cap"}),
+                         "unverified_best_at_cap")
 
 
 if __name__ == "__main__":

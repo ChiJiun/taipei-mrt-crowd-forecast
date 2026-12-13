@@ -1,0 +1,14 @@
+{
+  "run_id": "h2-validation-r2",
+  "split": "validation",
+  "cohort_sha256": "6223afb2122d90bc4354877b64adcd1ba4bccde8ec2417e68d7c79271fbf49d1",
+  "ablation_source_sha256": "0516723334d7184392e3da3a59ec4d01a76d354fc9150447e79ff10a9be8cd23",
+  "training_git_sha": "fef23ffaa810968c849653ab4cc96be8b2ce6448",
+  "h6_od_adjacency_sha256": "9d4f2b53fe0d57fe614043ec203ef98618ad11223d6b163ef3e5c20700115f02",
+  "h7_checkpoints_sha256": {
+    "42": "571403e800fb1ce2957340519b7acb64f3c1ad3cc8d2cbaaf667a2f5762cf136",
+    "123": "e3f968d16f785733220b27f43f694b306f8586d8cd3f62168c488ceccb01f6ec",
+    "2026": "1c8a2db88e79b31800fe68c5bdf6c15307758dc4676af04ecca6bf06d10ff0ef"
+  },
+  "method": "Replace both diffusion supports only at inference. An out-of-distribution intervention on the trained H7 checkpoint, with no refitting."
+}

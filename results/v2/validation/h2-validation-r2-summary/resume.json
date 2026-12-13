@@ -1,0 +1,23 @@
+{
+  "run_id": "h2-validation-r2",
+  "interruptions": [
+    {
+      "resumed_run": "h2-validation-r2-H6-s2026",
+      "model_id": "H6",
+      "seed": 2026,
+      "last_completed_epoch_before_stop": 4,
+      "first_epoch_after_resume": 5,
+      "command": "python -B -m v2.h2.run --device cuda --run-id h2-validation-r2 --resume",
+      "training_git_sha": "fef23ffaa810968c849653ab4cc96be8b2ce6448",
+      "checkpoint": "last.pt at the end of epoch 4, including model, optimizer and RNG states",
+      "evidence": [
+        "The training log records the restart between epochs 4 and 5.",
+        "curve.csv peak_cuda_reserved_bytes changes from 308281344 to 306184192 starting at epoch 5.",
+        "The trainer refuses a resume unless the run signature, including the clean git_sha, matches.",
+        "Epochs 1-20 of val_macro_mae and train_loss equal r1 exactly (maximum difference 0.0)."
+      ],
+      "note": "The log shows only this one restart. The slower epoch 10 (149 seconds) was not a restart."
+    }
+  ],
+  "uninterrupted_runs": ["H6-s42", "H6-s123", "H7-s42", "H7-s123", "H7-s2026"]
+}

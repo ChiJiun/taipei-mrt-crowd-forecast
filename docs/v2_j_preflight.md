@@ -8,12 +8,12 @@ This is an unlocked technical draft for Issue #20. It reads only August validati
 |---|---|---|---|
 | G | LightGBM `history-only`, `G0a`, `G0b`, G1–G5 | 12 G0 artifacts, G0 day types rescored, #42's 36 task scores and 52 paired intervals checked | Bundle the G runtime files and freeze the comparison registry. G nominates the existing G5 as G7. |
 | H1 | GRU `H0`; TCN `H1`; STGCN `H2` Identity, `H3` Physical, `H4` OD | r2 supplies 15 runs with epoch budget, settings, checkpoints, predictions, scores, curves and graph checks. r1 remains a historical budget diagnostic. | Bundle r2 and freeze the comparison registry |
-| H2 workflow | Graph WaveNet `H6` fixed OD, `H7` Adaptive | `j_handoff.json`, six `best.pt` files, graph/support artifacts and run records | Preserve all null/negative graph findings after lock |
+| H2 workflow | Graph WaveNet `H6` fixed OD, `H7` Adaptive | r2 `j_handoff.json` and `review.json`: six `best.pt` files, run records, curves, scores, graph/support artifacts and per-run epoch budget. r1 remains a historical budget diagnostic. | Preserve all null/negative graph findings after lock |
 | I | Dashboard / offline delivery | Existing v1/demo work is outside this preflight | Issue #36 v2 ingestion contract and offline acceptance evidence |
 
 The label “H2” is overloaded. `workflow=H1, model_id=H2, architecture=STGCN, graph=identity` means the STGCN Identity control. `workflow=H2, architecture=Graph WaveNet` means the Graph WaveNet workstream.
 
-G0 reached the 3,000-round cap in 11 of 12 fitted task artifacts. H1 r2 reached its validation patience in all 15 runs. H1 r1 and H2 reached the 20-epoch cap. Each task row retains its training budget and stop disclosure.
+G0 reached the 3,000-round cap in 11 of 12 fitted task artifacts. H1 r2 reached its validation patience in all 15 runs, and H2 r2 in all 6. H1 r1 and H2 r1 reached the 20-epoch cap. Each task row retains its training budget and stop disclosure.
 
 ## Re-run the sealed preflight
 
@@ -28,7 +28,7 @@ python -B -m v2.j_preflight `
   --output results/v2/preflight/j-preflight-august.json
 ```
 
-Use the committed G and H1 source checkouts. Preflight reads them in place and excludes a source with tracked changes or non-ignored untracked files from the main table. Use `--fixed-time <ISO-8601>` to reproduce the timestamp. `checkout_provenance.J` records the commit that generated the evidence. A subsequent evidence-only commit has a different HEAD. `--require-complete` returns 2 while an upstream or final-entry item is pending. Failed validation returns 1 and records the failed handoff or missing file in the JSON evidence.
+Use the committed G and H1 source checkouts. Preflight reads them in place and excludes a source with tracked changes or non-ignored untracked files from the main table. Use `--fixed-time <ISO-8601>` to reproduce the timestamp; `generated_at` then records that given value rather than the time of the run, so committed evidence is generated without it. `checkout_provenance.J` records the commit that generated the evidence. A subsequent evidence-only commit has a different HEAD. `--require-complete` returns 2 while an upstream or final-entry item is pending. Failed validation returns 1 and records the failed handoff or missing file in the JSON evidence.
 
 If `results/v2/locked_manifest.json` exists, preflight stops before `_verify_g`, `_verify_h1`, or `_verify_h2` reads any handoff. Preflight output is confined to `results/v2/preflight/*.json`; it cannot target the manifest or `results/v2/final`.
 

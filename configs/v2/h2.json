@@ -7,7 +7,7 @@
   "diffusion_order": 2,
   "adaptive_embedding_dim": 10,
   "dropout": 0.1,
-  "epochs": 20,
+  "epochs": 60,
   "patience": 5,
   "learning_rate": 0.001,
   "weight_decay": 0.0001,

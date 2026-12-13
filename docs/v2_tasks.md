@@ -158,7 +158,7 @@ r1 中 OD − Identity 的配對平均 macro MAE 差，全樣本是 −2.84，�
 
 ## 4. H2：Graph WaveNet（#18）
 
-沿用 H1 的視窗、站序、方向遮罩、seed 和 8 月評分口徑。正式 run 為 `h2-validation-r1`，訓練版本 `61a267f`，兩組共用 `past_only / entries_only` 與 266,952 筆 8 月評分樣本。
+沿用 H1 的視窗、站序、方向遮罩、seed 和 8 月評分口徑。正式 run 為 `h2-validation-r2`，訓練版本 `fef23ff`（相對 r1 只把 `configs/v2/h2.json` 的 `epochs` 由 20 提高到 60，patience 仍為 5），兩組共用 `past_only / entries_only` 與 266,952 筆 8 月評分樣本。
 
 - [x] H6 〔必做〕Graph WaveNet 固定 OD（3 seed）
 - [x] H7 〔必做〕Graph WaveNet Adaptive（3 seed）
@@ -168,17 +168,21 @@ r1 中 OD − Identity 的配對平均 macro MAE 差，全樣本是 −2.84，�
 - [x] H2.3 H2-b：三個 seed 各自從最佳 checkpoint 取 embedding，以 t-SNE 呈現並保存 ARI／NMI。
 - [ ] H2.4 解讀段落：可學習 embedding 的效果 vs. 跨站傳播，與 Identity（H2）差距並列（文獻 [26][74]）
 
-8 月 macro MAE（seed 平均 ± 樣本標準差）為 H6 **95.06 ± 0.55**、H7 **83.97 ± 1.87**。H7 的跨 seed Top-8 邊重疊平均 **22.5%**。H7 與功能相似參照的非對角 Pearson 平均 **−0.027**，Top-8 Jaccard **0.024**。在 108 個獨立 K-means 單位上，用 checkpoint 的接收與發送角色分解出的 embedding 進行分群後，ARI 平均 **0.284**（0.223–0.385），NMI 平均 **0.391**（0.354–0.459）。Embedding 有部分站型訊息，使用它算出的邊與功能參照仍只有很弱的對應。H7 的節點 embedding 增加 2,440 個參數。若 J 並列 STGCN Identity，應把它當成跨架構對照，同一架構內仍需額外控制組才能估計可學習 embedding 與跨站傳播各自的效果。
+r2 六組都由 patience 停止（實跑 21–44 epochs，最佳 epoch 16–39，皆未達 60），前 20 個 epoch 的驗證 MAE 與訓練損失和 r1 逐位相同。訓練中途關機一次，只有 H6 seed 2026 從第 4 個 epoch 結束時的 `last.pt` 續跑，自第 5 個 epoch 接續（[續跑紀錄](../results/v2/validation/h2-validation-r2-summary/resume.json)）；該組前 20 個 epoch 同樣和 r1 逐位相同。8 月 macro MAE（seed 平均 ± 樣本標準差）為 H6 **91.06 ± 4.25**、H7 **80.36 ± 2.43**。同 seed 配對的 H7 − H6 為 −5.45／−12.92／−13.71（平均 **−10.70 ± 4.56**，相對 H6 低 11.75%，配對 t 檢定 p≈0.056，df=2）。三個 seed 方向一致，但 seed 數少，不宜稱為顯著。H7 的跨 seed Top-8 邊重疊平均 **19.9%**。H7 與功能相似參照的非對角 Pearson 平均 **−0.026**，Top-8 Jaccard **0.027**。在 108 個獨立 K-means 單位上，用 checkpoint 的接收與發送角色分解出的 embedding 進行分群後，ARI 平均 **0.246**（0.194–0.301），NMI 平均 **0.353**（0.314–0.391）。Embedding 有部分站型訊息，使用它算出的邊與功能參照仍只有很弱的對應。H7 的節點 embedding 增加 2,440 個參數。若 J 並列 STGCN Identity，應把它當成跨架構對照，同一架構內仍需額外控制組才能估計可學習 embedding 與跨站傳播各自的效果。
 
-凍結三個 H7 checkpoint 後，只在推論時換圖。相同 8 月 cohort 的 macro MAE 為學習圖 **83.97 ± 1.87**、換成 Identity **576.88 ± 85.77**、換成 H6 固定 OD **572.90 ± 75.94**。這項消融反映已訓練 H7 對換圖的敏感度。替代圖與模型權重、BatchNorm 統計都沒有重新配適，因此其分數不能代替各圖重訓的結果。
+凍結三個 H7 checkpoint 後，只在推論時換圖。相同 8 月 cohort 的 macro MAE 為學習圖 **80.36 ± 2.43**、換成 Identity **594.31 ± 111.75**、換成 H6 固定 OD **591.37 ± 85.41**。這項消融反映已訓練 H7 對換圖的敏感度。替代圖與模型權重、BatchNorm 統計都沒有重新配適，因此其分數不能代替各圖重訓的結果。
 
 H7 對學習鄰接矩陣取正向與轉置後列正規化的反向 support，藉此和 H6 維持相同的兩個 support。原版 Graph WaveNet 的 adaptive 圖只佔一個 support（[Wu et al., 2019，式 6–7](https://ijcai.org/proceedings/2019/0264.pdf#page=3)）。H6 的正向固定圖沿用 H1，連通節點自環權重為 0.5。反向列正規化後自環權重會變動。兩組卷積另外都保留零階 identity 項。感受野 31 小時，其中最近 24 小時是實際輸入，其餘由左側零補齊。
 
 H2-b 的 SVD 使用 ReLU 前 logits，保留了建圖時被截平的負值差異。ARI／NMI 描述 embedding 的站型資訊。這三組 H7 跨 seed 比較的 Top-8 邊界同分列均為 0。
 
-J 可從 [交接清單](../results/v2/validation/h2-validation-r1-summary/j_handoff.json) 核對 6 組最佳 checkpoint、設定、輸入、站序與圖檔雜湊。[分任務成績](../results/v2/validation/h2-validation-r1-summary/mae_summary.csv)、[macro MAE](../results/v2/validation/h2-validation-r1-summary/macro_summary.csv)、[圖比較](../results/v2/validation/h2-validation-r1-summary/graph_comparisons.csv) 與 [embedding 圖](../results/v2/validation/h2-validation-r1-summary/embedding_tsne.png) 隨版本納入。逐筆預測與用來續訓的 `last.pt` 保存在原 worktree。H2 的 8 月 cohort SHA-256 為 `6223afb2122d90bc4354877b64adcd1ba4bccde8ec2417e68d7c79271fbf49d1`，跨架構並列前由 J 核對 H1 與 G0 的完整鍵雜湊，再建立最終 9 月鎖定清單。
+J 可從 [交接清單](../results/v2/validation/h2-validation-r2-summary/j_handoff.json) 核對 6 組最佳 checkpoint、run 記錄、曲線、分數、設定、輸入、站序與圖檔雜湊，並讀取每個 run 的 J 預算欄位（`max_budget`、`actual_budget`、`best_iteration_or_epoch`、`cap_reached`、`stop_reason`、`convergence_status`）。[停止審查](../results/v2/validation/h2-validation-r2-summary/review.json)、[逐 run epoch 預算](../results/v2/validation/h2-validation-r2-summary/epoch_budget.csv)、[分任務成績](../results/v2/validation/h2-validation-r2-summary/mae_summary.csv)、[macro MAE](../results/v2/validation/h2-validation-r2-summary/macro_summary.csv)、[圖比較](../results/v2/validation/h2-validation-r2-summary/graph_comparisons.csv) 與 [embedding 圖](../results/v2/validation/h2-validation-r2-summary/embedding_tsne.png) 隨版本納入。逐筆預測與用來續訓的 `last.pt` 保存在原 worktree。主表 cohort 鍵雜湊採原始順序、UTF-8／LF 的 `8a470f0926d908a622170a59885ad8b43b69c9637154b5e47ce7678ac9fb3136`；H2 原本記錄的 CRLF 雜湊 `6223afb2122d90bc4354877b64adcd1ba4bccde8ec2417e68d7c79271fbf49d1` 與排序後 LF 雜湊 `41c97617…` 一併保存在交接清單。
 
-**r1 複審交接註記**
+**r2 與 H1 r2 並列（跨架構，僅供參考）**：H7 80.36 ± 2.43 低於 H1 STGCN OD（H4）90.08 ± 1.77 與 Identity（H2）93.85 ± 3.58；H6 91.06 ± 4.25 與 H4 相近。兩個工作流共用 seed 值與 8 月 cohort，但架構不同，同 seed 相減不是真正的配對設計。
+
+**r1（已由 r2 取代）**：r1 六組都停在 20 epochs 上限，H6 95.06 ± 0.55、H7 83.97 ± 1.87（H7 低 11.67%）。[r1 交接清單](../results/v2/validation/h2-validation-r1-summary/j_handoff.json) 保留作為預算診斷，並以 `superseded_by.json` 指向 r2。r2 的 H6／H7 seed 2026 在 r1 已於第 16／19 epoch 達最佳，延長預算後最佳 epoch 與分數不變。原因是 patience 為 5，這兩組在 r1 只要再跑到第 21／24 個 epoch 就會自然停止，20 輪上限只比自然停止早 1／4 輪截斷，最佳點已經出現。
+
+**r1 複審交接註記（歷史）**
 
 - 六組都跑滿 20 epochs，early stopping 均未觸發，最佳 epoch 落在第 16–20 個。驗證曲線後段仍有波動，8 月分數來自用同一驗證集選出的最佳 checkpoint。
 - 交接清單原始 cohort 雜湊採 Windows 的 CRLF。用同一批 266,952 個評分鍵與相同順序重序列化為 UTF-8／LF，SHA-256 為 `8a470f0926d908a622170a59885ad8b43b69c9637154b5e47ce7678ac9fb3136`。J 可先統一換行再核對跨平台結果。分析程式的 `*_source_sha256` 記錄執行當下的原始位元組，也會受 checkout 換行影響。
@@ -186,11 +190,14 @@ J 可從 [交接清單](../results/v2/validation/h2-validation-r1-summary/j_hand
 
 ~~~powershell
 $env:PYTHONPATH = 'src'
-# Use a new run ID to train from scratch without overwriting the frozen run.
+# r2: add --resume to continue an interrupted run from last.pt at the same commit.
 python -B -m v2.h2.run --device cuda --run-id h2-validation-r2
-python -B -m v2.h2.analyze --run-id h2-validation-r1 --top-k 8
-python -B -m v2.h2.ablate --run-id h2-validation-r1
+python -B -m v2.h2.analyze --run-id h2-validation-r2 --top-k 8
+python -B -m v2.h2.ablate --run-id h2-validation-r2
+python -B -m v2.h2.review --round r2
 ~~~
+
+`review` 會在 `j_handoff.json` 補上 J 契約欄位。之後單獨重跑 `analyze` 時，只要 6 組 run 與輸入雜湊不變，這些欄位會原樣保留；若 run 已改變，舊審查欄位會被捨棄，須重跑 `review`。
 
 ### H2 驗收
 - [x] H2✓ 固定／Adaptive 三 seed 對照齊全，跨 seed 圖分析與三張 embedding 投影均已保存（規劃 §6.5）。H2.4 的 STGCN Identity 並列交由 J 報告。

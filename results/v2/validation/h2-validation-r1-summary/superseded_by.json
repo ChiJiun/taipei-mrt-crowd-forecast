@@ -1,0 +1,5 @@
+{
+  "replacement_handoff": "results/v2/validation/h2-validation-r2-summary/j_handoff.json",
+  "replacement_review": "results/v2/validation/h2-validation-r2-summary/review.json",
+  "reason": "r1 used a 20-epoch cap; r2 reruns the same H6/H7 matrix with a 60-epoch cap and patience 5"
+}
