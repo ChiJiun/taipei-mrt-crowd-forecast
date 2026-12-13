@@ -92,17 +92,24 @@
   - 完成條件：四任務 × 整體／平日／週六／週日假日 MAE、樣本數、配對 ΔMAE 與日區塊 CI
 - [ ] G0.2 〔必做〕history-only 對照組（不含外部資訊；欄位固定）
 - [ ] G0.3 〔獨立選做〕比較固定剖面與因果剖面（expanding 或時間分塊）。因果版只用發報時可得且在該折擬合截止內的歷史，G0a／G0b 採相同政策（規劃 §5）
-- [ ] G1 G0 + Neighbour（欄位寫入設定檔）
-- [ ] G2 G0 + OD
-- [ ] G3 G0 + All Spatial
-- [ ] G4 OD-SVD 8／16 維（先固定是總維或各方向維；train-only、固定 random state）（規劃 §5「SVD 設計」）
-- [ ] G5 Scaled Residual 目標，與相同特徵的 direct 預測對照（規劃 §5「Residual 目標」）
-- [ ] G6 〔選做〕動態歷史剖面（近 4／8 週、EWMA、近期殘差；少數固定候選）
-- [ ] G6a 〔選做〕相似站異常比（top-k 事先固定，與 H9 同定義）
-- [ ] G6b 〔選做〕雨 × 平日尖峰、雨 × 假日下午
-  - 完成條件（G6a/G6b）：依規劃 §5 保留規則決定是否進入 G7，否則記為負面結果
-- [ ] G7 只組合驗證支持的設定；若無改善保留 G0
-- [ ] G8 保存模型、欄位清單、設定、checkpoint、驗證預測；選模紀錄寫入 `results/v2/validation/`
+- [x] G1 G0 + Neighbour（欄位寫入設定檔）
+- [x] G2 G0 + OD
+- [x] G3 G0 + All Spatial
+- [x] G4 OD-SVD 8／16 總維、train-only、固定 random state。僅 8 維保留站點 ID 的等權 MAE 點估計略低於 G0b，整體缺乏穩健的增益或維度排序。移除 ID 的單因子比較採同維度的 noid vs id。
+- [x] G5 Scaled Residual。與相同特徵的 G3 direct 配對，8 月四任務等權 MAE 低 1.79 人次。此差距限於共同 3,000 輪預算。G3 的 direct 排名與 G4 的細微排序仍不確定。
+- [x] ~~G6 動態歷史剖面~~ 已刪減：優先完成同預算的 G1–G5。
+- [x] ~~G6a 相似站異常比~~ 已刪減：延後探索性相似站消融。
+- [x] ~~G6b 雨 × 平日尖峰、雨 × 假日下午~~ 已刪減：沿用既有保守資訊設計。
+- [x] G7 交接已跑過的 G5（G3 特徵加殘差目標），未另擬合未驗證的組合。8 月用於早停和選模，9 月由 J 凍結後評估。
+- [x] G8 保存欄位、設定、原 checkpoint／曲線路徑和雜湊，並打包 Git 可重算的共用評分鍵與九組 8 月逐筆預測。
+
+從 Git checkout 在 repo 根目錄執行 `python -B src/v2_g_evidence.py`。入口只載入 F-3 validation panel，
+以凍結順序核對 266,952 筆營運時段評分鍵及真值，再從無損 Parquet 重算 36 個任務分數、52 組配對日區塊 CI。
+交接清單同時記錄標準 UTF-8/LF 鍵指紋與歷史 H2/J 使用的 CRLF 指紋，兩者來自相同順序的鍵。
+差值為候選減對照，負值代表候選 MAE 較低。這是同一份驗證樣本上的配對描述。
+[交接清單](../results/v2/validation/g-ablation-validation-f3/handoff.json)、
+[J 任務分數](../results/v2/validation/g-ablation-validation-f3/j_scores.csv)、
+[全部配對區間](../results/v2/validation/g-ablation-validation-f3/paired_ci.csv)。
 
 ### G 驗收
 - [ ] G✓ G0 重跑成功；G1–G5 有驗證結果；G6/G7 有選擇紀錄或取捨理由；未用測試 MAE 決策；負面結果保留（規劃 §5）
