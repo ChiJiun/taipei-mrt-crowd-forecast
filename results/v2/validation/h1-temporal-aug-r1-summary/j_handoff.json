@@ -458,5 +458,10 @@
   "cohort_key_sha256_lf": "41c976170eb27ffa1d7bc4e94fcf9c5d4445977fb38acbe37bff37057b897261",
   "cohort_key_hash_format": "EVALUATION_KEY columns, sorted by those columns, UTF-8 CSV with LF and header",
   "budget_review": "results/v2/validation/h1-review-aug-r1/review.json",
-  "epoch_budget_table": "results/v2/validation/h1-review-aug-r1/epoch_budget.csv"
+  "epoch_budget_table": "results/v2/validation/h1-review-aug-r1/epoch_budget.csv",
+  "config_source": {
+    "git_sha": "bf4a31402eb542bea343eb199533b7377da819d2",
+    "path": "configs/v2/h1.json",
+    "git_blob_sha256": "f0e368ffc275cd2f3ceebee2e34bcbbfaba2d322ace4f9e277af0483d7df4374"
+  }
 }

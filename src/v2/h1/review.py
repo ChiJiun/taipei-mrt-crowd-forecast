@@ -2,8 +2,11 @@
 from __future__ import annotations
 
 import argparse
+import hashlib
 import json
 from pathlib import Path
+import re
+import subprocess
 
 import numpy as np
 import pandas as pd
@@ -30,6 +33,21 @@ def _write_json(path: Path, value: dict) -> None:
     path.write_text(json.dumps(value, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
 
 
+def _config_source(root: Path, handoff: dict, *, cap: int) -> dict:
+    """Verify the frozen Git config even when the checkout has a newer budget."""
+    revision, path = handoff["training_git_sha"], handoff["config_path"]
+    if not re.fullmatch(r"[0-9a-f]{40}", revision) or path != "configs/v2/h1.json":
+        raise ContractError("unexpected H1 historical config reference")
+    blob = subprocess.check_output(["git", "show", f"{revision}:{path}"], cwd=root)
+    lf = blob.replace(b"\r\n", b"\n")
+    known_hashes = {hashlib.sha256(value).hexdigest() for value in (blob, lf, lf.replace(b"\n", b"\r\n"))}
+    config = json.loads(blob)
+    if (handoff["settings_file_sha256"] not in known_hashes
+            or config["epochs"] != cap or config["patience"] != 5):
+        raise ContractError("H1 historical config differs from the recorded hash or budget")
+    return {"git_sha": revision, "path": path, "git_blob_sha256": hashlib.sha256(blob).hexdigest()}
+
+
 def _review_tables(directory: Path, sensitivity: pd.DataFrame) -> None:
     keys = ["cohort_subset", "seed"]
     macro = sensitivity.groupby(keys + ["model_id"])["mae"].mean().unstack("model_id").reset_index()
@@ -51,13 +69,14 @@ def audit_round(root: Path, version: str) -> dict:
     source = manifests["stgcn"]
     same = ("stage", "contract_version", "training_git_sha", "fit_cutoff", "information_mode",
             "od_information_mode", "panel_sha256", "cohort_sha256", "scored_rows", "validation_origins",
-            "station_order", "decoder_columns", "settings_file_sha256")
+            "station_order", "decoder_columns", "config_path", "settings_file_sha256")
     if any(source[key] != manifests["temporal"][key] for key in same):
         raise ContractError("the STGCN and temporal handoffs do not share the same experiment")
     if source["stage"] != "validation" or source["contract_version"] != CONTRACT_VERSION:
         raise ContractError("H1 review requires F-3 validation handoffs")
     if source["fit_cutoff"] != str(TRAIN_END):
         raise ContractError("unexpected H1 train cutoff")
+    config_source = _config_source(root, source, cap=CAPS[version])
 
     panel_path = root / source["input_paths"]["panel"]
     if sha256_file(panel_path) != source["panel_sha256"]:
@@ -131,6 +150,7 @@ def audit_round(root: Path, version: str) -> dict:
     review = {
         "round": version, "ranking_status": status, "split": "validation",
         "training_git_sha": source["training_git_sha"], "epoch_cap": CAPS[version], "patience": 5,
+        "config_source": config_source,
         "runs": len(budget), "runs_stopped_at_cap": cap_count, "runs_best_at_cap": int(budget["best_at_cap"].sum()),
         "cohort_sha256": source["cohort_sha256"], "cohort_key_sha256_lf": portable_hash,
         "cohort_key_hash_format": COHORT_KEY_HASH_FORMAT, "proxy_stations": proxy_stations,
@@ -148,6 +168,7 @@ def audit_round(root: Path, version: str) -> dict:
     for group, manifest in manifests.items():
         manifest.update(
             ranking_status=status, cohort_key_sha256_lf=portable_hash, cohort_key_hash_format=COHORT_KEY_HASH_FORMAT,
+            config_source=config_source,
             budget_review=review_path.relative_to(root).as_posix(),
             epoch_budget_table=(result_dir / "epoch_budget.csv").relative_to(root).as_posix(),
         )
