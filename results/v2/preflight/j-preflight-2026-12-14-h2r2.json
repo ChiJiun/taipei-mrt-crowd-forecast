@@ -1,6 +1,6 @@
 {
   "preflight_version": "v2-J-preflight-3",
-  "generated_at": "2026-12-13T23:50:00+08:00",
+  "generated_at": "2026-12-14T02:23:01+08:00",
   "locked": false,
   "test_data_accessed": false,
   "handoff_reads_started": true,
@@ -12,7 +12,7 @@
   },
   "checkout_provenance": {
     "J": {
-      "git_sha": "13f3cfd47425411345e5921dbbad48faa8de2fcf",
+      "git_sha": "a12ad902277c9aec504c0888981034e0b1e5f37d",
       "git_dirty": false,
       "status_entries": 0
     },
