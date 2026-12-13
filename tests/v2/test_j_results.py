@@ -4,6 +4,7 @@ from __future__ import annotations
 import hashlib
 import json
 from pathlib import Path
+import subprocess
 import tempfile
 import unittest
 
@@ -113,8 +114,21 @@ class ResultTableContractTests(unittest.TestCase):
 class FinalEntryGateTests(unittest.TestCase):
     def setUp(self):
         self.temp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.temp.cleanup)
         self.root = Path(self.temp.name)
         self.spec = load_result_contract(ROOT)
+        self.spec["model_registry"] = [
+            row for row in self.spec["model_registry"] if row["model_id"] == "H6"
+        ]
+        self.git("init", "-q")
+        self.git("config", "user.email", "fixture@example.invalid")
+        self.git("config", "user.name", "J test fixture")
+        self.git("config", "commit.gpgsign", "false")
+        self.git("config", "core.autocrlf", "false")
+        self.git("config", "core.hooksPath", str(self.root / "unused-hooks"))
+        self.program = self.root / "runner.py"
+        self.program.write_text("# synthetic runner\n", encoding="utf-8")
+        (self.root / ".gitignore").write_text("/results/v2/final/\n", encoding="utf-8")
         (self.root / "artifacts").mkdir()
         self.artifact = self.root / "artifacts/model.bin"
         self.config = self.root / "artifacts/config.json"
@@ -122,62 +136,144 @@ class FinalEntryGateTests(unittest.TestCase):
         self.cohort = self.root / "artifacts/cohort.keys"
         self.evaluation = self.root / "artifacts/evaluation.json"
         self.schema = self.root / "artifacts/schema.json"
+        self.graph = self.root / "artifacts/graph.bin"
         self.artifact.write_bytes(b"model")
         self.config.write_text("{}", encoding="utf-8")
         self.panel.write_bytes(b"sealed panel fixture")
         self.cohort.write_bytes(b"ordered keys fixture")
         self.evaluation.write_text("{}", encoding="utf-8")
         self.schema.write_text("{}", encoding="utf-8")
+        self.graph.write_bytes(b"graph")
+        self.git("add", ".")
+        self.git("commit", "-qm", "freeze synthetic program")
+        self.frozen = self.git("rev-parse", "HEAD")
+        self.lock = self.root / "results/v2/locked_manifest.json"
         self.manifest = {
             "locked": True, "locked_at": "2026-12-18T00:00:00+08:00",
-            "git_sha": "a" * 40, "git_dirty": False,
+            "git_sha": self.frozen, "git_dirty": False,
             "panel_sha256": file_sha256(self.panel), "cohort_sha256": file_sha256(self.cohort),
-            "cohort_key_sha256": "b" * 64, "cohort_key_serialization": "csv-crlf",
+            "cohort_key_sha256": file_sha256(self.cohort), "cohort_key_serialization": "csv-crlf",
             "evaluation_config_sha256": file_sha256(self.evaluation),
             "output_schema_sha256": file_sha256(self.schema),
-            "alert_thresholds": {}, "required_comparisons": [], "information_scope": {},
+            "alert_thresholds": {}, "required_comparisons": [{"workflow": "H2", "model_id": "H6"}],
+            "information_scope": {},
             "final_output_directory": "results/v2/final",
             "hash_targets": [
                 {"role": "panel", "path": "artifacts/panel.parquet", "sha256": file_sha256(self.panel)},
                 {"role": "cohort", "path": "artifacts/cohort.keys", "sha256": file_sha256(self.cohort)},
+                {"role": "cohort_keys", "path": "artifacts/cohort.keys", "sha256": file_sha256(self.cohort)},
                 {"role": "evaluation_config", "path": "artifacts/evaluation.json", "sha256": file_sha256(self.evaluation)},
                 {"role": "output_schema", "path": "artifacts/schema.json", "sha256": file_sha256(self.schema)},
                 {"role": "model", "path": "artifacts/model.bin", "sha256": file_sha256(self.artifact)},
                 {"role": "config", "path": "artifacts/config.json", "sha256": file_sha256(self.config)},
+                {"role": "graph", "path": "artifacts/graph.bin", "sha256": file_sha256(self.graph)},
             ],
-            "runs": [{"workflow": "synthetic", "model_id": "fixture", "seed": 42,
+            "runs": [{"workflow": "H2", "model_id": "H6", "seed": seed,
                       "artifact_path": "artifacts/model.bin", "artifact_sha256": file_sha256(self.artifact),
                       "config_path": "artifacts/config.json", "config_sha256": file_sha256(self.config),
-                      "graph_hashes": {}, "max_budget": 1, "stop_reason": "fixture"}],
+                      "graph_hashes": {"artifacts/graph.bin": file_sha256(self.graph)},
+                      "max_budget": 1, "stop_reason": "fixture"}
+                     for seed in (42, 123, 2026)],
         }
 
-    def tearDown(self):
-        self.temp.cleanup()
+    def git(self, *args: str) -> str:
+        return subprocess.check_output(["git", "-C", str(self.root), *args], text=True).strip()
+
+    def write_lock(self):
+        self.lock.parent.mkdir(parents=True, exist_ok=True)
+        self.lock.write_text(json.dumps(self.manifest), encoding="utf-8")
+
+    def commit_lock(self):
+        self.write_lock()
+        self.git("add", "results/v2/locked_manifest.json")
+        self.git("commit", "-qm", "commit synthetic lock")
+
+    def gate(self):
+        return validate_final_entry_gate(self.root, self.spec)
 
     def test_gate_validates_before_any_final_output(self):
-        result = validate_final_entry_gate(self.root, self.manifest, self.spec,
-                                           git_sha="a" * 40, git_dirty=False)
+        self.commit_lock()
+        result = self.gate()
         self.assertFalse(result["prior_output"])
+        self.assertEqual(result["git_sha"], self.frozen)
+        self.assertEqual(result["head_git_sha"], self.git("rev-parse", "HEAD"))
+        self.assertNotEqual(result["git_sha"], result["head_git_sha"])
         self.assertEqual(set(result["verified_hash_targets"]),
-                         {"panel", "cohort", "evaluation_config", "output_schema", "model", "config"})
+                         {"panel", "cohort", "cohort_keys", "evaluation_config",
+                          "output_schema", "model", "config", "graph"})
 
-    def test_gate_rejects_unlocked_dirty_checksum_and_prior_output(self):
-        cases = []
-        unlocked = json.loads(json.dumps(self.manifest)); unlocked["locked"] = False
-        cases.append((unlocked, False, "locked=true"))
-        cases.append((self.manifest, True, "clean manifest"))
-        bad = json.loads(json.dumps(self.manifest)); bad["hash_targets"][0]["sha256"] = "0" * 64
-        cases.append((bad, False, "checksum mismatch"))
-        for manifest, dirty, message in cases:
-            with self.subTest(message=message), self.assertRaisesRegex(ResultContractError, message):
-                validate_final_entry_gate(self.root, manifest, self.spec,
-                                          git_sha="a" * 40, git_dirty=dirty)
+    def test_gate_rejects_missing_and_uncommitted_lock(self):
+        with self.assertRaisesRegex(ResultContractError, "committed locked manifest"):
+            self.gate()
+        self.write_lock()
+        with self.assertRaisesRegex(ResultContractError, "clean J worktree"):
+            self.gate()
+        self.git("add", "results/v2/locked_manifest.json")
+        with self.assertRaisesRegex(ResultContractError, "clean J worktree"):
+            self.gate()
+
+    def test_gate_rejects_unlocked_manifest(self):
+        self.manifest["locked"] = False
+        self.commit_lock()
+        with self.assertRaisesRegex(ResultContractError, "locked=true"):
+            self.gate()
+
+    def test_gate_rejects_post_freeze_program_changes(self):
+        self.commit_lock()
+        self.program.write_text("# changed runner\n", encoding="utf-8")
+        with self.assertRaisesRegex(ResultContractError, "clean J worktree"):
+            self.gate()
+        self.git("commit", "-qam", "change synthetic program")
+        with self.assertRaisesRegex(ResultContractError, "sole|only the committed lock"):
+            self.gate()
+
+    def test_gate_rejects_nonancestor_and_unknown_program_commit(self):
+        unrelated = self.git("commit-tree", self.git("rev-parse", "HEAD^{tree}"),
+                             "-m", "unrelated synthetic commit")
+        for frozen in (unrelated, "0" * 40):
+            with self.subTest(frozen=frozen), self.assertRaisesRegex(ResultContractError, "ancestor"):
+                self.manifest["git_sha"] = frozen
+                self.commit_lock()
+                self.gate()
+
+    def test_gate_rejects_wrong_input_checksum(self):
+        self.manifest["hash_targets"][0]["sha256"] = "0" * 64
+        self.commit_lock()
+        with self.assertRaisesRegex(ResultContractError, "checksum mismatch"):
+            self.gate()
+
+    def test_gate_rejects_output_and_deleted_output_in_history(self):
+        final = self.root / "results/v2/final/scores.csv"
+        final.parent.mkdir(parents=True)
+        final.write_text("synthetic output", encoding="utf-8")
+        self.git("add", "-f", "results/v2/final/scores.csv")
+        self.git("commit", "-qm", "record prior synthetic output")
+        self.git("rm", "-q", "results/v2/final/scores.csv")
+        self.git("commit", "-qm", "remove prior synthetic output")
+        self.manifest["git_sha"] = self.git("rev-parse", "HEAD")
+        self.commit_lock()
+        self.assertFalse(final.exists())
+        with self.assertRaisesRegex(ResultContractError, "already exists"):
+            self.gate()
+
+    def test_gate_rejects_ignored_existing_output(self):
+        self.commit_lock()
         final = self.root / "results/v2/final/run-1"
         final.mkdir(parents=True)
-        (final / "scores.csv").write_text("sealed", encoding="utf-8")
         with self.assertRaisesRegex(ResultContractError, "already exists"):
-            validate_final_entry_gate(self.root, self.manifest, self.spec,
-                                      git_sha="a" * 40, git_dirty=False)
+            self.gate()
+
+    def test_gate_rejects_empty_comparisons_and_missing_seed(self):
+        comparisons = self.manifest["required_comparisons"]
+        self.manifest["required_comparisons"] = []
+        self.commit_lock()
+        with self.assertRaisesRegex(ResultContractError, "nonempty required_comparisons"):
+            self.gate()
+        self.manifest["required_comparisons"] = comparisons
+        self.manifest["runs"].pop()
+        self.commit_lock()
+        with self.assertRaisesRegex(ResultContractError, "every required comparison and registry seed"):
+            self.gate()
 
     def test_preflight_export_is_confined_away_from_lock_and_final(self):
         allowed = self.root / "results/v2/preflight/evidence.json"

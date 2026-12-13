@@ -9,9 +9,9 @@
   "final_output_directory": "results/v2/final",
   "test_entry_preconditions": {
     "manifest_locked": "The manifest exists and locked is exactly true.",
-    "j_checkout_clean": "The J checkout is clean and HEAD equals manifest.git_sha.",
+    "j_checkout_clean": "The J worktree is clean. manifest.git_sha names the frozen program commit, an ancestor of HEAD. The tracked results/v2/locked_manifest.json is the only tree difference between those commits.",
     "manifest_hashes_match_artifacts": "Every declared panel, cohort-key, evaluation, output-schema, model, config, and graph hash matches the actual path before any September panel is opened.",
-    "no_prior_final_output": "results/v2/final does not exist or is empty; an existing run requires the separately documented correction/re-evaluation procedure.",
+    "no_prior_final_output": "results/v2/final is absent or empty and the checked-out Git history contains no changes to that path. Prior output requires the separately documented correction/re-evaluation procedure.",
     "fail_closed_order": "Verify every condition above before loading, inspecting, scoring, or summarizing September targets."
   },
   "information_scope": {
@@ -87,6 +87,7 @@
   ],
   "lock_manifest_required_fields": ["locked", "locked_at", "git_sha", "git_dirty", "panel_sha256", "cohort_sha256", "cohort_key_sha256", "cohort_key_serialization", "evaluation_config_sha256", "output_schema_sha256", "hash_targets", "runs", "alert_thresholds", "required_comparisons", "information_scope", "final_output_directory"],
   "locked_run_required_fields": ["workflow", "model_id", "seed", "artifact_path", "artifact_sha256", "config_path", "config_sha256", "graph_hashes", "max_budget", "stop_reason"],
+  "locked_comparison_rule": "required_comparisons lists workflow/model_id objects covering the frozen model registry. runs enumerates exactly one run for each required comparison and its registered seeds.",
   "prohibitions": [
     "Do not create results/v2/locked_manifest.json during preflight.",
     "Do not load, inspect, score, or summarize September targets during preflight.",

@@ -28,7 +28,7 @@ python -B -m v2.j_preflight `
   --output results/v2/preflight/j-preflight-2026-12-12.json
 ```
 
-The command reads upstream worktrees in place and does not copy artifacts. `--fixed-time <ISO-8601>` makes committed evidence byte-reproducible. Add `--require-complete` during the lock review; it returns 2 while any upstream or final-entry integration item is pending. Any failed validation returns 1.
+The command reads upstream worktrees in place. Use `--fixed-time <ISO-8601>` to reproduce the timestamp. `checkout_provenance.J` records the commit that generated the evidence. A subsequent evidence-only commit has a different HEAD. `--require-complete` returns 2 while an upstream or final-entry integration item is pending. Failed validation returns 1.
 
 If `results/v2/locked_manifest.json` exists, preflight stops before `_verify_g`, `_verify_h1`, or `_verify_h2` reads any handoff. Preflight output is confined to `results/v2/preflight/*.json`; it cannot target the manifest or `results/v2/final`.
 
@@ -63,11 +63,11 @@ Do not hide failed or non-improving G features, a GNN that does not beat LightGB
 
 The future final runner must call the pre-open gate before it loads any September panel. All conditions are mandatory:
 
-1. The manifest exists and has `locked: true`.
-2. The J worktree is clean, `git_dirty` is false, and HEAD equals `manifest.git_sha`.
-3. Every declared panel, cohort-key, evaluation, output-schema, model, config and graph path matches its manifest SHA. Run artifact/config hashes must be covered by `hash_targets`.
-4. `results/v2/final` is absent or empty. Any existing run rejects a second execution; corrections require a separately recorded reason and re-evaluation scope.
+1. Commit the manifest at `results/v2/locked_manifest.json` with `locked: true` and the SHA of the already-frozen program commit in `git_sha`.
+2. The J worktree is clean and the manifest records `git_dirty: false`. The frozen program commit is an ancestor of HEAD. The committed manifest is the sole tree difference between them.
+3. Every declared panel, cohort, serialized cohort-key, evaluation config, output schema, model, config and graph file matches its manifest SHA. Run artifact, config and graph hashes must be covered by `hash_targets`. The nonempty `required_comparisons` list covers the frozen registry and the runs cover each comparison's registered seeds.
+4. `results/v2/final` is absent or empty, with no prior output in the checked-out Git history. Corrections require a separately recorded reason and re-evaluation scope. A deleted, never-committed output leaves no Git history.
 
-The pure gate is implemented and synthetic-tested, but it is deliberately not connected to a September runner in this pre-lock PR. The corresponding preflight checks remain explicit `pending` entries, so `--require-complete` fails closed.
+The gate is tested with real temporary Git repositories and synthetic input files. Integration with the September runner and completion of its frozen registry remain pending, so `--require-complete` returns 2.
 
 On 12/18: integrate final G/H1/I/#27 handoffs; rerun with `--require-complete`; resolve all failures and pending items; review a manifest draft outside the reserved path; create the formal manifest once; then run every predeclared comparison and seed exactly once. Fill report/dashboard tables only from traced outputs and rerun strict cross-artifact number checks.

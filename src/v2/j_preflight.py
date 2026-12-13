@@ -79,6 +79,30 @@ def _model_spec(spec: dict[str, Any], workflow: str, model_id: str) -> dict[str,
                 if row["workflow"] == workflow and row["model_id"] == model_id)
 
 
+def _g_budget(models: list[dict], run: dict) -> tuple[bool, dict]:
+    at_cap = sum(model.get("cap_reached") is True for model in models)
+    stopped = sum(model.get("stopped_early") is True for model in models)
+    budget = {"models_at_cap": at_cap, "models_stopped_early": stopped,
+              "models_total": len(models), "max_rounds": run.get("max_rounds"),
+              "convergence_unverified_at_cap": at_cap}
+    valid = (bool(models) and at_cap == run.get("models_at_cap")
+             and stopped == run.get("models_stopped_early")
+             and all((model.get("cap_reached"), model.get("stopped_early"), model.get("stop_reason"))
+                     in {(True, False, "round_cap"), (False, True, "patience")}
+                     and model.get("max_rounds") == run.get("max_rounds") for model in models))
+    return valid, budget
+
+
+def _epoch_budget(runs: list[dict]) -> tuple[bool, dict]:
+    limits = [(run["best_epoch"], run["epochs_run"], run["train_config"]["epochs"]) for run in runs]
+    at_cap = sum(actual == maximum for _, actual, maximum in limits)
+    budget = {"runs_at_cap": at_cap, "runs_stopped_early": len(limits) - at_cap,
+              "runs_total": len(limits), "epoch_caps": sorted({maximum for _, _, maximum in limits}),
+              "convergence_unverified_at_cap": at_cap}
+    valid = bool(limits) and all(0 < best <= actual <= maximum for best, actual, maximum in limits)
+    return valid, budget
+
+
 def _normalized_row(score: Any, run: dict[str, Any], model: dict[str, Any], *,
                     workflow: str, panel_sha256: str, cohort_sha256: str,
                     artifact_sha256: str, config_sha256: str,
@@ -153,13 +177,11 @@ def _verify_g(root: Path, g_root: Path, spec: dict[str, Any], audit: Audit) -> t
               and _same([m["information_mode"] for m in models], "past_only")
               and _same([m["od_information_mode"] for m in models], "entries_only"),
               "G0 model records agree on contract, cutoff, seed, and scope.")
-    at_cap = sum(bool(model["cap_reached"]) for model in models)
-    stopped = sum(bool(model["stopped_early"]) for model in models)
-    audit.add("g.training_budget", at_cap == run["models_at_cap"] == 11
-              and stopped == run["models_stopped_early"] == 1
-              and all(model["stop_reason"] in {"round_cap", "patience"} for model in models),
-              "G0 exposes every budget/stop record: 11/12 reached the cap and convergence is unverified.",
-              models_at_cap=at_cap, models_stopped_early=stopped, max_rounds=run["max_rounds"])
+    budget_valid, budget = _g_budget(models, run)
+    audit.add("g.training_budget", budget_valid,
+              "G0 stopping metadata agrees with the counts derived from the fitted artifacts.", **budget)
+    audit.add("g.scores.sha256", artifacts["scores_sha256"] in _text_hashes(result_dir / "scores.csv"),
+              "G0 score export matches the recorded SHA-256, allowing platform line endings.")
 
     meta = {(m["model_id"], m["seed"], m["horizon"], m["direction"]): m for m in models}
     rows = []
@@ -179,8 +201,7 @@ def _verify_g(root: Path, g_root: Path, spec: dict[str, Any], audit: Audit) -> t
              "fit_cutoff": run["fit_cutoff"], "cohort_rows": len(cohort),
              "cohort_file_sha256": actual_file_hash, "cohort_key_sha256": key_hashes,
              "checkpoint_count": len(models), "seed": run["seed"],
-             "training_budget": {"models_at_cap": at_cap, "models_stopped_early": stopped,
-                                  "max_rounds": run["max_rounds"], "convergence": "unverified for 11/12"},
+             "training_budget": budget,
              "information_mode": run["config"]["information_mode"],
              "od_information_mode": run["config"]["od_information_mode"]}, pd.DataFrame(rows))
 
@@ -202,12 +223,12 @@ def _verify_h2(root: Path, spec: dict[str, Any], audit: Audit) -> tuple[dict[str
     audit.add("h2.settings.sha256", handoff["settings_file_sha256"] in _text_hashes(root / handoff["settings_path"]),
               "H2 settings match the handoff hash.")
     failures, graph_failures, metadata_failures, rows = [], [], [], []
-    first_run = None
+    run_records = []
     for item in runs:
         artifact = root / item["artifact_path"]
         directory = artifact.parent
         run = _json(directory / "run.json")
-        first_run = first_run or run
+        run_records.append(run)
         graph = _json(directory / "graph.json")
         if not artifact.is_file() or file_sha256(artifact) != item["artifact_sha256"]:
             failures.append(item["artifact_path"])
@@ -242,16 +263,16 @@ def _verify_h2(root: Path, spec: dict[str, Any], audit: Audit) -> tuple[dict[str
     audit.add("h2.checkpoints.sha256", not failures, "All six H2 best.pt files match.", failures=failures)
     audit.add("h2.graphs.sha256", not graph_failures, "H2 graph/support artifacts match.", failures=graph_failures)
     audit.add("h2.runs.metadata", not metadata_failures, "H2 run metadata is complete.", failures=metadata_failures)
-    audit.add("h2.training_budget", all(row["cap_reached"] for row in rows),
-              "All six H2 runs reached the 20-epoch cap; convergence remains unverified.",
-              runs_at_cap=6, max_epochs=20)
-    assert first_run is not None
+    budget_valid, budget = _epoch_budget(run_records)
+    audit.add("h2.training_budget", budget_valid, "H2 stopping counts are derived from per-run epoch records.",
+              **budget)
+    first_run = run_records[0]
     return ({"workflow": "H2 Graph WaveNet", "training_git_sha": sorted({r["training_git_sha"] for r in runs}),
              "data_version": first_run["data_version"], "panel_sha256": handoff["inputs_sha256"]["panel"],
              "fit_cutoff": handoff["fit_cutoff"], "cohort_rows": first_run["evaluation_rows"],
              "cohort_key_sha256": handoff["validation_cohort_sha256"], "checkpoint_count": len(runs),
              "seeds": list(EXPECTED_SEEDS), "models": ["H6 fixed OD", "H7 Adaptive"],
-             "training_budget": {"runs_at_cap": 6, "max_epochs": 20, "convergence": "unverified"},
+             "training_budget": budget,
              "information_mode": first_run["information_mode"],
              "od_information_mode": first_run["od_information_mode"]}, pd.DataFrame(rows))
 
@@ -402,18 +423,33 @@ def run_preflight(root: Path, g_root: Path, h1_root: Path | None = None, *,
         }
 
     audit.pending("g.formal_extensions", "G1-G5 and the validation-selected G7/no-combination decision are not frozen.")
-    audit.pending("g.daytype_full_metrics",
-                  "G0a/G0b day-type MAE exists, but subset WAPE/MASE were not computed; the final table remains pending.")
+    missing_subsets = {}
+    for workflow, model_id in sorted(expected_models):
+        model = _model_spec(spec, workflow, model_id)
+        observed = combined.loc[(combined.workflow == workflow) & (combined.model_id == model_id), "subset"]
+        missing = set(model["required_subsets"]) - set(observed)
+        if missing:
+            missing_subsets[f"{workflow}/{model_id}"] = sorted(missing)
+    if missing_subsets:
+        audit.pending("g.daytype_full_metrics",
+                      "Required subsets lack complete normalized metric rows.", missing_subsets=missing_subsets)
+    else:
+        try:
+            validate_result_rows(combined, spec, enforce_required_subsets=True)
+        except ResultContractError as exc:
+            audit.add("g.daytype_full_metrics", False, str(exc))
+        else:
+            audit.add("g.daytype_full_metrics", True, "All required subset metrics are present.")
     audit.pending("h1.r2.formal_handoff",
                   "H1 r1 is adapter-validated evidence only; the formal r2 handoff and freeze decision remain pending.")
     audit.pending("i.issue_36", "I must provide Issue #36 ingestion and offline acceptance evidence before lock.")
     audit.pending("alerts.thresholds", "Validation-selected alert thresholds and non-routine evaluation are required.")
     for check_id, detail in (
         ("final.entry.manifest_locked", "The future final entry must require locked=true before any September read."),
-        ("final.entry.clean_checkout", "The future final entry must require clean J HEAD equal to manifest.git_sha."),
+        ("final.entry.clean_checkout", "The runner must verify a clean J checkout and a committed lock as the sole change from the frozen ancestor."),
         ("final.entry.hash_targets", "The future final entry must verify every manifest hash against the actual path."),
-        ("final.entry.empty_output", "The future final entry must reject any existing results/v2/final output."),
-        ("final.entry.integration", "The pure gate is unit-tested but is not yet wired to a September runner."),
+        ("final.entry.empty_output", "The runner must reject final output in the worktree or its checked-out Git history."),
+        ("final.entry.integration", "The Git-tested gate awaits integration with a September runner and its frozen comparison registry."),
     ):
         audit.pending(check_id, detail)
     return _finish(audit, generated_at=generated_at, provenance=provenance,
