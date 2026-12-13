@@ -1,0 +1,5 @@
+{
+  "replacement_handoff": "results/v2/validation/h1-temporal-aug-r2-summary/j_handoff.json",
+  "replacement_review": "results/v2/validation/h1-review-aug-r2/review.json",
+  "reason": "r1 hit the common 20-epoch cap in all fifteen runs"
+}

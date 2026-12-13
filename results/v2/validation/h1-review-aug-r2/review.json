@@ -1,0 +1,42 @@
+{
+  "round": "r2",
+  "ranking_status": "august_comparison_patience_stopped",
+  "split": "validation",
+  "training_git_sha": "981aaa8ccad7d342533965fe0020d0faa57a8322",
+  "epoch_cap": 60,
+  "patience": 5,
+  "config_source": {
+    "git_sha": "981aaa8ccad7d342533965fe0020d0faa57a8322",
+    "path": "configs/v2/h1.json",
+    "git_blob_sha256": "a738e1d668503bfca215f26da7fa237ac28c46e903e9852e069ed6e7417a87e7"
+  },
+  "runs": 15,
+  "runs_stopped_at_cap": 0,
+  "runs_best_at_cap": 0,
+  "cohort_sha256": "6223afb2122d90bc4354877b64adcd1ba4bccde8ec2417e68d7c79271fbf49d1",
+  "cohort_key_sha256_lf": "41c976170eb27ffa1d7bc4e94fcf9c5d4445977fb38acbe37bff37057b897261",
+  "cohort_key_hash_format": "EVALUATION_KEY columns, sorted by those columns, UTF-8 CSV with LF and header",
+  "proxy_stations": [
+    "中原",
+    "中和",
+    "十四張",
+    "幸福",
+    "新北產業園區",
+    "新埔民生",
+    "景平",
+    "板新",
+    "橋和",
+    "秀朗橋"
+  ],
+  "proxy_macro_scope": {
+    "all": "four task means, equally weighted",
+    "exclude_od_proxy": "four task means, equally weighted, excluding the ten proxy stations",
+    "od_proxy_entries_only": "mean of the two entries-horizon MAEs; no valid exits at these stations"
+  },
+  "handoffs": {
+    "stgcn": "results/v2/validation/h1-stgcn-aug-r2-summary/j_handoff.json",
+    "temporal": "results/v2/validation/h1-temporal-aug-r2-summary/j_handoff.json"
+  },
+  "prediction_location": "H1 worktree, relative paths in the handoffs; large predictions are local only",
+  "best_epoch_selection": "August four-task macro MAE; August values are conditional on this selection"
+}

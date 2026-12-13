@@ -6,7 +6,9 @@ __pycache__/
 .DS_Store
 results/pred_*.parquet
 results/v2/quick/
-/results/v2/validation/h1-*/
+/results/v2/validation/h1-*/last.pt
+/results/v2/validation/h1-*/predictions.parquet
+/results/v2/validation/h1-*/*.partial
 /results/v2/validation/h2-*/*
 # Review evidence for the frozen H2 August run. Keep large predictions and
 # resumable training checkpoints local.
