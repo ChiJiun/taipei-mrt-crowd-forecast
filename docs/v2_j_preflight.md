@@ -28,7 +28,7 @@ python -B -m v2.j_preflight `
   --output results/v2/preflight/j-preflight-august.json
 ```
 
-Use the committed G and H1 source checkouts. Preflight reads them in place and excludes a source with tracked changes or non-ignored untracked files from the main table. Use `--fixed-time <ISO-8601>` to reproduce the timestamp. `checkout_provenance.J` records the commit that generated the evidence. A subsequent evidence-only commit has a different HEAD. `--require-complete` returns 2 while an upstream or final-entry item is pending. Failed validation returns 1 and records the failed handoff or missing file in the JSON evidence.
+Use the committed G and H1 source checkouts. Preflight reads them in place and excludes a source with tracked changes or non-ignored untracked files from the main table. Use `--fixed-time <ISO-8601>` to reproduce the timestamp; `generated_at` then records that given value rather than the time of the run, so committed evidence is generated without it. `checkout_provenance.J` records the commit that generated the evidence. A subsequent evidence-only commit has a different HEAD. `--require-complete` returns 2 while an upstream or final-entry item is pending. Failed validation returns 1 and records the failed handoff or missing file in the JSON evidence.
 
 If `results/v2/locked_manifest.json` exists, preflight stops before `_verify_g`, `_verify_h1`, or `_verify_h2` reads any handoff. Preflight output is confined to `results/v2/preflight/*.json`; it cannot target the manifest or `results/v2/final`.
 

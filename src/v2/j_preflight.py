@@ -72,6 +72,18 @@ def _require(valid: bool, message: str) -> None:
         raise ResultContractError(message)
 
 
+def _training_blob(root: Path, revision: str, path: str, workflow: str) -> bytes:
+    """Read a settings file at its training commit, failing as a contract error if absent."""
+    try:
+        return subprocess.check_output(["git", "-C", str(root), "show", f"{revision}:{path}"],
+                                       stderr=subprocess.DEVNULL)
+    except (OSError, subprocess.CalledProcessError) as exc:
+        raise ResultContractError(
+            f"{workflow} training commit {revision} does not provide {path} in {root.name}; "
+            "fetch full history (not a shallow clone) before running preflight"
+        ) from exc
+
+
 def _source_path(root: Path, relative: str, prefix: str) -> Path:
     path = (root / relative).resolve()
     allowed = (root / prefix).resolve()
@@ -495,7 +507,7 @@ def _verify_h2(root: Path, spec: dict[str, Any], audit: Audit, base: dict) -> tu
               and {(run["model_id"], run["seed"]) for run in runs} == expected,
               "H2 contains H6/H7 for all three predefined seeds.", count=len(runs))
     config = handoff["config_source"]
-    blob = subprocess.check_output(["git", "-C", str(root), "show", f'{config["git_sha"]}:{config["path"]}'])
+    blob = _training_blob(root, config["git_sha"], config["path"], "H2")
     settings = json.loads(blob)
     train_config = {key: settings[key] for key in ("batch_size", "epochs", "patience", "learning_rate", "weight_decay")}
     audit.add("h2.settings.sha256", config == review["config_source"] and config["path"] == handoff["settings_path"]
@@ -659,7 +671,7 @@ def _verify_h1(h1_root: Path, spec: dict[str, Any], audit: Audit, base: dict) ->
         _require(config == review["config_source"] and config["path"] == handoff["config_path"] == "configs/v2/h1.json"
                  and config["git_sha"] == handoff["training_git_sha"] == review["training_git_sha"],
                  "H1 r2 settings provenance differs")
-        blob = subprocess.check_output(["git", "-C", str(h1_root), "show", f'{config["git_sha"]}:{config["path"]}'])
+        blob = _training_blob(h1_root, config["git_sha"], config["path"], "H1")
         _require(hashlib.sha256(blob).hexdigest() == config["git_blob_sha256"] == handoff["settings_file_sha256"]
                  and config["git_blob_sha256"] in _text_hashes(h1_root / config["path"]),
                  "H1 r2 settings do not match the training commit")

@@ -9,7 +9,8 @@ from unittest.mock import patch
 
 import pandas as pd
 
-from v2.j_preflight import _epoch_budget, _g_budget, _h1_epoch_budget, cohort_key_hashes, run_preflight
+from v2.j_preflight import (_epoch_budget, _g_budget, _h1_epoch_budget, _training_blob, cohort_key_hashes,
+                            run_preflight)
 from v2.j_results import ResultContractError, preflight_exit_code
 
 
@@ -64,6 +65,11 @@ class JPreflightTests(unittest.TestCase):
             _h1_epoch_budget(run, item, dict(epochs=60, patience=4))
         with self.assertRaisesRegex(ResultContractError, "^H2 epoch_budget"):
             _h1_epoch_budget(run, {**item, "best_epoch": 44}, settings, workflow="H2")
+
+    def test_missing_training_commit_is_a_contract_error(self):
+        with tempfile.TemporaryDirectory() as directory:
+            with self.assertRaisesRegex(ResultContractError, "^H2 training commit 0{40} does not provide"):
+                _training_blob(Path(directory), "0" * 40, "configs/v2/h2.json", "H2")
 
     def test_dirty_g_is_excluded_from_august_main_table(self):
         clean = {"git_sha": "a" * 40, "git_dirty": False, "status_entries": 0}

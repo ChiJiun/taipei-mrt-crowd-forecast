@@ -10,18 +10,18 @@ results/v2/quick/
 /results/v2/validation/h1-*/predictions.parquet
 /results/v2/validation/h1-*/*.partial
 /results/v2/validation/h2-*/*
-# Review evidence for the frozen H2 August run. Keep large predictions and
+# Review evidence for the frozen H2 August runs (r1 20-epoch, r2 60-epoch). Keep large predictions and
 # resumable training checkpoints local.
-!/results/v2/validation/h2-validation-r1-*/run.json
-!/results/v2/validation/h2-validation-r1-*/graph.json
-!/results/v2/validation/h2-validation-r1-*/scores.csv
-!/results/v2/validation/h2-validation-r1-*/curve.csv
-!/results/v2/validation/h2-validation-r1-*/seed_adjacency.npy
-!/results/v2/validation/h2-validation-r1-*/diffusion_supports.npy
-!/results/v2/validation/h2-validation-r1-*/best.pt
-!/results/v2/validation/h2-validation-r1-summary/*.csv
-!/results/v2/validation/h2-validation-r1-summary/*.json
-!/results/v2/validation/h2-validation-r1-summary/functional_weights.npy
-!/results/v2/validation/h2-validation-r1-summary/embedding_tsne.png
+!/results/v2/validation/h2-validation-r[12]-*/run.json
+!/results/v2/validation/h2-validation-r[12]-*/graph.json
+!/results/v2/validation/h2-validation-r[12]-*/scores.csv
+!/results/v2/validation/h2-validation-r[12]-*/curve.csv
+!/results/v2/validation/h2-validation-r[12]-*/seed_adjacency.npy
+!/results/v2/validation/h2-validation-r[12]-*/diffusion_supports.npy
+!/results/v2/validation/h2-validation-r[12]-*/best.pt
+!/results/v2/validation/h2-validation-r[12]-summary/*.csv
+!/results/v2/validation/h2-validation-r[12]-summary/*.json
+!/results/v2/validation/h2-validation-r[12]-summary/functional_weights.npy
+!/results/v2/validation/h2-validation-r[12]-summary/embedding_tsne.png
 *.log
 colab_runs/

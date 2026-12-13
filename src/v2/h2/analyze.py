@@ -97,6 +97,34 @@ def compare(left, right, eligible, k):
     }
 
 
+HANDOFF_IDENTITY = ("run_id", "stage", "validation_cohort_sha256", "contract_version", "data_version",
+                    "fit_cutoff", "inputs_sha256", "settings_file_sha256")
+RUN_IDENTITY = ("run_id", "training_git_sha", "best_epoch", "artifact_sha256", "config_sha256",
+                "run_signature", "adjacency_sha256", "supports_sha256")
+
+
+def merge_handoff(existing, fresh):
+    """Keep fields that `v2.h2.review` added when the analysed runs are unchanged.
+
+    Review annotates the handoff after analysis. Rerunning analysis alone must not drop
+    those J contract fields, so they are carried over in their original key order. If
+    any run or input differs, the old review no longer applies and is discarded.
+    """
+    if existing is None:
+        return fresh
+    previous = {(run["model_id"], run["seed"]): run for run in existing.get("runs", [])}
+    current = {(run["model_id"], run["seed"]): run for run in fresh["runs"]}
+    if (previous.keys() != current.keys()
+            or any(existing.get(field) != fresh.get(field) for field in HANDOFF_IDENTITY)
+            or any(previous[key].get(field) != run.get(field)
+                   for key, run in current.items() for field in RUN_IDENTITY)):
+        return fresh
+    merged = dict(existing)
+    merged.update({key: value for key, value in fresh.items() if key != "runs"})
+    merged["runs"] = [{**previous[key], **run} for key, run in current.items()]
+    return merged
+
+
 def _handoff(prefix, first_run, runs):
     settings = ROOT / "configs/v2/h2.json"
     if not matches_input_sha256(settings, first_run["settings_file_sha256"]):
@@ -207,8 +235,13 @@ def main():
     )
     embedding_points.to_csv(summary / "embedding_tsne_points.csv", index=False)
     plot_embeddings(embedding_points, summary / "embedding_tsne.png")
-    (summary / "j_handoff.json").write_text(json.dumps(handoff, ensure_ascii=False, indent=2) + "\n",
-                                          encoding="utf-8")
+    handoff_path = summary / "j_handoff.json"
+    existing = (json.loads(handoff_path.read_text(encoding="utf-8"))
+                if handoff_path.is_file() else None)
+    handoff = merge_handoff(existing, handoff)
+    handoff_path.write_text(json.dumps(handoff, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+    if "cohort_key_sha256" not in handoff:
+        print(f"j_handoff.json has no J review fields; run python -B -m v2.h2.review for {args.run_id}")
     record = {
         "run_id": args.run_id, "top_k": args.top_k, "station_order": order,
         "training_git_sha": first_run["git_sha"],

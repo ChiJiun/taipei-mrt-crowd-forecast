@@ -168,7 +168,7 @@ r1 中 OD − Identity 的配對平均 macro MAE 差，全樣本是 −2.84，�
 - [x] H2.3 H2-b：三個 seed 各自從最佳 checkpoint 取 embedding，以 t-SNE 呈現並保存 ARI／NMI。
 - [ ] H2.4 解讀段落：可學習 embedding 的效果 vs. 跨站傳播，與 Identity（H2）差距並列（文獻 [26][74]）
 
-r2 六組都由 patience 停止（實跑 21–44 epochs，最佳 epoch 16–39，皆未達 60），前 20 個 epoch 的驗證 MAE 與訓練損失和 r1 逐位相同。8 月 macro MAE（seed 平均 ± 樣本標準差）為 H6 **91.06 ± 4.25**、H7 **80.36 ± 2.43**。同 seed 配對的 H7 − H6 為 −5.45／−12.92／−13.71（平均 **−10.70 ± 4.56**，相對 H6 低 11.75%，配對 t 檢定 p≈0.056，df=2）。三個 seed 方向一致，但 seed 數少，不宜稱為顯著。H7 的跨 seed Top-8 邊重疊平均 **19.9%**。H7 與功能相似參照的非對角 Pearson 平均 **−0.026**，Top-8 Jaccard **0.027**。在 108 個獨立 K-means 單位上，用 checkpoint 的接收與發送角色分解出的 embedding 進行分群後，ARI 平均 **0.246**（0.194–0.301），NMI 平均 **0.353**（0.314–0.391）。Embedding 有部分站型訊息，使用它算出的邊與功能參照仍只有很弱的對應。H7 的節點 embedding 增加 2,440 個參數。若 J 並列 STGCN Identity，應把它當成跨架構對照，同一架構內仍需額外控制組才能估計可學習 embedding 與跨站傳播各自的效果。
+r2 六組都由 patience 停止（實跑 21–44 epochs，最佳 epoch 16–39，皆未達 60），前 20 個 epoch 的驗證 MAE 與訓練損失和 r1 逐位相同。訓練中途關機一次，只有 H6 seed 2026 從第 4 個 epoch 結束時的 `last.pt` 續跑，自第 5 個 epoch 接續（[續跑紀錄](../results/v2/validation/h2-validation-r2-summary/resume.json)）；該組前 20 個 epoch 同樣和 r1 逐位相同。8 月 macro MAE（seed 平均 ± 樣本標準差）為 H6 **91.06 ± 4.25**、H7 **80.36 ± 2.43**。同 seed 配對的 H7 − H6 為 −5.45／−12.92／−13.71（平均 **−10.70 ± 4.56**，相對 H6 低 11.75%，配對 t 檢定 p≈0.056，df=2）。三個 seed 方向一致，但 seed 數少，不宜稱為顯著。H7 的跨 seed Top-8 邊重疊平均 **19.9%**。H7 與功能相似參照的非對角 Pearson 平均 **−0.026**，Top-8 Jaccard **0.027**。在 108 個獨立 K-means 單位上，用 checkpoint 的接收與發送角色分解出的 embedding 進行分群後，ARI 平均 **0.246**（0.194–0.301），NMI 平均 **0.353**（0.314–0.391）。Embedding 有部分站型訊息，使用它算出的邊與功能參照仍只有很弱的對應。H7 的節點 embedding 增加 2,440 個參數。若 J 並列 STGCN Identity，應把它當成跨架構對照，同一架構內仍需額外控制組才能估計可學習 embedding 與跨站傳播各自的效果。
 
 凍結三個 H7 checkpoint 後，只在推論時換圖。相同 8 月 cohort 的 macro MAE 為學習圖 **80.36 ± 2.43**、換成 Identity **594.31 ± 111.75**、換成 H6 固定 OD **591.37 ± 85.41**。這項消融反映已訓練 H7 對換圖的敏感度。替代圖與模型權重、BatchNorm 統計都沒有重新配適，因此其分數不能代替各圖重訓的結果。
 
@@ -180,7 +180,7 @@ J 可從 [交接清單](../results/v2/validation/h2-validation-r2-summary/j_hand
 
 **r2 與 H1 r2 並列（跨架構，僅供參考）**：H7 80.36 ± 2.43 低於 H1 STGCN OD（H4）90.08 ± 1.77 與 Identity（H2）93.85 ± 3.58；H6 91.06 ± 4.25 與 H4 相近。兩個工作流共用 seed 值與 8 月 cohort，但架構不同，同 seed 相減不是真正的配對設計。
 
-**r1（已由 r2 取代）**：r1 六組都停在 20 epochs 上限，H6 95.06 ± 0.55、H7 83.97 ± 1.87（H7 低 11.67%）。[r1 交接清單](../results/v2/validation/h2-validation-r1-summary/j_handoff.json) 保留作為預算診斷，並以 `superseded_by.json` 指向 r2。r2 的 H6／H7 seed 2026 在 r1 已於第 16／19 epoch 達最佳，延長預算後最佳 epoch 與分數不變。
+**r1（已由 r2 取代）**：r1 六組都停在 20 epochs 上限，H6 95.06 ± 0.55、H7 83.97 ± 1.87（H7 低 11.67%）。[r1 交接清單](../results/v2/validation/h2-validation-r1-summary/j_handoff.json) 保留作為預算診斷，並以 `superseded_by.json` 指向 r2。r2 的 H6／H7 seed 2026 在 r1 已於第 16／19 epoch 達最佳，延長預算後最佳 epoch 與分數不變。原因是 patience 為 5，這兩組在 r1 只要再跑到第 21／24 個 epoch 就會自然停止，20 輪上限只比自然停止早 1／4 輪截斷，最佳點已經出現。
 
 **r1 複審交接註記（歷史）**
 
@@ -196,6 +196,8 @@ python -B -m v2.h2.analyze --run-id h2-validation-r2 --top-k 8
 python -B -m v2.h2.ablate --run-id h2-validation-r2
 python -B -m v2.h2.review --round r2
 ~~~
+
+`review` 會在 `j_handoff.json` 補上 J 契約欄位。之後單獨重跑 `analyze` 時，只要 6 組 run 與輸入雜湊不變，這些欄位會原樣保留；若 run 已改變，舊審查欄位會被捨棄，須重跑 `review`。
 
 ### H2 驗收
 - [x] H2✓ 固定／Adaptive 三 seed 對照齊全，跨 seed 圖分析與三張 embedding 投影均已保存（規劃 §6.5）。H2.4 的 STGCN Identity 並列交由 J 報告。

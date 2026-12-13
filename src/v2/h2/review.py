@@ -37,6 +37,14 @@ def _file(root: Path, path: Path) -> dict:
     return {"path": path.relative_to(root).as_posix(), "sha256": sha256_file(path)}
 
 
+def annotate_handoff(handoff: dict, run_fields: dict, top_fields: dict) -> dict:
+    """Add the review's J contract fields to an analysis handoff in place."""
+    for item in handoff["runs"]:
+        item.update(run_fields[item["model_id"], item["seed"]])
+    handoff.update(top_fields)
+    return handoff
+
+
 def ordered_key_hashes(cohort: pd.DataFrame) -> dict[str, str]:
     """Hashes of the evaluation keys in cohort order (LF and the historical CRLF) and sorted LF."""
     keys = cohort[EVALUATION_KEY]
@@ -58,7 +66,12 @@ def _config_source(root: Path, revision: str, expected_hash: str, *, cap: int) -
     path = "configs/v2/h2.json"
     if not re.fullmatch(r"[0-9a-f]{40}", revision):
         raise ContractError("unexpected H2 training revision")
-    blob = subprocess.check_output(["git", "show", f"{revision}:{path}"], cwd=root)
+    try:
+        blob = subprocess.check_output(["git", "show", f"{revision}:{path}"], cwd=root,
+                                       stderr=subprocess.DEVNULL)
+    except (OSError, subprocess.CalledProcessError) as exc:
+        raise ContractError(f"H2 training commit {revision} does not provide {path}; "
+                            "fetch full history before the review") from exc
     lf = blob.replace(b"\r\n", b"\n")
     known = {hashlib.sha256(value).hexdigest() for value in (blob, lf, lf.replace(b"\n", b"\r\n"))}
     config = json.loads(blob)
@@ -98,7 +111,7 @@ def audit_round(root: Path, version: str) -> dict:
     if fingerprints["crlf"] != handoff["validation_cohort_sha256"]:
         raise ContractError("H2 ordered CRLF cohort hash differs from the handoff")
 
-    rows = []
+    rows, run_fields = [], {}
     for item in handoff["runs"]:
         directory = root / Path(item["artifact_path"]).parent
         run = _json(directory / "run.json")
@@ -116,7 +129,7 @@ def audit_round(root: Path, version: str) -> dict:
         if not np.isclose(scores["mae"].mean(), run["val_macro_mae"], rtol=0, atol=1e-9):
             raise ContractError(f"{item['run_id']} scores differ from the recorded macro MAE")
         status = convergence_status(budget)
-        item.update(
+        run_fields[item["model_id"], item["seed"]] = dict(
             val_macro_mae=run["val_macro_mae"], epochs_run=budget["epochs_run"], epoch_budget=budget,
             budget_unit="epoch", max_budget=cap, actual_budget=budget["epochs_run"],
             best_iteration_or_epoch=budget["best_epoch"], cap_reached=budget["stop_reason"] == "epoch_cap",
@@ -145,13 +158,13 @@ def audit_round(root: Path, version: str) -> dict:
         "best_epoch_selection": "August four-task macro MAE; August values are conditional on this selection",
     }
     _write_json(summary / "review.json", review)
-    handoff.update(
+    annotate_handoff(handoff, run_fields, dict(
         ranking_status=ranking, panel_sha256=review["panel_sha256"],
         cohort_key_sha256=fingerprints["lf"], cohort_key_serialization=ORDERED_LF_FORMAT,
         cohort_key_sha256_sorted_lf=fingerprints["sorted_lf"], config_source=config_source,
         budget_review=(summary / "review.json").relative_to(root).as_posix(),
         epoch_budget_table=(summary / "epoch_budget.csv").relative_to(root).as_posix(),
-    )
+    ))
     _write_json(handoff_path, handoff)
     if version == "r2":
         _write_json(base / "h2-validation-r1-summary/superseded_by.json", {
