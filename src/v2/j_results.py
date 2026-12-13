@@ -74,6 +74,8 @@ def validate_result_rows(frame: pd.DataFrame, spec: dict[str, Any], *,
     sample_counts = {(int(key[0]), key[2:]): value for key, value in spec["task_sample_counts"].items()}
     for model in sorted(models):
         rows = frame.loc[(frame.workflow == model[0]) & (frame.model_id == model[1])]
+        if not rows["architecture"].eq(registry[model]["architecture"]).all() or not rows["graph"].eq(registry[model]["graph"]).all():
+            raise ResultContractError(f"architecture or graph differs from the registry for {model}")
         expected_seeds = set(registry[model]["expected_seeds"])
         if set(rows["seed"].astype(int)) != expected_seeds:
             raise ResultContractError(f"wrong seed set for {model}")
@@ -256,6 +258,8 @@ def validate_final_entry_gate(root: Path, spec: dict[str, Any]) -> dict[str, Any
         raise ResultContractError("manifest final output directory differs from the contract")
     if not HEX64.fullmatch(str(manifest.get("cohort_key_sha256", ""))):
         raise ResultContractError("manifest ordered cohort-key hash is invalid")
+    if manifest.get("cohort_key_serialization") != spec["cohort_key_serialization"]:
+        raise ResultContractError("manifest must use the canonical F-3 ordered LF cohort serialization")
     runs = _validate_locked_runs(manifest, spec)
     targets = manifest.get("hash_targets")
     if not isinstance(targets, list) or not targets:

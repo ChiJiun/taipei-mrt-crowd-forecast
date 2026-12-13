@@ -9,8 +9,8 @@ from unittest.mock import patch
 
 import pandas as pd
 
-from v2.j_preflight import _epoch_budget, _g_budget, cohort_key_hashes, run_preflight
-from v2.j_results import preflight_exit_code
+from v2.j_preflight import _epoch_budget, _g_budget, _h1_epoch_budget, cohort_key_hashes, run_preflight
+from v2.j_results import ResultContractError, preflight_exit_code
 
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -44,6 +44,45 @@ class JPreflightTests(unittest.TestCase):
         })
         hashes = cohort_key_hashes(frame)
         self.assertNotEqual(hashes["lf"], hashes["crlf"])
+        reversed_keys = pd.concat([frame.assign(station_id="B"), frame])
+        original = cohort_key_hashes(reversed_keys)
+        sorted_keys = cohort_key_hashes(reversed_keys.sort_values("station_id"))
+        self.assertNotEqual(original["lf"], original["sorted_lf"])
+        self.assertEqual(original["sorted_lf"], sorted_keys["lf"])
+
+    def test_h1_epoch_budget_must_match_the_run_settings_and_patience(self):
+        budget = dict(epoch_cap=60, epochs_run=50, best_epoch=45, patience=5, epochs_after_best=5,
+                      best_at_cap=False, stop_reason="patience_exhausted")
+        settings = dict(epochs=60, patience=5)
+        run = dict(epochs_run=50, best_epoch=45, train_config=settings, epoch_budget=budget)
+        item = dict(epochs_run=50, best_epoch=45, epoch_budget=budget)
+        self.assertEqual(_h1_epoch_budget(run, item, settings), budget)
+        for modified in ({**budget, "best_at_cap": True}, {**budget, "stop_reason": "epoch_cap"}):
+            with self.subTest(modified=modified), self.assertRaisesRegex(ResultContractError, "epoch_budget"):
+                _h1_epoch_budget(run, {**item, "epoch_budget": modified}, settings)
+        with self.assertRaisesRegex(ResultContractError, "epoch_budget"):
+            _h1_epoch_budget(run, item, dict(epochs=60, patience=4))
+
+    def test_dirty_g_is_excluded_from_august_main_table(self):
+        clean = {"git_sha": "a" * 40, "git_dirty": False, "status_entries": 0}
+        dirty = {"git_sha": "b" * 40, "git_dirty": True, "status_entries": 1}
+        with patch("v2.j_preflight._git_state", side_effect=[clean, dirty]), \
+                patch("v2.j_preflight._verify_g") as verify:
+            report = run_preflight(ROOT, ROOT)
+        verify.assert_not_called()
+        self.assertNotIn("unified_result_contract", report["verified_handoffs"])
+        self.assertIn(("G.checkout", "pending"), {(c["check_id"], c["status"]) for c in report["checks"]})
+        self.assertEqual(preflight_exit_code(report, require_complete=True), 2)
+
+    def test_missing_local_handoff_artifact_has_structured_evidence(self):
+        clean = {"git_sha": "a" * 40, "git_dirty": False, "status_entries": 0}
+        with patch("v2.j_preflight._git_state", return_value=clean), \
+                patch("v2.j_preflight._verify_g", side_effect=FileNotFoundError(
+                    2, "missing file", str(ROOT / "data/interim/cohort.parquet"))):
+            report = run_preflight(ROOT, ROOT)
+        self.assertIn({"check_id": "handoff.G0", "status": "fail",
+                       "detail": "Missing artifact: data/interim/cohort.parquet"}, report["checks"])
+        self.assertEqual(preflight_exit_code(report, require_complete=True), 1)
 
     def test_manifest_presence_stops_before_handoff_reads(self):
         with tempfile.TemporaryDirectory() as temp:

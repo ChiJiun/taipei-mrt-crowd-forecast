@@ -6,14 +6,14 @@ This is an unlocked technical draft for Issue #20. It reads only August validati
 
 | Workflow | Architecture / model IDs | Evidence checked now | Still required before lock |
 |---|---|---|---|
-| G | LightGBM `history-only`, `G0a`, `G0b` | Tracked metadata plus 12 read-only gitignored fitted artifacts in the G worktree; full budget/stop records | G1–G5; G7/no-combination decision; day-type WAPE/MASE not already computed |
-| H1 | GRU `H0`; TCN `H1`; STGCN `H2` Identity, `H3` Physical, `H4` OD | Read-only r1 temporal/STGCN handoffs, 15 checkpoints/predictions/scores/curves/run records and graphs | Formal r2 handoff and freeze decision |
+| G | LightGBM `history-only`, `G0a`, `G0b`, G1–G5 | 12 G0 artifacts, G0 day types rescored, #42's 36 task scores and 52 paired intervals checked | Bundle the G runtime files and freeze the comparison registry. G nominates the existing G5 as G7. |
+| H1 | GRU `H0`; TCN `H1`; STGCN `H2` Identity, `H3` Physical, `H4` OD | r2 supplies 15 runs with epoch budget, settings, checkpoints, predictions, scores, curves and graph checks. r1 remains a historical budget diagnostic. | Bundle r2 and freeze the comparison registry |
 | H2 workflow | Graph WaveNet `H6` fixed OD, `H7` Adaptive | `j_handoff.json`, six `best.pt` files, graph/support artifacts and run records | Preserve all null/negative graph findings after lock |
 | I | Dashboard / offline delivery | Existing v1/demo work is outside this preflight | Issue #36 v2 ingestion contract and offline acceptance evidence |
 
 The label “H2” is overloaded. `workflow=H1, model_id=H2, architecture=STGCN, graph=identity` means the STGCN Identity control. `workflow=H2, architecture=Graph WaveNet` means the Graph WaveNet workstream.
 
-G0 exposes a material limitation rather than hiding it: 11 of 12 fitted task artifacts reached the predeclared 3,000-round cap and their convergence remains unverified. Current H1 r1 and H2 runs likewise reached their 20-epoch cap. The executable result contract requires every row to retain this budget and stop disclosure.
+G0 reached the 3,000-round cap in 11 of 12 fitted task artifacts. H1 r2 reached its validation patience in all 15 runs. H1 r1 and H2 reached the 20-epoch cap. Each task row retains its training budget and stop disclosure.
 
 ## Re-run the sealed preflight
 
@@ -25,14 +25,14 @@ python -B -m v2.j_preflight `
   --root . `
   --g-worktree <path-to-G-worktree> `
   --h1-worktree <path-to-H1-worktree> `
-  --output results/v2/preflight/j-preflight-2026-12-12.json
+  --output results/v2/preflight/j-preflight-august.json
 ```
 
-The command reads upstream worktrees in place. Use `--fixed-time <ISO-8601>` to reproduce the timestamp. `checkout_provenance.J` records the commit that generated the evidence. A subsequent evidence-only commit has a different HEAD. `--require-complete` returns 2 while an upstream or final-entry integration item is pending. Failed validation returns 1.
+Use the committed G and H1 source checkouts. Preflight reads them in place and excludes a source with tracked changes or non-ignored untracked files from the main table. Use `--fixed-time <ISO-8601>` to reproduce the timestamp. `checkout_provenance.J` records the commit that generated the evidence. A subsequent evidence-only commit has a different HEAD. `--require-complete` returns 2 while an upstream or final-entry item is pending. Failed validation returns 1 and records the failed handoff or missing file in the JSON evidence.
 
 If `results/v2/locked_manifest.json` exists, preflight stops before `_verify_g`, `_verify_h1`, or `_verify_h2` reads any handoff. Preflight output is confined to `results/v2/preflight/*.json`; it cannot target the manifest or `results/v2/final`.
 
-G records a raw Parquet file hash for its cohort; H1/H2 record the ordered evaluation-key CSV. J reconstructs `station_id, origin_ts, target_ts, horizon, direction` from G and checks explicit LF and CRLF serializations. The matching serialization, panel SHA and checkout/training Git provenance are retained.
+J uses the F-3 `build_regression_cohort` order and the five columns `station_id, origin_ts, target_ts, horizon, direction` serialized as UTF-8 CSV with header and LF, including the final LF. Timestamps are timezone-naive, formatted as `YYYY-MM-DD HH:MM:SS`. The original ordered LF digest is `8a470f09…`. The same cohort yields ordered CRLF `6223afb2…` (H1 and H2) and sorted LF `41c97617…` (H1 r2). The report keeps these separately from G's Parquet file digest and all training SHAs.
 
 ## Executable unified result table
 
@@ -44,7 +44,19 @@ G records a raw Parquet file hash for its cohort; H1/H2 record the ordered evalu
 - finite MAE/RMSE/WAPE/MASE, actual checkpoint/config hashes and 40-character training Git SHA;
 - max, actual and best training budget, cap flag, stop reason and convergence status.
 
-It then creates per-task and four-task equal-weight macro rows. Each reports MAE/WAPE/MASE mean and sample SD plus `n_seeds`. G's single-seed SD is explicitly `not_applicable_single_seed`, never zero. The G0 day-type file currently supplies subset MAE/paired CI but not subset WAPE/MASE; those missing values remain a lock-blocking pending item rather than being fabricated.
+It then creates per-task and four-task equal-weight macro rows with MAE/WAPE/MASE mean and sample SD plus `n_seeds`. Single-seed SD is `not_applicable_single_seed`. G0's day-type rows are recomputed from the original August predictions using the fixed F-3 mask, target-day classification and training-only MASE scales. Counts and MAE are cross-checked against the paired table. G extensions are rescored from the lossless August Parquet and deduplicated against G0b. The paired CI table is checked against its recorded SHA, complete comparison matrix, score deltas and reporting fields.
+
+## Portable artifact bundle before freeze
+
+J owns the runtime bundle under the existing ignored path `data/interim/v2/j-frozen/`. Keep each source's relative paths under a workflow directory, for example `data/interim/v2/j-frozen/G/data/interim/v2/formal/…`. The bundle is pending in this preflight.
+
+| Source | Files to stage for runtime or August reproducibility |
+|---|---|
+| G | The 12 G0 and 32 extension task checkpoints, both settings files, G's training-time OD/SVD and feature-fitting provenance, the shared August cohort, and G0a/G0b predictions for day-type replay. G's committed lossless August evidence covers extension rescoring. |
+| H1 | The 15 r2 `best.pt` files, the three STGCN graph matrices and descriptions, and the exact r2 settings from the training commit. Preserve the 15 ignored August prediction files for independent replay. |
+| H2 | The six `best.pt` files, graph adjacency/diffusion supports, and trained settings. The current J base contains the committed model/support files. Any separate August replay export belongs in the evidence bundle once its checksum is available. |
+
+Record each file's source commit, relative path, byte SHA-256 and destination. Check the source against the handoff first. Copy in binary form and compare destination and source SHA-256 with `Get-FileHash -Algorithm SHA256 -LiteralPath <file>`. When a source publishes an LF-normalized text checksum, verify that upstream checksum separately and record the actual byte SHA-256 for J. Keep the inventory alongside the lock draft for review. Verify each final `hash_targets` path is relative to the J checkout and points to the actual staged file. Confirm `git check-ignore` on private bundle paths and `git status --porcelain --untracked-files=all` on the J checkout. Include only the frozen runtime inputs in the final runner's hash targets. August replay data stays with the provenance inventory.
 
 ## Scope and language for report and slides
 
@@ -70,4 +82,4 @@ The future final runner must call the pre-open gate before it loads any Septembe
 
 The gate is tested with real temporary Git repositories and synthetic input files. Integration with the September runner and completion of its frozen registry remain pending, so `--require-complete` returns 2.
 
-On 12/18: integrate final G/H1/I/#27 handoffs; rerun with `--require-complete`; resolve all failures and pending items; review a manifest draft outside the reserved path; create the formal manifest once; then run every predeclared comparison and seed exactly once. Fill report/dashboard tables only from traced outputs and rerun strict cross-artifact number checks.
+On 12/18, review the comparison registry, I and the alert thresholds, stage and rehash the portable bundle, and rerun preflight with `--require-complete`. After resolving the pending checks, review a manifest draft outside the reserved path and commit the formal manifest once. Run each frozen comparison and seed once, then verify report and dashboard numbers against the resulting artifacts.

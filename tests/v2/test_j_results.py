@@ -62,8 +62,8 @@ class ResultTableContractTests(unittest.TestCase):
         validate_result_rows(frame, spec, expected_models=expected, enforce_required_subsets=True)
         summary = summarize_result_rows(frame, spec)
         validate_summary_rows(summary, spec)
-        self.assertEqual(len(summary), 80)
-        self.assertEqual(summary.task.value_counts().to_dict(), {"task": 64, "macro": 16})
+        self.assertEqual(len(summary), 120)
+        self.assertEqual(summary.task.value_counts().to_dict(), {"task": 96, "macro": 24})
         g = summary[(summary.workflow == "G") & (summary.model_id == "G0a")]
         self.assertTrue(g.mae_sd.isna().all())
         self.assertTrue(g.sd_status.eq("not_applicable_single_seed").all())
@@ -152,7 +152,8 @@ class FinalEntryGateTests(unittest.TestCase):
             "locked": True, "locked_at": "2026-12-18T00:00:00+08:00",
             "git_sha": self.frozen, "git_dirty": False,
             "panel_sha256": file_sha256(self.panel), "cohort_sha256": file_sha256(self.cohort),
-            "cohort_key_sha256": file_sha256(self.cohort), "cohort_key_serialization": "csv-crlf",
+            "cohort_key_sha256": file_sha256(self.cohort),
+            "cohort_key_serialization": self.spec["cohort_key_serialization"],
             "evaluation_config_sha256": file_sha256(self.evaluation),
             "output_schema_sha256": file_sha256(self.schema),
             "alert_thresholds": {}, "required_comparisons": [{"workflow": "H2", "model_id": "H6"}],

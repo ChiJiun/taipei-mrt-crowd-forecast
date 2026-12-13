@@ -1,5 +1,5 @@
 {
-  "contract_version": "v2-J-preflight-2",
+  "contract_version": "v2-J-preflight-3",
   "locked": false,
   "purpose": "Executable validation/result schema only; this file never unlocks the September test split.",
   "upstream_contract_version": "v2-F-3",
@@ -7,6 +7,7 @@
   "validation_split": "2026-08",
   "test_split": "2026-09 (sealed until J creates and verifies results/v2/locked_manifest.json)",
   "final_output_directory": "results/v2/final",
+  "cohort_key_serialization": "F-3 build_regression_cohort order, EVALUATION_KEY, UTF-8 CSV with header and LF",
   "test_entry_preconditions": {
     "manifest_locked": "The manifest exists and locked is exactly true.",
     "j_checkout_clean": "The J worktree is clean. manifest.git_sha names the frozen program commit, an ancestor of HEAD. The tracked results/v2/locked_manifest.json is the only tree difference between those commits.",
@@ -55,6 +56,14 @@
     {"workflow": "G", "model_id": "history-only", "architecture": "LightGBM", "graph": "none", "role": "at-most-24-hour observed-entry history control", "expected_seeds": [42], "required_subsets": ["overall"]},
     {"workflow": "G", "model_id": "G0a", "architecture": "LightGBM", "graph": "none", "role": "legacy two-class-effective day-type control", "expected_seeds": [42], "required_subsets": ["overall", "workday", "saturday", "sunday_or_special_holiday"]},
     {"workflow": "G", "model_id": "G0b", "architecture": "LightGBM", "graph": "none", "role": "corrected three-class day-type baseline", "expected_seeds": [42], "required_subsets": ["overall", "workday", "saturday", "sunday_or_special_holiday"]},
+    {"workflow": "G", "model_id": "G1", "architecture": "LightGBM", "graph": "physical", "role": "physical entry features", "expected_seeds": [42], "required_subsets": ["overall"]},
+    {"workflow": "G", "model_id": "G2", "architecture": "LightGBM", "graph": "od", "role": "train-only OD features", "expected_seeds": [42], "required_subsets": ["overall"]},
+    {"workflow": "G", "model_id": "G3", "architecture": "LightGBM", "graph": "physical+od", "role": "combined features and direct-target control", "expected_seeds": [42], "required_subsets": ["overall"]},
+    {"workflow": "G", "model_id": "G4_8_id", "architecture": "LightGBM", "graph": "od-svd", "role": "8D OD-SVD with station ID", "expected_seeds": [42], "required_subsets": ["overall"]},
+    {"workflow": "G", "model_id": "G4_8_noid", "architecture": "LightGBM", "graph": "od-svd", "role": "8D OD-SVD without station ID", "expected_seeds": [42], "required_subsets": ["overall"]},
+    {"workflow": "G", "model_id": "G4_16_id", "architecture": "LightGBM", "graph": "od-svd", "role": "16D OD-SVD with station ID", "expected_seeds": [42], "required_subsets": ["overall"]},
+    {"workflow": "G", "model_id": "G4_16_noid", "architecture": "LightGBM", "graph": "od-svd", "role": "16D OD-SVD without station ID", "expected_seeds": [42], "required_subsets": ["overall"]},
+    {"workflow": "G", "model_id": "G5", "architecture": "LightGBM", "graph": "physical+od", "role": "residual target with G3 features, existing arm nominated for G7", "expected_seeds": [42], "required_subsets": ["overall"]},
     {"workflow": "H1", "model_id": "H0", "architecture": "GRU", "graph": "none", "role": "deep temporal baseline", "expected_seeds": [42, 123, 2026], "required_subsets": ["overall"]},
     {"workflow": "H1", "model_id": "H1", "architecture": "TCN", "graph": "none", "role": "deep temporal baseline", "expected_seeds": [42, 123, 2026], "required_subsets": ["overall"]},
     {"workflow": "H1", "model_id": "H2", "architecture": "STGCN", "graph": "identity", "role": "STGCN Identity control; not the H2 workflow", "expected_seeds": [42, 123, 2026], "required_subsets": ["overall"]},
@@ -64,8 +73,8 @@
     {"workflow": "H2", "model_id": "H7", "architecture": "Graph WaveNet", "graph": "adaptive_bidirectional", "role": "Graph WaveNet adaptive graph", "expected_seeds": [42, 123, 2026], "required_subsets": ["overall"]}
   ],
   "required_validation_handoffs": {
-    "G": {"required_comparisons": ["history-only", "G0a", "G0b", "G1", "G2", "G3", "G4", "G5"], "currently_verified": ["history-only", "G0a", "G0b"], "pending": ["G1", "G2", "G3", "G4", "G5", "validation-selected G7 or explicit no-combination decision", "G0a/G0b WAPE and MASE for all four day-type subsets"]},
-    "H1": {"required_comparisons": ["H0 GRU", "H1 TCN", "H2 STGCN Identity", "H3 STGCN Physical", "H4 STGCN OD"], "seeds": [42, 123, 2026], "interim_verified": "r1 adapters only", "pending": ["formal r2 handoff and freeze decision"]},
+    "G": {"required_comparisons": ["history-only", "G0a", "G0b", "G1", "G2", "G3", "G4_8_id", "G4_8_noid", "G4_16_id", "G4_16_noid", "G5"], "validation_candidate": "G5 (existing arm, no separate G7 run)", "pending": ["freeze decision and artifact bundle"]},
+    "H1": {"required_comparisons": ["H0 GRU", "H1 TCN", "H2 STGCN Identity", "H3 STGCN Physical", "H4 STGCN OD"], "seeds": [42, 123, 2026], "reporting_source": "r2", "historical_diagnostic": "r1", "pending": ["freeze decision and artifact bundle"]},
     "H2": {"required_comparisons": ["H6 Graph WaveNet fixed OD", "H7 Graph WaveNet Adaptive"], "seeds": [42, 123, 2026], "currently_verified": ["six committed best.pt checkpoints and j_handoff.json"]},
     "I": {"pending": ["Issue #36 v2 ingestion contract and offline acceptance evidence"]}
   },
