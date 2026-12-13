@@ -1,0 +1,433 @@
+{
+  "preflight_version": "v2-J-preflight-2",
+  "generated_at": "2026-12-13T12:32:17+08:00",
+  "locked": false,
+  "test_data_accessed": false,
+  "handoff_reads_started": true,
+  "status": "ready_with_pending",
+  "summary": {
+    "passed": 32,
+    "failed": 0,
+    "pending": 10
+  },
+  "checkout_provenance": {
+    "J": {
+      "git_sha": "b967607e07c7d9b934f3298749e3d02ef64cd517",
+      "git_dirty": false,
+      "status_entries": 0
+    },
+    "G": {
+      "git_sha": "d080d773ecac785dbd15d49ccd61018480a41126",
+      "git_dirty": false,
+      "status_entries": 0
+    },
+    "H1": {
+      "git_sha": "981aaa8ccad7d342533965fe0020d0faa57a8322",
+      "git_dirty": true,
+      "status_entries": 22
+    }
+  },
+  "verified_handoffs": {
+    "G0": {
+      "workflow": "G",
+      "checkout": {
+        "git_sha": "d080d773ecac785dbd15d49ccd61018480a41126",
+        "git_dirty": false,
+        "status_entries": 0
+      },
+      "training_git_sha": "82ab79d2b6e65249a68be385a0d407cb4291a059",
+      "data_version": "panel_station_hour@main-afd5c74",
+      "panel_sha256": "4282fb567588b0c8b3e1eaa79803418adaf7c25bd87d91e913be8f30f9feca70",
+      "fit_cutoff": "2026-07-31 23:00:00",
+      "cohort_rows": 266952,
+      "cohort_file_sha256": "fb183cede51647119ac6337cf09ff45dcf31230252a0000052b86d8e4e6f9c45",
+      "cohort_key_sha256": {
+        "lf": "8a470f0926d908a622170a59885ad8b43b69c9637154b5e47ce7678ac9fb3136",
+        "crlf": "6223afb2122d90bc4354877b64adcd1ba4bccde8ec2417e68d7c79271fbf49d1"
+      },
+      "checkpoint_count": 12,
+      "seed": 42,
+      "training_budget": {
+        "models_at_cap": 11,
+        "models_stopped_early": 1,
+        "models_total": 12,
+        "max_rounds": 3000,
+        "convergence_unverified_at_cap": 11
+      },
+      "information_mode": "past_only",
+      "od_information_mode": "entries_only"
+    },
+    "H2_graph_wavenet": {
+      "workflow": "H2 Graph WaveNet",
+      "training_git_sha": [
+        "61a267fa47fef4bc63cc73ff78fae102eca6099c"
+      ],
+      "data_version": "panel_station_hour@main-afd5c74",
+      "panel_sha256": "4282fb567588b0c8b3e1eaa79803418adaf7c25bd87d91e913be8f30f9feca70",
+      "fit_cutoff": "2026-07-31 23:00:00",
+      "cohort_rows": 266952,
+      "cohort_key_sha256": "6223afb2122d90bc4354877b64adcd1ba4bccde8ec2417e68d7c79271fbf49d1",
+      "checkpoint_count": 6,
+      "seeds": [
+        42,
+        123,
+        2026
+      ],
+      "models": [
+        "H6 fixed OD",
+        "H7 Adaptive"
+      ],
+      "training_budget": {
+        "runs_at_cap": 6,
+        "runs_stopped_early": 0,
+        "runs_total": 6,
+        "epoch_caps": [
+          20
+        ],
+        "convergence_unverified_at_cap": 6
+      },
+      "information_mode": "past_only",
+      "od_information_mode": "entries_only"
+    },
+    "H1_r1_interim": {
+      "workflow": "H1 r1 interim",
+      "checkout": {
+        "git_sha": "981aaa8ccad7d342533965fe0020d0faa57a8322",
+        "git_dirty": true,
+        "status_entries": 22
+      },
+      "training_git_sha": [
+        "bf4a31402eb542bea343eb199533b7377da819d2"
+      ],
+      "panel_sha256": "4282fb567588b0c8b3e1eaa79803418adaf7c25bd87d91e913be8f30f9feca70",
+      "fit_cutoff": "2026-07-31 23:00:00",
+      "cohort_rows": 266952,
+      "cohort_key_sha256": "6223afb2122d90bc4354877b64adcd1ba4bccde8ec2417e68d7c79271fbf49d1",
+      "checkpoint_count": 15,
+      "seeds": [
+        42,
+        123,
+        2026
+      ],
+      "models": [
+        "H0 GRU",
+        "H1 TCN",
+        "H2 STGCN Identity",
+        "H3 STGCN Physical",
+        "H4 STGCN OD"
+      ],
+      "training_budget": {
+        "runs_at_cap": 15,
+        "max_epochs": 20,
+        "convergence": "unverified"
+      },
+      "information_mode": "past_only",
+      "od_information_mode": "entries_only"
+    },
+    "unified_result_contract": {
+      "task_rows": 96,
+      "summary_rows": 50,
+      "models": 10,
+      "task_summary_rows": 40,
+      "equal_task_macro_rows": 10,
+      "single_seed_sd_policy": "not_applicable_single_seed"
+    }
+  },
+  "checks": [
+    {
+      "check_id": "j.contract.unlocked",
+      "status": "pass",
+      "detail": "The J result contract is a schema, not an unlock token."
+    },
+    {
+      "check_id": "j.contract.upstream",
+      "status": "pass",
+      "detail": "The J schema names the F-3 upstream contract."
+    },
+    {
+      "check_id": "j.seal.locked_manifest_absent",
+      "status": "pass",
+      "detail": "No formal manifest exists; validation-only handoff checks may proceed."
+    },
+    {
+      "check_id": "g.metadata.snapshot",
+      "status": "pass",
+      "detail": "Tracked J metadata and the read-only G worktree describe the same G0 snapshot."
+    },
+    {
+      "check_id": "g.metadata.contract",
+      "status": "pass",
+      "detail": "G0 uses the F-3 contract.",
+      "evidence": {
+        "actual": "v2-F-3"
+      }
+    },
+    {
+      "check_id": "g.metadata.fit_cutoff",
+      "status": "pass",
+      "detail": "G0 fit cutoff is at the July boundary.",
+      "evidence": {
+        "actual": "2026-07-31 23:00:00"
+      }
+    },
+    {
+      "check_id": "g.metadata.scope",
+      "status": "pass",
+      "detail": "G0 uses the conservative main information scope."
+    },
+    {
+      "check_id": "g.cohort.rows",
+      "status": "pass",
+      "detail": "G0 cohort has the expected August row count.",
+      "evidence": {
+        "rows": 266952
+      }
+    },
+    {
+      "check_id": "g.cohort.unique",
+      "status": "pass",
+      "detail": "G0 cohort evaluation keys are unique."
+    },
+    {
+      "check_id": "g.cohort.file_sha256",
+      "status": "pass",
+      "detail": "G0 Parquet hash matches both tracked metadata records.",
+      "evidence": {
+        "sha256": "fb183cede51647119ac6337cf09ff45dcf31230252a0000052b86d8e4e6f9c45"
+      }
+    },
+    {
+      "check_id": "g.checkpoints.matrix",
+      "status": "pass",
+      "detail": "G0 handoff enumerates the twelve required fitted artifacts.",
+      "evidence": {
+        "count": 12
+      }
+    },
+    {
+      "check_id": "g.checkpoints.sha256",
+      "status": "pass",
+      "detail": "All twelve gitignored G0 checkpoints match tracked SHA-256 values.",
+      "evidence": {
+        "checked": 12,
+        "failures": []
+      }
+    },
+    {
+      "check_id": "g.config.sha256",
+      "status": "pass",
+      "detail": "G configuration matches its normalized-text hash.",
+      "evidence": {
+        "sha256": "d29121139a4d131cb45b5ce54d5e665b0e9ce3b42af0193c47219f311e7cd762"
+      }
+    },
+    {
+      "check_id": "g.models.metadata",
+      "status": "pass",
+      "detail": "G0 model records agree on contract, cutoff, seed, and scope."
+    },
+    {
+      "check_id": "g.training_budget",
+      "status": "pass",
+      "detail": "G0 stopping metadata agrees with the counts derived from the fitted artifacts.",
+      "evidence": {
+        "models_at_cap": 11,
+        "models_stopped_early": 1,
+        "models_total": 12,
+        "max_rounds": 3000,
+        "convergence_unverified_at_cap": 11
+      }
+    },
+    {
+      "check_id": "g.scores.sha256",
+      "status": "pass",
+      "detail": "G0 score export matches the recorded SHA-256, allowing platform line endings."
+    },
+    {
+      "check_id": "h2.handoff.unlocked",
+      "status": "pass",
+      "detail": "H2 handoff is validation-only and explicitly unlocked."
+    },
+    {
+      "check_id": "h2.metadata.contract",
+      "status": "pass",
+      "detail": "H2 uses the F-3 contract."
+    },
+    {
+      "check_id": "h2.metadata.fit_cutoff",
+      "status": "pass",
+      "detail": "H2 fit cutoff is at the July boundary."
+    },
+    {
+      "check_id": "h2.checkpoints.matrix",
+      "status": "pass",
+      "detail": "H2 contains H6/H7 for all three predefined seeds.",
+      "evidence": {
+        "count": 6
+      }
+    },
+    {
+      "check_id": "h2.settings.sha256",
+      "status": "pass",
+      "detail": "H2 settings match the handoff hash."
+    },
+    {
+      "check_id": "h2.checkpoints.sha256",
+      "status": "pass",
+      "detail": "All six H2 best.pt files match.",
+      "evidence": {
+        "failures": []
+      }
+    },
+    {
+      "check_id": "h2.graphs.sha256",
+      "status": "pass",
+      "detail": "H2 graph/support artifacts match.",
+      "evidence": {
+        "failures": []
+      }
+    },
+    {
+      "check_id": "h2.runs.metadata",
+      "status": "pass",
+      "detail": "H2 run metadata is complete.",
+      "evidence": {
+        "failures": []
+      }
+    },
+    {
+      "check_id": "h2.training_budget",
+      "status": "pass",
+      "detail": "H2 stopping counts are derived from per-run epoch records.",
+      "evidence": {
+        "runs_at_cap": 6,
+        "runs_stopped_early": 0,
+        "runs_total": 6,
+        "epoch_caps": [
+          20
+        ],
+        "convergence_unverified_at_cap": 6
+      }
+    },
+    {
+      "check_id": "h1.r1.matrix",
+      "status": "pass",
+      "detail": "H1 r1 contains H0-H4 for all three seeds.",
+      "evidence": {
+        "count": 15
+      }
+    },
+    {
+      "check_id": "h1.r1.provenance",
+      "status": "pass",
+      "detail": "H1 r1 handoffs share the F-3 validation boundary and conservative scope."
+    },
+    {
+      "check_id": "h1.r1.fingerprints",
+      "status": "pass",
+      "detail": "H1 temporal/STGCN r1 handoffs share panel and cohort fingerprints."
+    },
+    {
+      "check_id": "h1.r1.hashes",
+      "status": "pass",
+      "detail": "H1 r1 checkpoints, predictions, scores, curves, run records, and graphs match the handoffs.",
+      "evidence": {
+        "checked_runs": 15,
+        "failures": []
+      }
+    },
+    {
+      "check_id": "h1.r1.metadata",
+      "status": "pass",
+      "detail": "H1 r1 run records agree with both handoffs.",
+      "evidence": {
+        "failures": []
+      }
+    },
+    {
+      "check_id": "h1.r1.training_budget",
+      "status": "pass",
+      "detail": "H1 r1 exposes complete per-run budget/stop records; capped runs retain unverified convergence.",
+      "evidence": {
+        "runs_at_cap": 15,
+        "max_epochs": 20
+      }
+    },
+    {
+      "check_id": "results.executable_contract",
+      "status": "pass",
+      "detail": "Normalized G0/H1-r1/H2 rows pass shared cohort, panel, seed, hash, task, budget, and stage/split rules.",
+      "evidence": {
+        "task_rows": 96,
+        "summary_rows": 50,
+        "models": 10,
+        "common_cohort_sha256": "6223afb2122d90bc4354877b64adcd1ba4bccde8ec2417e68d7c79271fbf49d1",
+        "common_panel_sha256": "4282fb567588b0c8b3e1eaa79803418adaf7c25bd87d91e913be8f30f9feca70"
+      }
+    },
+    {
+      "check_id": "g.formal_extensions",
+      "status": "pending",
+      "detail": "G1-G5 and the validation-selected G7/no-combination decision are not frozen."
+    },
+    {
+      "check_id": "g.daytype_full_metrics",
+      "status": "pending",
+      "detail": "Required subsets lack complete normalized metric rows.",
+      "evidence": {
+        "missing_subsets": {
+          "G/G0a": [
+            "saturday",
+            "sunday_or_special_holiday",
+            "workday"
+          ],
+          "G/G0b": [
+            "saturday",
+            "sunday_or_special_holiday",
+            "workday"
+          ]
+        }
+      }
+    },
+    {
+      "check_id": "h1.r2.formal_handoff",
+      "status": "pending",
+      "detail": "H1 r1 is adapter-validated evidence only; the formal r2 handoff and freeze decision remain pending."
+    },
+    {
+      "check_id": "i.issue_36",
+      "status": "pending",
+      "detail": "I must provide Issue #36 ingestion and offline acceptance evidence before lock."
+    },
+    {
+      "check_id": "alerts.thresholds",
+      "status": "pending",
+      "detail": "Validation-selected alert thresholds and non-routine evaluation are required."
+    },
+    {
+      "check_id": "final.entry.manifest_locked",
+      "status": "pending",
+      "detail": "The future final entry must require locked=true before any September read."
+    },
+    {
+      "check_id": "final.entry.clean_checkout",
+      "status": "pending",
+      "detail": "The runner must verify a clean J checkout and a committed lock as the sole change from the frozen ancestor."
+    },
+    {
+      "check_id": "final.entry.hash_targets",
+      "status": "pending",
+      "detail": "The future final entry must verify every manifest hash against the actual path."
+    },
+    {
+      "check_id": "final.entry.empty_output",
+      "status": "pending",
+      "detail": "The runner must reject final output in the worktree or its checked-out Git history."
+    },
+    {
+      "check_id": "final.entry.integration",
+      "status": "pending",
+      "detail": "The Git-tested gate awaits integration with a September runner and its frozen comparison registry."
+    }
+  ]
+}
