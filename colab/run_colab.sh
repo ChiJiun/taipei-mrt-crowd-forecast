@@ -106,7 +106,13 @@ PY
 
 # 除了 colab exec 的結束碼，也要求輸出出現成功標記，才算該步驟成功
 run() {
-  colab exec -s "$S" -f "$WORK/step.py" --timeout "${2:-0}" --env "STEP_CMD=$1" | tee "$WORK/step.log"
+  local t=${2:-0}
+  # colab exec 在連線中斷（Connection was lost）後可能不會結束，有時限的步驟再用 timeout 包一層
+  if (( t > 0 )) && command -v timeout >/dev/null; then
+    timeout -k 30 $((t + 120)) colab exec -s "$S" -f "$WORK/step.py" --timeout "$t" --env "STEP_CMD=$1"
+  else
+    colab exec -s "$S" -f "$WORK/step.py" --timeout "$t" --env "STEP_CMD=$1"
+  fi | tee "$WORK/step.log"
   if ! grep -q "__COLAB_STEP_OK__" "$WORK/step.log"; then
     echo "[colab_run] 步驟失敗：$1" >&2
     return 1
