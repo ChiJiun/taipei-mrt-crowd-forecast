@@ -251,5 +251,10 @@
   },
   "seed": 42,
   "sklearn_version": "1.6.1",
-  "selection": "minimum unrounded mean of four fixed-cohort original-scale service-hour MAEs; stable ties"
+  "selection": "minimum unrounded mean of four fixed-cohort original-scale service-hour MAEs; stable ties",
+  "panel_sha256": "4282fb567588b0c8b3e1eaa79803418adaf7c25bd87d91e913be8f30f9feca70",
+  "cohort_key_sha256": "8a470f0926d908a622170a59885ad8b43b69c9637154b5e47ce7678ac9fb3136",
+  "cohort_key_serialization": "SHA-256 of build_regression_cohort order, selecting EVALUATION_KEY (station_id, origin_ts, target_ts, horizon, direction), pandas to_csv(index=False, lineterminator=LF) with header and final LF, encoded UTF-8. Timestamps use timezone-naive YYYY-MM-DD HH:MM:SS. No key sorting, BOM, or label columns.",
+  "legacy_crlf_cohort_key_sha256": "6223afb2122d90bc4354877b64adcd1ba4bccde8ec2417e68d7c79271fbf49d1",
+  "legacy_crlf_note": "Same ordered keys with CRLF rather than LF; matches the historical H2 and J preflight fingerprint. Use the canonical LF hash across workflows."
 }

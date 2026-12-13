@@ -343,7 +343,14 @@
       "curve_path": "data/interim/v2/formal/g0-validation-f3-3000/G0b_entries_h1_curve.json",
       "curve_sha256": "51b0a1b74c30b4572413d600c3b00bb91353457e42a63e080fca012d38fa23bd",
       "legacy_daytype": false,
-      "train_rows": 868105
+      "train_rows": 868105,
+      "panel_sha256": "4282fb567588b0c8b3e1eaa79803418adaf7c25bd87d91e913be8f30f9feca70",
+      "cohort_key_sha256": "8a470f0926d908a622170a59885ad8b43b69c9637154b5e47ce7678ac9fb3136",
+      "budget_unit": "boosting_round",
+      "max_budget": 3000,
+      "actual_budget": 3000,
+      "best_iteration_or_epoch": 3000,
+      "convergence_status": "unverified_round_cap"
     },
     {
       "run_id": "g0-validation-f3-3000",
@@ -396,7 +403,14 @@
       "curve_path": "data/interim/v2/formal/g0-validation-f3-3000/G0b_exits_h1_curve.json",
       "curve_sha256": "5adbf61c5a9da7aa74343b78ae01968a691ecca998c7ae70be80b5f879d76ad5",
       "legacy_daytype": false,
-      "train_rows": 787860
+      "train_rows": 787860,
+      "panel_sha256": "4282fb567588b0c8b3e1eaa79803418adaf7c25bd87d91e913be8f30f9feca70",
+      "cohort_key_sha256": "8a470f0926d908a622170a59885ad8b43b69c9637154b5e47ce7678ac9fb3136",
+      "budget_unit": "boosting_round",
+      "max_budget": 3000,
+      "actual_budget": 3000,
+      "best_iteration_or_epoch": 3000,
+      "convergence_status": "unverified_round_cap"
     },
     {
       "run_id": "g0-validation-f3-3000",
@@ -449,7 +463,14 @@
       "curve_path": "data/interim/v2/formal/g0-validation-f3-3000/G0b_entries_h2_curve.json",
       "curve_sha256": "8089451f80fc2f450e7c979009564df03a170b2ab05bb83e9fd06bdb1ff46d29",
       "legacy_daytype": false,
-      "train_rows": 867986
+      "train_rows": 867986,
+      "panel_sha256": "4282fb567588b0c8b3e1eaa79803418adaf7c25bd87d91e913be8f30f9feca70",
+      "cohort_key_sha256": "8a470f0926d908a622170a59885ad8b43b69c9637154b5e47ce7678ac9fb3136",
+      "budget_unit": "boosting_round",
+      "max_budget": 3000,
+      "actual_budget": 3000,
+      "best_iteration_or_epoch": 2994,
+      "convergence_status": "unverified_round_cap"
     },
     {
       "run_id": "g0-validation-f3-3000",
@@ -502,7 +523,14 @@
       "curve_path": "data/interim/v2/formal/g0-validation-f3-3000/G0b_exits_h2_curve.json",
       "curve_sha256": "135b32564cb30c781aee17865e77a3cb7b9954f2e7f0aa43587fc961a143375d",
       "legacy_daytype": false,
-      "train_rows": 787752
+      "train_rows": 787752,
+      "panel_sha256": "4282fb567588b0c8b3e1eaa79803418adaf7c25bd87d91e913be8f30f9feca70",
+      "cohort_key_sha256": "8a470f0926d908a622170a59885ad8b43b69c9637154b5e47ce7678ac9fb3136",
+      "budget_unit": "boosting_round",
+      "max_budget": 3000,
+      "actual_budget": 2617,
+      "best_iteration_or_epoch": 2517,
+      "convergence_status": "validation_patience_stop"
     },
     {
       "run_id": "g-ablation-validation-f3",
@@ -569,7 +597,14 @@
       "curve_path": "data/interim/v2/formal/g-ablation-validation-f3/G1_entries_h1_curve.json",
       "curve_sha256": "6265c7c4d77ada3fd2e7cf46a5172f6386e3a8d778f793c3bb9de80b53f883a8",
       "prediction_path": "data/interim/v2/formal/g-ablation-validation-f3/G1_entries_h1_predictions.parquet",
-      "prediction_sha256": "9ecc1fd9e68f2c5f0fbb1f0e65d6e0dfdfbf2fa84bd9fe0ed5e72c2c3008c5a8"
+      "prediction_sha256": "9ecc1fd9e68f2c5f0fbb1f0e65d6e0dfdfbf2fa84bd9fe0ed5e72c2c3008c5a8",
+      "panel_sha256": "4282fb567588b0c8b3e1eaa79803418adaf7c25bd87d91e913be8f30f9feca70",
+      "cohort_key_sha256": "8a470f0926d908a622170a59885ad8b43b69c9637154b5e47ce7678ac9fb3136",
+      "budget_unit": "boosting_round",
+      "max_budget": 3000,
+      "actual_budget": 3000,
+      "best_iteration_or_epoch": 3000,
+      "convergence_status": "unverified_round_cap"
     },
     {
       "run_id": "g-ablation-validation-f3",
@@ -637,7 +672,14 @@
       "curve_path": "data/interim/v2/formal/g-ablation-validation-f3/G2_entries_h1_curve.json",
       "curve_sha256": "356847ea33c2e4d04873329e1e9bdae1e531e2a4800656b884f248de6a5d5e93",
       "prediction_path": "data/interim/v2/formal/g-ablation-validation-f3/G2_entries_h1_predictions.parquet",
-      "prediction_sha256": "5342632b36ddef1571143655a4bbe36290d8e9bdda9192fd5a5052ef225f31b3"
+      "prediction_sha256": "5342632b36ddef1571143655a4bbe36290d8e9bdda9192fd5a5052ef225f31b3",
+      "panel_sha256": "4282fb567588b0c8b3e1eaa79803418adaf7c25bd87d91e913be8f30f9feca70",
+      "cohort_key_sha256": "8a470f0926d908a622170a59885ad8b43b69c9637154b5e47ce7678ac9fb3136",
+      "budget_unit": "boosting_round",
+      "max_budget": 3000,
+      "actual_budget": 3000,
+      "best_iteration_or_epoch": 2999,
+      "convergence_status": "unverified_round_cap"
     },
     {
       "run_id": "g-ablation-validation-f3",
@@ -708,7 +750,14 @@
       "curve_path": "data/interim/v2/formal/g-ablation-validation-f3/G3_entries_h1_curve.json",
       "curve_sha256": "a63885ec48b55810f44b18f8ff171efcf3a184b526d8ad6128a0357cee5b8a79",
       "prediction_path": "data/interim/v2/formal/g-ablation-validation-f3/G3_entries_h1_predictions.parquet",
-      "prediction_sha256": "6dccd13d047e0f6d32c6c5320dcde29f80709d3ce22ccaccfea39d9e326afbbd"
+      "prediction_sha256": "6dccd13d047e0f6d32c6c5320dcde29f80709d3ce22ccaccfea39d9e326afbbd",
+      "panel_sha256": "4282fb567588b0c8b3e1eaa79803418adaf7c25bd87d91e913be8f30f9feca70",
+      "cohort_key_sha256": "8a470f0926d908a622170a59885ad8b43b69c9637154b5e47ce7678ac9fb3136",
+      "budget_unit": "boosting_round",
+      "max_budget": 3000,
+      "actual_budget": 3000,
+      "best_iteration_or_epoch": 2999,
+      "convergence_status": "unverified_round_cap"
     },
     {
       "run_id": "g-ablation-validation-f3",
@@ -780,7 +829,14 @@
       "curve_path": "data/interim/v2/formal/g-ablation-validation-f3/G4_8_id_entries_h1_curve.json",
       "curve_sha256": "481c509cf46c5dc459d227bdb9ce62004b8ad742ac2495c4ca461dd7c8b3b8a1",
       "prediction_path": "data/interim/v2/formal/g-ablation-validation-f3/G4_8_id_entries_h1_predictions.parquet",
-      "prediction_sha256": "8396031f295b30c7faf032ff549428a86e89d41196783abb255829076e4e0efa"
+      "prediction_sha256": "8396031f295b30c7faf032ff549428a86e89d41196783abb255829076e4e0efa",
+      "panel_sha256": "4282fb567588b0c8b3e1eaa79803418adaf7c25bd87d91e913be8f30f9feca70",
+      "cohort_key_sha256": "8a470f0926d908a622170a59885ad8b43b69c9637154b5e47ce7678ac9fb3136",
+      "budget_unit": "boosting_round",
+      "max_budget": 3000,
+      "actual_budget": 3000,
+      "best_iteration_or_epoch": 2979,
+      "convergence_status": "unverified_round_cap"
     },
     {
       "run_id": "g-ablation-validation-f3",
@@ -851,7 +907,14 @@
       "curve_path": "data/interim/v2/formal/g-ablation-validation-f3/G4_8_noid_entries_h1_curve.json",
       "curve_sha256": "b3b75599232ba9a670f71955659fa981bbcbe235cf7a65328537ba200ef5a0a1",
       "prediction_path": "data/interim/v2/formal/g-ablation-validation-f3/G4_8_noid_entries_h1_predictions.parquet",
-      "prediction_sha256": "a85092ee59422aaedd4c5e640c7a1f516e3ac46fcab86f483f5fac5f7861c23f"
+      "prediction_sha256": "a85092ee59422aaedd4c5e640c7a1f516e3ac46fcab86f483f5fac5f7861c23f",
+      "panel_sha256": "4282fb567588b0c8b3e1eaa79803418adaf7c25bd87d91e913be8f30f9feca70",
+      "cohort_key_sha256": "8a470f0926d908a622170a59885ad8b43b69c9637154b5e47ce7678ac9fb3136",
+      "budget_unit": "boosting_round",
+      "max_budget": 3000,
+      "actual_budget": 3000,
+      "best_iteration_or_epoch": 3000,
+      "convergence_status": "unverified_round_cap"
     },
     {
       "run_id": "g-ablation-validation-f3",
@@ -931,7 +994,14 @@
       "curve_path": "data/interim/v2/formal/g-ablation-validation-f3/G4_16_id_entries_h1_curve.json",
       "curve_sha256": "87fe74f22d60107ee249e85fafbbc31e5e8f37103a36058502a856ca66b4448d",
       "prediction_path": "data/interim/v2/formal/g-ablation-validation-f3/G4_16_id_entries_h1_predictions.parquet",
-      "prediction_sha256": "76d2d2c535740db0860560e4eec65f0b0b3c1cd33aaa1163b12aca195016125f"
+      "prediction_sha256": "76d2d2c535740db0860560e4eec65f0b0b3c1cd33aaa1163b12aca195016125f",
+      "panel_sha256": "4282fb567588b0c8b3e1eaa79803418adaf7c25bd87d91e913be8f30f9feca70",
+      "cohort_key_sha256": "8a470f0926d908a622170a59885ad8b43b69c9637154b5e47ce7678ac9fb3136",
+      "budget_unit": "boosting_round",
+      "max_budget": 3000,
+      "actual_budget": 3000,
+      "best_iteration_or_epoch": 2954,
+      "convergence_status": "unverified_round_cap"
     },
     {
       "run_id": "g-ablation-validation-f3",
@@ -1010,7 +1080,14 @@
       "curve_path": "data/interim/v2/formal/g-ablation-validation-f3/G4_16_noid_entries_h1_curve.json",
       "curve_sha256": "618fa0570a509ab6f20b0079f9a0790d5d3d2b1c10a4b60d8eb4b79477932c79",
       "prediction_path": "data/interim/v2/formal/g-ablation-validation-f3/G4_16_noid_entries_h1_predictions.parquet",
-      "prediction_sha256": "1a1974c375be6c1a0116cb6cec2f97d1289098c0bfd74cb00a60b13c5df592f7"
+      "prediction_sha256": "1a1974c375be6c1a0116cb6cec2f97d1289098c0bfd74cb00a60b13c5df592f7",
+      "panel_sha256": "4282fb567588b0c8b3e1eaa79803418adaf7c25bd87d91e913be8f30f9feca70",
+      "cohort_key_sha256": "8a470f0926d908a622170a59885ad8b43b69c9637154b5e47ce7678ac9fb3136",
+      "budget_unit": "boosting_round",
+      "max_budget": 3000,
+      "actual_budget": 3000,
+      "best_iteration_or_epoch": 2998,
+      "convergence_status": "unverified_round_cap"
     },
     {
       "run_id": "g-ablation-validation-f3",
@@ -1077,7 +1154,14 @@
       "curve_path": "data/interim/v2/formal/g-ablation-validation-f3/G1_exits_h1_curve.json",
       "curve_sha256": "ee56db454f9af094150f9e32e60dbe118350ad3b6d003d5b6b11586b6b993839",
       "prediction_path": "data/interim/v2/formal/g-ablation-validation-f3/G1_exits_h1_predictions.parquet",
-      "prediction_sha256": "d55b52de014967c139b69d08fed3ba8d6442b5b186e9b962e85ba3892fd12702"
+      "prediction_sha256": "d55b52de014967c139b69d08fed3ba8d6442b5b186e9b962e85ba3892fd12702",
+      "panel_sha256": "4282fb567588b0c8b3e1eaa79803418adaf7c25bd87d91e913be8f30f9feca70",
+      "cohort_key_sha256": "8a470f0926d908a622170a59885ad8b43b69c9637154b5e47ce7678ac9fb3136",
+      "budget_unit": "boosting_round",
+      "max_budget": 3000,
+      "actual_budget": 3000,
+      "best_iteration_or_epoch": 2995,
+      "convergence_status": "unverified_round_cap"
     },
     {
       "run_id": "g-ablation-validation-f3",
@@ -1145,7 +1229,14 @@
       "curve_path": "data/interim/v2/formal/g-ablation-validation-f3/G2_exits_h1_curve.json",
       "curve_sha256": "cd56c28afefb1c8108cc558eba1564c2fc5c3f772f77bf8770605f2062b60d45",
       "prediction_path": "data/interim/v2/formal/g-ablation-validation-f3/G2_exits_h1_predictions.parquet",
-      "prediction_sha256": "a38368ba2110311887535033f8213ca8b2b9ff76ceafbb1cf620fb81d6aec1e8"
+      "prediction_sha256": "a38368ba2110311887535033f8213ca8b2b9ff76ceafbb1cf620fb81d6aec1e8",
+      "panel_sha256": "4282fb567588b0c8b3e1eaa79803418adaf7c25bd87d91e913be8f30f9feca70",
+      "cohort_key_sha256": "8a470f0926d908a622170a59885ad8b43b69c9637154b5e47ce7678ac9fb3136",
+      "budget_unit": "boosting_round",
+      "max_budget": 3000,
+      "actual_budget": 3000,
+      "best_iteration_or_epoch": 2982,
+      "convergence_status": "unverified_round_cap"
     },
     {
       "run_id": "g-ablation-validation-f3",
@@ -1216,7 +1307,14 @@
       "curve_path": "data/interim/v2/formal/g-ablation-validation-f3/G3_exits_h1_curve.json",
       "curve_sha256": "b6fb560ff87703328f61063d62c2366bac470ea3e348e481465b4bb004ae952f",
       "prediction_path": "data/interim/v2/formal/g-ablation-validation-f3/G3_exits_h1_predictions.parquet",
-      "prediction_sha256": "e894fea0d96406b9b24c7506be4b1fb912f9b66a4ea844677fa489b7c52b4924"
+      "prediction_sha256": "e894fea0d96406b9b24c7506be4b1fb912f9b66a4ea844677fa489b7c52b4924",
+      "panel_sha256": "4282fb567588b0c8b3e1eaa79803418adaf7c25bd87d91e913be8f30f9feca70",
+      "cohort_key_sha256": "8a470f0926d908a622170a59885ad8b43b69c9637154b5e47ce7678ac9fb3136",
+      "budget_unit": "boosting_round",
+      "max_budget": 3000,
+      "actual_budget": 3000,
+      "best_iteration_or_epoch": 2999,
+      "convergence_status": "unverified_round_cap"
     },
     {
       "run_id": "g-ablation-validation-f3",
@@ -1288,7 +1386,14 @@
       "curve_path": "data/interim/v2/formal/g-ablation-validation-f3/G4_8_id_exits_h1_curve.json",
       "curve_sha256": "c28b471c1bff842627d23822e625925625220a5dbd8393d35616328f00ec74f3",
       "prediction_path": "data/interim/v2/formal/g-ablation-validation-f3/G4_8_id_exits_h1_predictions.parquet",
-      "prediction_sha256": "617881a7b72c635a9cc6aace99be1d65b55c986e7b5236f769de2d1dec8456e3"
+      "prediction_sha256": "617881a7b72c635a9cc6aace99be1d65b55c986e7b5236f769de2d1dec8456e3",
+      "panel_sha256": "4282fb567588b0c8b3e1eaa79803418adaf7c25bd87d91e913be8f30f9feca70",
+      "cohort_key_sha256": "8a470f0926d908a622170a59885ad8b43b69c9637154b5e47ce7678ac9fb3136",
+      "budget_unit": "boosting_round",
+      "max_budget": 3000,
+      "actual_budget": 3000,
+      "best_iteration_or_epoch": 2993,
+      "convergence_status": "unverified_round_cap"
     },
     {
       "run_id": "g-ablation-validation-f3",
@@ -1359,7 +1464,14 @@
       "curve_path": "data/interim/v2/formal/g-ablation-validation-f3/G4_8_noid_exits_h1_curve.json",
       "curve_sha256": "05091ca6a3afb0581941573e5faaf84ea49d852c2e1888c791ee05da40849f04",
       "prediction_path": "data/interim/v2/formal/g-ablation-validation-f3/G4_8_noid_exits_h1_predictions.parquet",
-      "prediction_sha256": "957b1848712d7c3e200de41f6976407cdd97d3d15a308694eb6dd40bd0d16a84"
+      "prediction_sha256": "957b1848712d7c3e200de41f6976407cdd97d3d15a308694eb6dd40bd0d16a84",
+      "panel_sha256": "4282fb567588b0c8b3e1eaa79803418adaf7c25bd87d91e913be8f30f9feca70",
+      "cohort_key_sha256": "8a470f0926d908a622170a59885ad8b43b69c9637154b5e47ce7678ac9fb3136",
+      "budget_unit": "boosting_round",
+      "max_budget": 3000,
+      "actual_budget": 3000,
+      "best_iteration_or_epoch": 3000,
+      "convergence_status": "unverified_round_cap"
     },
     {
       "run_id": "g-ablation-validation-f3",
@@ -1439,7 +1551,14 @@
       "curve_path": "data/interim/v2/formal/g-ablation-validation-f3/G4_16_id_exits_h1_curve.json",
       "curve_sha256": "1ad9f6d6b50658470146b41aedbd83cb0f703e7699b16bcfe9062e3a0809a50b",
       "prediction_path": "data/interim/v2/formal/g-ablation-validation-f3/G4_16_id_exits_h1_predictions.parquet",
-      "prediction_sha256": "7d98417eeda139d43323d37e09951d49bdce17eb4e4baf68ed2cce2304be0d99"
+      "prediction_sha256": "7d98417eeda139d43323d37e09951d49bdce17eb4e4baf68ed2cce2304be0d99",
+      "panel_sha256": "4282fb567588b0c8b3e1eaa79803418adaf7c25bd87d91e913be8f30f9feca70",
+      "cohort_key_sha256": "8a470f0926d908a622170a59885ad8b43b69c9637154b5e47ce7678ac9fb3136",
+      "budget_unit": "boosting_round",
+      "max_budget": 3000,
+      "actual_budget": 3000,
+      "best_iteration_or_epoch": 2994,
+      "convergence_status": "unverified_round_cap"
     },
     {
       "run_id": "g-ablation-validation-f3",
@@ -1518,7 +1637,14 @@
       "curve_path": "data/interim/v2/formal/g-ablation-validation-f3/G4_16_noid_exits_h1_curve.json",
       "curve_sha256": "808d94b798cf7a12a81834654ec2edafe2a93a2fe9997ec2f3799919a82542f4",
       "prediction_path": "data/interim/v2/formal/g-ablation-validation-f3/G4_16_noid_exits_h1_predictions.parquet",
-      "prediction_sha256": "4a04dd2b7a65c37a55ad2dffe58d4a4372dd89420f6a2749cb1dc08e18eb0697"
+      "prediction_sha256": "4a04dd2b7a65c37a55ad2dffe58d4a4372dd89420f6a2749cb1dc08e18eb0697",
+      "panel_sha256": "4282fb567588b0c8b3e1eaa79803418adaf7c25bd87d91e913be8f30f9feca70",
+      "cohort_key_sha256": "8a470f0926d908a622170a59885ad8b43b69c9637154b5e47ce7678ac9fb3136",
+      "budget_unit": "boosting_round",
+      "max_budget": 3000,
+      "actual_budget": 3000,
+      "best_iteration_or_epoch": 2999,
+      "convergence_status": "unverified_round_cap"
     },
     {
       "run_id": "g-ablation-validation-f3",
@@ -1585,7 +1711,14 @@
       "curve_path": "data/interim/v2/formal/g-ablation-validation-f3/G1_entries_h2_curve.json",
       "curve_sha256": "ecbcae6f14a2d298de56aeb10acf9cbae5b8083f7c2e749d64dace5008800db8",
       "prediction_path": "data/interim/v2/formal/g-ablation-validation-f3/G1_entries_h2_predictions.parquet",
-      "prediction_sha256": "c237ba046ce0067d0bee12537fcc2b72fe73d1ab039d27145604031131568880"
+      "prediction_sha256": "c237ba046ce0067d0bee12537fcc2b72fe73d1ab039d27145604031131568880",
+      "panel_sha256": "4282fb567588b0c8b3e1eaa79803418adaf7c25bd87d91e913be8f30f9feca70",
+      "cohort_key_sha256": "8a470f0926d908a622170a59885ad8b43b69c9637154b5e47ce7678ac9fb3136",
+      "budget_unit": "boosting_round",
+      "max_budget": 3000,
+      "actual_budget": 3000,
+      "best_iteration_or_epoch": 3000,
+      "convergence_status": "unverified_round_cap"
     },
     {
       "run_id": "g-ablation-validation-f3",
@@ -1653,7 +1786,14 @@
       "curve_path": "data/interim/v2/formal/g-ablation-validation-f3/G2_entries_h2_curve.json",
       "curve_sha256": "335ba985858df1a2a793bc0ae5c0a561e0a12f5ccf13f1cbc97aafc9b27f34f7",
       "prediction_path": "data/interim/v2/formal/g-ablation-validation-f3/G2_entries_h2_predictions.parquet",
-      "prediction_sha256": "0a52795a9d6f3002615fb9cd4cb528354e334aadd7f9f908d1cb0c303c992cf7"
+      "prediction_sha256": "0a52795a9d6f3002615fb9cd4cb528354e334aadd7f9f908d1cb0c303c992cf7",
+      "panel_sha256": "4282fb567588b0c8b3e1eaa79803418adaf7c25bd87d91e913be8f30f9feca70",
+      "cohort_key_sha256": "8a470f0926d908a622170a59885ad8b43b69c9637154b5e47ce7678ac9fb3136",
+      "budget_unit": "boosting_round",
+      "max_budget": 3000,
+      "actual_budget": 3000,
+      "best_iteration_or_epoch": 2986,
+      "convergence_status": "unverified_round_cap"
     },
     {
       "run_id": "g-ablation-validation-f3",
@@ -1724,7 +1864,14 @@
       "curve_path": "data/interim/v2/formal/g-ablation-validation-f3/G3_entries_h2_curve.json",
       "curve_sha256": "b2e36178887de509a8229bd7b178d5271c10262bd10e82630ce7163a0e511e5c",
       "prediction_path": "data/interim/v2/formal/g-ablation-validation-f3/G3_entries_h2_predictions.parquet",
-      "prediction_sha256": "9919bff259f69b6ab0df1b70f484afee7be5b2480fc8425acfae55e5318eeb90"
+      "prediction_sha256": "9919bff259f69b6ab0df1b70f484afee7be5b2480fc8425acfae55e5318eeb90",
+      "panel_sha256": "4282fb567588b0c8b3e1eaa79803418adaf7c25bd87d91e913be8f30f9feca70",
+      "cohort_key_sha256": "8a470f0926d908a622170a59885ad8b43b69c9637154b5e47ce7678ac9fb3136",
+      "budget_unit": "boosting_round",
+      "max_budget": 3000,
+      "actual_budget": 3000,
+      "best_iteration_or_epoch": 3000,
+      "convergence_status": "unverified_round_cap"
     },
     {
       "run_id": "g-ablation-validation-f3",
@@ -1796,7 +1943,14 @@
       "curve_path": "data/interim/v2/formal/g-ablation-validation-f3/G4_8_id_entries_h2_curve.json",
       "curve_sha256": "f06a83091f869232cff24667949df610b3b75280a84be4a693126bdcb70fdc8c",
       "prediction_path": "data/interim/v2/formal/g-ablation-validation-f3/G4_8_id_entries_h2_predictions.parquet",
-      "prediction_sha256": "0191715138ce3d0052c1bc4ddafea34a0e5602ad7771f010e485d15a17029e09"
+      "prediction_sha256": "0191715138ce3d0052c1bc4ddafea34a0e5602ad7771f010e485d15a17029e09",
+      "panel_sha256": "4282fb567588b0c8b3e1eaa79803418adaf7c25bd87d91e913be8f30f9feca70",
+      "cohort_key_sha256": "8a470f0926d908a622170a59885ad8b43b69c9637154b5e47ce7678ac9fb3136",
+      "budget_unit": "boosting_round",
+      "max_budget": 3000,
+      "actual_budget": 3000,
+      "best_iteration_or_epoch": 2985,
+      "convergence_status": "unverified_round_cap"
     },
     {
       "run_id": "g-ablation-validation-f3",
@@ -1867,7 +2021,14 @@
       "curve_path": "data/interim/v2/formal/g-ablation-validation-f3/G4_8_noid_entries_h2_curve.json",
       "curve_sha256": "7e7c9470188a7b9854f6d5f91ca6a21405f1ada4f62ba25a3c751d63889516dd",
       "prediction_path": "data/interim/v2/formal/g-ablation-validation-f3/G4_8_noid_entries_h2_predictions.parquet",
-      "prediction_sha256": "cdad2166771f9e8e86da0c51c8dc8924315687e80c661d8b836c78b1dafa4606"
+      "prediction_sha256": "cdad2166771f9e8e86da0c51c8dc8924315687e80c661d8b836c78b1dafa4606",
+      "panel_sha256": "4282fb567588b0c8b3e1eaa79803418adaf7c25bd87d91e913be8f30f9feca70",
+      "cohort_key_sha256": "8a470f0926d908a622170a59885ad8b43b69c9637154b5e47ce7678ac9fb3136",
+      "budget_unit": "boosting_round",
+      "max_budget": 3000,
+      "actual_budget": 3000,
+      "best_iteration_or_epoch": 2957,
+      "convergence_status": "unverified_round_cap"
     },
     {
       "run_id": "g-ablation-validation-f3",
@@ -1947,7 +2108,14 @@
       "curve_path": "data/interim/v2/formal/g-ablation-validation-f3/G4_16_id_entries_h2_curve.json",
       "curve_sha256": "bd292c1e539f669e2130e32287a91dccb76d2cccf6bd11f237c2ed758b177aad",
       "prediction_path": "data/interim/v2/formal/g-ablation-validation-f3/G4_16_id_entries_h2_predictions.parquet",
-      "prediction_sha256": "b7dd52d3fa9de219637b310235c11181208c815d2c583d385b1b09009e1ed33d"
+      "prediction_sha256": "b7dd52d3fa9de219637b310235c11181208c815d2c583d385b1b09009e1ed33d",
+      "panel_sha256": "4282fb567588b0c8b3e1eaa79803418adaf7c25bd87d91e913be8f30f9feca70",
+      "cohort_key_sha256": "8a470f0926d908a622170a59885ad8b43b69c9637154b5e47ce7678ac9fb3136",
+      "budget_unit": "boosting_round",
+      "max_budget": 3000,
+      "actual_budget": 3000,
+      "best_iteration_or_epoch": 3000,
+      "convergence_status": "unverified_round_cap"
     },
     {
       "run_id": "g-ablation-validation-f3",
@@ -2026,7 +2194,14 @@
       "curve_path": "data/interim/v2/formal/g-ablation-validation-f3/G4_16_noid_entries_h2_curve.json",
       "curve_sha256": "0cb04729ab01b947e962dea40a9ba842f0e2b20d80d563bef90ffd05f5140d4c",
       "prediction_path": "data/interim/v2/formal/g-ablation-validation-f3/G4_16_noid_entries_h2_predictions.parquet",
-      "prediction_sha256": "a18a80599cd26bb933ba7a1aacfee3b6aa41e4657fc5124e7cc3c01a39caed6e"
+      "prediction_sha256": "a18a80599cd26bb933ba7a1aacfee3b6aa41e4657fc5124e7cc3c01a39caed6e",
+      "panel_sha256": "4282fb567588b0c8b3e1eaa79803418adaf7c25bd87d91e913be8f30f9feca70",
+      "cohort_key_sha256": "8a470f0926d908a622170a59885ad8b43b69c9637154b5e47ce7678ac9fb3136",
+      "budget_unit": "boosting_round",
+      "max_budget": 3000,
+      "actual_budget": 3000,
+      "best_iteration_or_epoch": 2985,
+      "convergence_status": "unverified_round_cap"
     },
     {
       "run_id": "g-ablation-validation-f3",
@@ -2093,7 +2268,14 @@
       "curve_path": "data/interim/v2/formal/g-ablation-validation-f3/G1_exits_h2_curve.json",
       "curve_sha256": "b3f1bf7f3d22e0ff560ad994fc437e0169617f36c94c4f7a2b17d9469aef673f",
       "prediction_path": "data/interim/v2/formal/g-ablation-validation-f3/G1_exits_h2_predictions.parquet",
-      "prediction_sha256": "5bbba74aaa27f6dd68544ccc2def3cabea5579fa8615e89ca996fc72508926d8"
+      "prediction_sha256": "5bbba74aaa27f6dd68544ccc2def3cabea5579fa8615e89ca996fc72508926d8",
+      "panel_sha256": "4282fb567588b0c8b3e1eaa79803418adaf7c25bd87d91e913be8f30f9feca70",
+      "cohort_key_sha256": "8a470f0926d908a622170a59885ad8b43b69c9637154b5e47ce7678ac9fb3136",
+      "budget_unit": "boosting_round",
+      "max_budget": 3000,
+      "actual_budget": 3000,
+      "best_iteration_or_epoch": 2999,
+      "convergence_status": "unverified_round_cap"
     },
     {
       "run_id": "g-ablation-validation-f3",
@@ -2161,7 +2343,14 @@
       "curve_path": "data/interim/v2/formal/g-ablation-validation-f3/G2_exits_h2_curve.json",
       "curve_sha256": "09118750eaf3701e0e62fbe8f7d5928aafd79a7477d974622248b8a7f9a0fa82",
       "prediction_path": "data/interim/v2/formal/g-ablation-validation-f3/G2_exits_h2_predictions.parquet",
-      "prediction_sha256": "4d6fa0fcc043fe9bc45532e28bc16fd336d35cf755210fdb821780a310760a0c"
+      "prediction_sha256": "4d6fa0fcc043fe9bc45532e28bc16fd336d35cf755210fdb821780a310760a0c",
+      "panel_sha256": "4282fb567588b0c8b3e1eaa79803418adaf7c25bd87d91e913be8f30f9feca70",
+      "cohort_key_sha256": "8a470f0926d908a622170a59885ad8b43b69c9637154b5e47ce7678ac9fb3136",
+      "budget_unit": "boosting_round",
+      "max_budget": 3000,
+      "actual_budget": 3000,
+      "best_iteration_or_epoch": 2999,
+      "convergence_status": "unverified_round_cap"
     },
     {
       "run_id": "g-ablation-validation-f3",
@@ -2232,7 +2421,14 @@
       "curve_path": "data/interim/v2/formal/g-ablation-validation-f3/G3_exits_h2_curve.json",
       "curve_sha256": "09f2737b89f4799c78695358a77325a41aaa751cc1f9c9537d3c5f13a7430301",
       "prediction_path": "data/interim/v2/formal/g-ablation-validation-f3/G3_exits_h2_predictions.parquet",
-      "prediction_sha256": "b3a362519e1e759a2b5c2323ed4c2836c70d5a9c1da0e58ba0e1291158947f46"
+      "prediction_sha256": "b3a362519e1e759a2b5c2323ed4c2836c70d5a9c1da0e58ba0e1291158947f46",
+      "panel_sha256": "4282fb567588b0c8b3e1eaa79803418adaf7c25bd87d91e913be8f30f9feca70",
+      "cohort_key_sha256": "8a470f0926d908a622170a59885ad8b43b69c9637154b5e47ce7678ac9fb3136",
+      "budget_unit": "boosting_round",
+      "max_budget": 3000,
+      "actual_budget": 3000,
+      "best_iteration_or_epoch": 2997,
+      "convergence_status": "unverified_round_cap"
     },
     {
       "run_id": "g-ablation-validation-f3",
@@ -2304,7 +2500,14 @@
       "curve_path": "data/interim/v2/formal/g-ablation-validation-f3/G4_8_id_exits_h2_curve.json",
       "curve_sha256": "2265c378a00065595e672849c8331dd4757a5ccd35b5d3756e9fbb4f28b8a448",
       "prediction_path": "data/interim/v2/formal/g-ablation-validation-f3/G4_8_id_exits_h2_predictions.parquet",
-      "prediction_sha256": "c1f32ad27ece5e00dcd25f28df42c49454cecb8a4b4c78450934ff8d5fc9ff65"
+      "prediction_sha256": "c1f32ad27ece5e00dcd25f28df42c49454cecb8a4b4c78450934ff8d5fc9ff65",
+      "panel_sha256": "4282fb567588b0c8b3e1eaa79803418adaf7c25bd87d91e913be8f30f9feca70",
+      "cohort_key_sha256": "8a470f0926d908a622170a59885ad8b43b69c9637154b5e47ce7678ac9fb3136",
+      "budget_unit": "boosting_round",
+      "max_budget": 3000,
+      "actual_budget": 3000,
+      "best_iteration_or_epoch": 2920,
+      "convergence_status": "unverified_round_cap"
     },
     {
       "run_id": "g-ablation-validation-f3",
@@ -2375,7 +2578,14 @@
       "curve_path": "data/interim/v2/formal/g-ablation-validation-f3/G4_8_noid_exits_h2_curve.json",
       "curve_sha256": "573f764715c2b0d9098ecf99f334263e78a6285519c15465fffea1acb815de33",
       "prediction_path": "data/interim/v2/formal/g-ablation-validation-f3/G4_8_noid_exits_h2_predictions.parquet",
-      "prediction_sha256": "b97da9a788faa2a48a1ae1cd6560a077235f5077493ba54ece622730ec96cbed"
+      "prediction_sha256": "b97da9a788faa2a48a1ae1cd6560a077235f5077493ba54ece622730ec96cbed",
+      "panel_sha256": "4282fb567588b0c8b3e1eaa79803418adaf7c25bd87d91e913be8f30f9feca70",
+      "cohort_key_sha256": "8a470f0926d908a622170a59885ad8b43b69c9637154b5e47ce7678ac9fb3136",
+      "budget_unit": "boosting_round",
+      "max_budget": 3000,
+      "actual_budget": 3000,
+      "best_iteration_or_epoch": 2999,
+      "convergence_status": "unverified_round_cap"
     },
     {
       "run_id": "g-ablation-validation-f3",
@@ -2455,7 +2665,14 @@
       "curve_path": "data/interim/v2/formal/g-ablation-validation-f3/G4_16_id_exits_h2_curve.json",
       "curve_sha256": "d7a67bab55de6db8800b69375628d6888c5b8012326689f9d95011cd2e5a4853",
       "prediction_path": "data/interim/v2/formal/g-ablation-validation-f3/G4_16_id_exits_h2_predictions.parquet",
-      "prediction_sha256": "85f05bd75d6af848860292494c03ddb42488ec2e021ef52048877cda25d5a0bc"
+      "prediction_sha256": "85f05bd75d6af848860292494c03ddb42488ec2e021ef52048877cda25d5a0bc",
+      "panel_sha256": "4282fb567588b0c8b3e1eaa79803418adaf7c25bd87d91e913be8f30f9feca70",
+      "cohort_key_sha256": "8a470f0926d908a622170a59885ad8b43b69c9637154b5e47ce7678ac9fb3136",
+      "budget_unit": "boosting_round",
+      "max_budget": 3000,
+      "actual_budget": 2729,
+      "best_iteration_or_epoch": 2629,
+      "convergence_status": "validation_patience_stop"
     },
     {
       "run_id": "g-ablation-validation-f3",
@@ -2534,7 +2751,14 @@
       "curve_path": "data/interim/v2/formal/g-ablation-validation-f3/G4_16_noid_exits_h2_curve.json",
       "curve_sha256": "838b5dbcc6427ffdded674361a522183971ab1d2a49c05b4edb92f64a8d5095b",
       "prediction_path": "data/interim/v2/formal/g-ablation-validation-f3/G4_16_noid_exits_h2_predictions.parquet",
-      "prediction_sha256": "164846c60aa10fba5221172c3a2c9222b88b3ec7530830e09aee7ce6b86cb01f"
+      "prediction_sha256": "164846c60aa10fba5221172c3a2c9222b88b3ec7530830e09aee7ce6b86cb01f",
+      "panel_sha256": "4282fb567588b0c8b3e1eaa79803418adaf7c25bd87d91e913be8f30f9feca70",
+      "cohort_key_sha256": "8a470f0926d908a622170a59885ad8b43b69c9637154b5e47ce7678ac9fb3136",
+      "budget_unit": "boosting_round",
+      "max_budget": 3000,
+      "actual_budget": 3000,
+      "best_iteration_or_epoch": 2998,
+      "convergence_status": "unverified_round_cap"
     },
     {
       "run_id": "g-ablation-validation-f3",
@@ -2605,7 +2829,14 @@
       "curve_path": "data/interim/v2/formal/g-ablation-validation-f3/G5_entries_h1_curve.json",
       "curve_sha256": "0c68d3cafbc422c5934453083684187f8f9f6849c84c4a20f1456c9ed959affa",
       "prediction_path": "data/interim/v2/formal/g-ablation-validation-f3/G5_entries_h1_predictions.parquet",
-      "prediction_sha256": "db2702622f7adda89d006e4215b7d8cc294f22fca29e74426ba2b948cf9593b1"
+      "prediction_sha256": "db2702622f7adda89d006e4215b7d8cc294f22fca29e74426ba2b948cf9593b1",
+      "panel_sha256": "4282fb567588b0c8b3e1eaa79803418adaf7c25bd87d91e913be8f30f9feca70",
+      "cohort_key_sha256": "8a470f0926d908a622170a59885ad8b43b69c9637154b5e47ce7678ac9fb3136",
+      "budget_unit": "boosting_round",
+      "max_budget": 3000,
+      "actual_budget": 3000,
+      "best_iteration_or_epoch": 3000,
+      "convergence_status": "unverified_round_cap"
     },
     {
       "run_id": "g-ablation-validation-f3",
@@ -2676,7 +2907,14 @@
       "curve_path": "data/interim/v2/formal/g-ablation-validation-f3/G5_exits_h1_curve.json",
       "curve_sha256": "a9304e2a8a94c4731ec24b6b608852f1e759d7d66ace0824ba0c2f4ec2bb10f1",
       "prediction_path": "data/interim/v2/formal/g-ablation-validation-f3/G5_exits_h1_predictions.parquet",
-      "prediction_sha256": "8ea1e1adb79304572b78f98b1b89292ea3ceda2a5e1a841cbc5687279bc4a235"
+      "prediction_sha256": "8ea1e1adb79304572b78f98b1b89292ea3ceda2a5e1a841cbc5687279bc4a235",
+      "panel_sha256": "4282fb567588b0c8b3e1eaa79803418adaf7c25bd87d91e913be8f30f9feca70",
+      "cohort_key_sha256": "8a470f0926d908a622170a59885ad8b43b69c9637154b5e47ce7678ac9fb3136",
+      "budget_unit": "boosting_round",
+      "max_budget": 3000,
+      "actual_budget": 3000,
+      "best_iteration_or_epoch": 2984,
+      "convergence_status": "unverified_round_cap"
     },
     {
       "run_id": "g-ablation-validation-f3",
@@ -2747,7 +2985,14 @@
       "curve_path": "data/interim/v2/formal/g-ablation-validation-f3/G5_entries_h2_curve.json",
       "curve_sha256": "0fa9423363259eff223b6e9fc554dc453aa840adef126bf1152465f614c5fef1",
       "prediction_path": "data/interim/v2/formal/g-ablation-validation-f3/G5_entries_h2_predictions.parquet",
-      "prediction_sha256": "37a471e4b56b6a22fc466eb091215a0ca199fa1fda9df60b74ec8712155868d1"
+      "prediction_sha256": "37a471e4b56b6a22fc466eb091215a0ca199fa1fda9df60b74ec8712155868d1",
+      "panel_sha256": "4282fb567588b0c8b3e1eaa79803418adaf7c25bd87d91e913be8f30f9feca70",
+      "cohort_key_sha256": "8a470f0926d908a622170a59885ad8b43b69c9637154b5e47ce7678ac9fb3136",
+      "budget_unit": "boosting_round",
+      "max_budget": 3000,
+      "actual_budget": 2860,
+      "best_iteration_or_epoch": 2760,
+      "convergence_status": "validation_patience_stop"
     },
     {
       "run_id": "g-ablation-validation-f3",
@@ -2818,7 +3063,14 @@
       "curve_path": "data/interim/v2/formal/g-ablation-validation-f3/G5_exits_h2_curve.json",
       "curve_sha256": "956ce1dd1de2c928e1e526d4bdab473c9bcc48eb691ce6f7fe13aaa741acac91",
       "prediction_path": "data/interim/v2/formal/g-ablation-validation-f3/G5_exits_h2_predictions.parquet",
-      "prediction_sha256": "91b625c26d505acd6709c706fd3628c3599e304a37622a5f9b7b2345d6bab115"
+      "prediction_sha256": "91b625c26d505acd6709c706fd3628c3599e304a37622a5f9b7b2345d6bab115",
+      "panel_sha256": "4282fb567588b0c8b3e1eaa79803418adaf7c25bd87d91e913be8f30f9feca70",
+      "cohort_key_sha256": "8a470f0926d908a622170a59885ad8b43b69c9637154b5e47ce7678ac9fb3136",
+      "budget_unit": "boosting_round",
+      "max_budget": 3000,
+      "actual_budget": 3000,
+      "best_iteration_or_epoch": 2935,
+      "convergence_status": "unverified_round_cap"
     }
   ],
   "scores_sha256": "667d955d92971d17dde1f3ad85e5bf6691ec81d1fa3558b7068fe115b9821080",
@@ -2829,12 +3081,108 @@
   },
   "fit_seconds_including_prior_resume": 9095.521375399985,
   "elapsed_seconds_this_invocation": 10187.9074998,
-  "g6": "Deferred; prioritize the prespecified spatial, SVD and residual contrasts.",
-  "g7": "Use the tested arm that minimizes equal-weight August MAE. No untested feature combination.",
+  "g6": "G6/G6a/G6b omitted; prioritize the completed fixed-budget G1–G5 comparisons.",
+  "g7": "Handoff the existing G5 arm (G3 features plus residual target); no new combination was fitted.",
   "limitations": [
     "Early stopping and scoring share August.",
     "Fixed profiles may include their own training rows.",
     "The budget audit does not establish model convergence.",
     "OD-SVD describes already observed stations. No unseen-station evaluation."
-  ]
+  ],
+  "panel_sha256": "4282fb567588b0c8b3e1eaa79803418adaf7c25bd87d91e913be8f30f9feca70",
+  "cohort_key_sha256": "8a470f0926d908a622170a59885ad8b43b69c9637154b5e47ce7678ac9fb3136",
+  "cohort_key_serialization": "SHA-256 of build_regression_cohort order, selecting EVALUATION_KEY (station_id, origin_ts, target_ts, horizon, direction), pandas to_csv(index=False, lineterminator=LF) with header and final LF, encoded UTF-8. Timestamps use timezone-naive YYYY-MM-DD HH:MM:SS. No key sorting, BOM, or label columns.",
+  "legacy_crlf_cohort_key_sha256": "6223afb2122d90bc4354877b64adcd1ba4bccde8ec2417e68d7c79271fbf49d1",
+  "legacy_crlf_note": "Same ordered keys with CRLF rather than LF; matches the historical H2 and J preflight fingerprint. Use the canonical LF hash across workflows.",
+  "convergence_budget_summary": {
+    "new_models": 32,
+    "cap_reached": 30,
+    "best_at_cap": 7
+  },
+  "comparison_interpretation": "G5 versus G3 holds under the common 3000-round budget and shared August selection/reporting split. G3 was selected on August, and residual learning starts from the historical profile. The result is not independent confirmation or evidence of converged performance. G1/G2/G3 and G4 fine rankings remain uncertain.",
+  "negative_results_and_omissions": [
+    {
+      "experiment": "G4",
+      "status": "mixed_or_uncertain",
+      "result_or_reason": "Only 8D with station ID had a modestly lower macro MAE than G0b; the other three configurations were worse on the point estimate.",
+      "decision_timing": "August validation handoff",
+      "impact_on_claims": "The data do not support a general SVD gain, a dimension ranking, or dropping station ID. Use the within-width no-ID vs ID comparisons for the single-factor contrast.",
+      "source": "scores.csv and paired_ci.csv"
+    },
+    {
+      "experiment": "G6",
+      "status": "omitted",
+      "result_or_reason": "Prioritized the fixed-budget G1–G5 ablations.",
+      "decision_timing": "August validation handoff",
+      "impact_on_claims": "No dynamic-profile effect estimated.",
+      "source": "handoff.json"
+    },
+    {
+      "experiment": "G6a",
+      "status": "omitted",
+      "result_or_reason": "Deferred the similar-station exploratory arm.",
+      "decision_timing": "August validation handoff",
+      "impact_on_claims": "No similar-station effect estimated.",
+      "source": "handoff.json"
+    },
+    {
+      "experiment": "G6b",
+      "status": "omitted",
+      "result_or_reason": "Kept the existing past-only input design.",
+      "decision_timing": "August validation handoff",
+      "impact_on_claims": "No rain-interaction effect estimated.",
+      "source": "handoff.json"
+    },
+    {
+      "experiment": "G7",
+      "status": "selected_existing_arm",
+      "result_or_reason": "Pass the tested G5 arm to J.",
+      "decision_timing": "August validation handoff",
+      "impact_on_claims": "No additional feature combination tested.",
+      "source": "scores.csv and handoff.json"
+    }
+  ],
+  "prior_g0b_checkpoint_git_sha": [
+    "82ab79d2b6e65249a68be385a0d407cb4291a059"
+  ],
+  "validation_evidence": {
+    "path": "results/v2/validation/g-ablation-validation-f3/august_evidence.parquet",
+    "sha256": "d2f6510423c60c7287de1db6d75a7458cbb91240c7f20783fa8e381352cb39dd",
+    "bytes": 17170096,
+    "format": "wide parquet; shared F-3 keys and truth, lossless float64 per arm",
+    "rows": 266952,
+    "arms": [
+      "G0b",
+      "G1",
+      "G2",
+      "G3",
+      "G4_8_id",
+      "G4_8_noid",
+      "G4_16_id",
+      "G4_16_noid",
+      "G5"
+    ],
+    "stage": "validation",
+    "target_month": "2026-08",
+    "command": "python -B src/v2_g_evidence.py",
+    "bootstrap_draws": 2000,
+    "verifier_path": "src/v2_g_evidence.py",
+    "verifier_sha256_utf8_lf": "b39c30639cb6a04a224f5ecb8d76a327fa134eb6b56b75cd38a11362a6b369a6",
+    "bootstrap_seed": 42,
+    "bootstrap_block": "paired calendar target date",
+    "delta_direction": "candidate model MAE minus reference model MAE",
+    "outputs": {
+      "j_scores.csv": {
+        "path": "results/v2/validation/g-ablation-validation-f3/j_scores.csv",
+        "sha256_utf8_lf": "43095502d9cb0ff8d95f984780ae9b44409286637c22dcdc685e2fd73cfed435",
+        "rows": 36
+      },
+      "paired_ci.csv": {
+        "path": "results/v2/validation/g-ablation-validation-f3/paired_ci.csv",
+        "sha256_utf8_lf": "2dfd426765a51989f3217d6f248c6adf40aafe1f642fffbbf63e2fd9d6de8984",
+        "rows": 52
+      }
+    },
+    "local_provenance": "prediction_artifacts and checkpoints retain original local paths"
+  }
 }
