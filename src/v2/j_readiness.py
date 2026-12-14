@@ -94,23 +94,37 @@ def choose_alert_thresholds(frame: pd.DataFrame) -> dict:
     return result
 
 
+ALERT_METHODS = ("G5_regression_ratio",)
+ALERT_OMITTED = {
+    "direct_classifier": ("v1 classifier scores exist only for September with v1 features; no v2 F-3 "
+                          "August scores on the G5 keys or checkpoint provenance were handed off, so it "
+                          "stays a v1 comparison and is not frozen for the September run"),
+}
+
+
 def check_frozen_alerts(root: Path, manifest: dict, policy: dict) -> None:
     if not manifest["alert_thresholds"]:
         raise ResultContractError("August alert score handoff and frozen thresholds are required")
     if policy["alerts_policy"] != "highest_validation_threshold_recall_at_least_0.7":
         raise ResultContractError("frozen alert policy differs from the August rule")
+    methods = tuple(policy.get("alert_methods", ()))
+    omitted = policy.get("alert_omitted", {})
+    if (not methods or len(set(methods)) != len(methods) or set(methods) & set(omitted)
+            or not all(isinstance(reason, str) and reason for reason in omitted.values())):
+        raise ResultContractError("alert policy must list frozen methods and give a reason for each omission")
     source = _role_path(root, manifest, "alert_validation")
     if source.suffix.lower() != ".csv":
         raise ResultContractError("verified alert handoff must be an August score CSV")
     scores = pd.read_csv(source, float_precision="round_trip")
     actual = choose_alert_thresholds(scores)
-    methods = ("direct_classifier", "G5_regression_ratio")
     expected = {f"{method}/{label}/h{h}" for method in methods for label in ("relative", "dual") for h in (1, 2)}
+    if set(actual) != expected:
+        raise ResultContractError("alert tasks must cover each frozen method, both horizons and label variants")
     keys = ["label_type", "horizon", "station_id", "origin_ts", "target_ts", "label", "routine"]
-    left, right = (scores.loc[scores["method"].eq(method), keys].sort_values(keys).reset_index(drop=True)
-                   for method in methods)
-    if set(actual) != expected or not left.equals(right):
-        raise ResultContractError("direct and G5 alert tasks must share both horizons, label variants and August rows")
+    left, *others = (scores.loc[scores["method"].eq(method), keys].sort_values(keys).reset_index(drop=True)
+                     for method in methods)
+    if any(not left.equals(right) for right in others):
+        raise ResultContractError("compared alert methods must share the same August rows")
     if actual != manifest["alert_thresholds"]:
         raise ResultContractError("manifest alert thresholds differ from August validation evidence")
 

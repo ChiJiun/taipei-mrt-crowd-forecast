@@ -978,7 +978,7 @@ def _prelock_checks(root, audit, *, draft, i_evidence, verify_entry, replay_augu
                 audit.add("alerts.g5_august", True, "G5 thresholds reproduced from the August score export.", **evidence)
         else:
             audit.pending("alerts.g5_august", "Run v2.j_alerts to prepare the G5 August regression alert candidate.")
-        audit.pending("alerts.thresholds", "Direct classifier August scores and reviewed combined thresholds are missing.",
+        audit.pending("alerts.thresholds", "Run v2.j_alerts --attach-draft to freeze the August thresholds in the draft.",
                       required_columns=["method", "label_type", "horizon", "station_id", "origin_ts",
                                         "target_ts", "split", "label", "score", "routine"])
     else:
@@ -987,8 +987,10 @@ def _prelock_checks(root, audit, *, draft, i_evidence, verify_entry, replay_augu
         except (OSError, ValueError, KeyError) as exc:
             audit.add("alerts.thresholds", False, str(exc) if isinstance(exc, ResultContractError) else type(exc).__name__)
         else:
+            policy = read_json(_role_path(root, manifest, "evaluation_config"))
             audit.add("alerts.thresholds", True, "Thresholds agree with the original August alert scores.",
-                      thresholds=manifest["alert_thresholds"])
+                      thresholds=manifest["alert_thresholds"], alert_methods=policy["alert_methods"],
+                      alert_omitted=policy["alert_omitted"])
     if verify_entry:
         evidence = entry_acceptance(root)
         passed = evidence.pop("passed")

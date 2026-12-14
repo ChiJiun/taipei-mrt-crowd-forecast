@@ -15,7 +15,7 @@ from v2.evaluation import EVALUATION_KEY, regression_cohort_keys
 from v2.io import load_panel_for_stage
 from v2.j_final import LOCK_PATH, OUTPUT_CONTRACT, RUN_ID, STAGE_DIR, _journal_path, read_json, run_once, write_json
 from v2.j_results import ResultContractError, load_result_contract
-from v2.j_readiness import choose_alert_thresholds
+from v2.j_readiness import ALERT_METHODS, ALERT_OMITTED, check_frozen_alerts, choose_alert_thresholds
 
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -212,6 +212,43 @@ class AugustAlertTests(unittest.TestCase):
         frame["target_ts"] += pd.DateOffset(months=1)
         with self.assertRaisesRegex(ResultContractError, "August split"):
             choose_alert_thresholds(frame)
+
+    def _frozen_alert_root(self, directory: Path, methods=("G5_regression_ratio",)):
+        origins = pd.date_range("2026-08-01 09:00", periods=10, freq="h")
+        rows = []
+        for method in methods:
+            for label_type in ("relative", "dual"):
+                for horizon in (1, 2):
+                    rows.append(pd.DataFrame({
+                        "method": method, "label_type": label_type, "horizon": horizon, "station_id": "A",
+                        "origin_ts": origins, "target_ts": origins + pd.Timedelta(hours=horizon),
+                        "split": "validation", "label": [1] * 8 + [0] * 2,
+                        "score": [10, 9, 8, 7, 6, 6, 4, 3, 11, 2], "routine": [False] * 10}))
+        source = directory / "alerts.csv"
+        pd.concat(rows, ignore_index=True).to_csv(source, index=False, lineterminator="\n")
+        manifest = {"hash_targets": [{"path": "alerts.csv", "role": "alert_validation", "sha256": file_sha256(source)}],
+                    "alert_thresholds": choose_alert_thresholds(pd.read_csv(source, float_precision="round_trip"))}
+        policy = {"alerts_policy": "highest_validation_threshold_recall_at_least_0.7",
+                  "alert_methods": list(methods), "alert_omitted": dict(ALERT_OMITTED)}
+        return manifest, policy
+
+    def test_g5_only_alert_policy_freezes_august_thresholds_with_documented_omission(self):
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            manifest, policy = self._frozen_alert_root(root)
+            self.assertEqual(tuple(policy["alert_methods"]), ALERT_METHODS)
+            check_frozen_alerts(root, manifest, policy)
+            changed = dict(manifest, alert_thresholds={key: dict(value, threshold=value["threshold"] + 1)
+                                                       for key, value in manifest["alert_thresholds"].items()})
+            with self.assertRaisesRegex(ResultContractError, "differ from August"):
+                check_frozen_alerts(root, changed, policy)
+            with self.assertRaisesRegex(ResultContractError, "reason for each omission"):
+                check_frozen_alerts(root, manifest, dict(policy, alert_omitted={"direct_classifier": ""}))
+            with self.assertRaisesRegex(ResultContractError, "cover each frozen method"):
+                check_frozen_alerts(root, manifest, dict(policy, alert_methods=["G5_regression_ratio",
+                                                                                "classifier"], alert_omitted={}))
+            with self.assertRaisesRegex(ResultContractError, "thresholds are required"):
+                check_frozen_alerts(root, dict(manifest, alert_thresholds={}), policy)
 
 
 if __name__ == "__main__":

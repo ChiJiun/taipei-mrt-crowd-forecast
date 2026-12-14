@@ -224,9 +224,16 @@ def august_replay(root: Path, draft: Path) -> dict:
     left = scores.set_index(by).sort_index()
     right = reference.set_index(by).sort_index()
     pd.testing.assert_frame_equal(left[metrics], right[metrics], check_dtype=False, rtol=5e-4, atol=2e-5)
+    delta = (left.mae - right.mae).abs()
+    relative = delta / right.mae.abs()
+    macro = lambda frame: frame.groupby(level=["workflow", "model_id", "seed"]).mae.mean()
+    macro_delta = (macro(left) - macro(right)).abs()
     return {"split": "validation", "models": scores[["workflow", "model_id"]].drop_duplicates().shape[0],
             "runs": len(manifest["runs"]), "task_rows": len(scores),
-            "mae_max_abs_delta": float((left.mae - right.mae).abs().max()),
+            "mae_max_abs_delta": float(delta.max()), "mae_max_rel_delta": float(relative.max()),
+            "mae_max_abs_delta_by_workflow": {key: float(value) for key, value in delta.groupby(level="workflow").max().items()},
+            "macro_mae_max_abs_delta": float(macro_delta.max()),
+            "tolerance": {"rtol": 5e-4, "atol": 2e-5},
             "test_data_accessed": False}
 
 

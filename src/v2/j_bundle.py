@@ -13,6 +13,7 @@ from .cache import file_sha256
 from .contracts import CONTRACT_VERSION, TEST_END, TEST_START, TRAIN_END
 from .evaluation import EVALUATION_KEY, regression_cohort_keys
 from .j_final import OUTPUT_CONTRACT, read_json, write_json
+from .j_readiness import ALERT_METHODS, ALERT_OMITTED
 from .j_results import LOCK_PATH, ResultContractError, _git, _validate_locked_runs, load_result_contract
 from .mapping import load_mapping
 
@@ -187,7 +188,8 @@ def stage_bundle(root: Path, g: Path, h1: Path, h2: Path) -> dict:
                                   "target_month": "2026-09", "information_mode": "past_only",
                                   "od_information_mode": "entries_only", "lookback": 24,
                                   "selected_candidate": "G5", "omitted_models": ["H8"],
-                                  "alerts_policy": "highest_validation_threshold_recall_at_least_0.7"})
+                                  "alerts_policy": "highest_validation_threshold_recall_at_least_0.7",
+                                  "alert_methods": list(ALERT_METHODS), "alert_omitted": ALERT_OMITTED})
     write_json(root / schema, OUTPUT_CONTRACT)
     for relative, role in ((cohort, "cohort"), (key_csv, "cohort_keys"), (evaluation, "evaluation_config"),
                            (schema, "output_schema"), (MAPPING, "mapping"), (CALENDAR, "calendar")):

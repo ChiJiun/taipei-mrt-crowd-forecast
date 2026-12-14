@@ -13,9 +13,9 @@ from .cache import file_sha256
 from .contracts import TRAIN_END
 from .fitting import fit_crowd_thresholds
 from .io import load_panel_for_stage
-from .j_bundle import BUNDLE, CALENDAR, GX, MAPPING, PANEL
+from .j_bundle import BUNDLE, CALENDAR, DRAFT, GX, MAPPING, PANEL
 from .j_final import read_json, write_json
-from .j_readiness import choose_alert_thresholds
+from .j_readiness import ALERT_OMITTED, check_frozen_alerts, choose_alert_thresholds
 from .j_results import LOCK_PATH, ResultContractError
 from .mapping import load_mapping
 from .profiles import fit_profile
@@ -82,16 +82,43 @@ def g5_alert_evidence(root: Path) -> dict:
                 "common_mask": "F-3 fixed comparison keys, stations with both valid directions",
                 "label_fit_cutoff": str(TRAIN_END), "training_absolute_station_hour_p95": absolute,
                 "eligible_stations": len(valid), "thresholds": thresholds,
-                "direct_classifier": "pending aligned August both-horizon classifier scores and run/checkpoint provenance",
+                "direct_classifier": ALERT_OMITTED["direct_classifier"],
                 "test_data_accessed": False}
     write_json(root / ALERT_EVIDENCE, evidence)
     return evidence
 
 
+def attach_to_draft(root: Path) -> dict:
+    """Register the G5 August thresholds and their score export in the unlocked draft."""
+    from .j_final import _role_path
+
+    root = root.resolve()
+    if (root / LOCK_PATH).exists():
+        raise ResultContractError("alert thresholds are attached only before the lock")
+    draft = read_json(root / DRAFT)
+    evidence = read_json(root / ALERT_EVIDENCE)
+    if draft.get("locked") is not False or evidence["score_export_sha256"] != file_sha256(root / ALERT_ROWS):
+        raise ResultContractError("attach G5 thresholds only to an unlocked draft with a matching score export")
+    target = {"path": ALERT_ROWS.as_posix(), "sha256": evidence["score_export_sha256"], "role": "alert_validation"}
+    draft["hash_targets"] = [item for item in draft["hash_targets"] if item.get("role") != "alert_validation"]
+    draft["hash_targets"].append(target)
+    draft["alert_thresholds"] = evidence["thresholds"]
+    check_frozen_alerts(root, draft, read_json(_role_path(root, draft, "evaluation_config")))
+    write_json(root / DRAFT, draft)
+    return {"draft": DRAFT.as_posix(), "alert_validation_sha256": target["sha256"],
+            "alert_tasks": sorted(draft["alert_thresholds"])}
+
+
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--root", type=Path, default=Path.cwd())
-    print(json.dumps(g5_alert_evidence(parser.parse_args().root), ensure_ascii=False, indent=2))
+    parser.add_argument("--attach-draft", action="store_true",
+                        help="Also register the thresholds and score export in the unlocked draft")
+    args = parser.parse_args()
+    result = {"evidence": g5_alert_evidence(args.root)}
+    if args.attach_draft:
+        result["draft"] = attach_to_draft(args.root)
+    print(json.dumps(result, ensure_ascii=False, indent=2))
 
 
 if __name__ == "__main__":

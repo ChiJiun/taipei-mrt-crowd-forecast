@@ -61,7 +61,26 @@ J owns the runtime bundle under the ignored path `data/interim/v2/j-frozen/`. `p
 
 The script writes `inventory.json` with source commit, relative source and destination paths, and byte SHA-256. The unlocked draft registers 18 models and 32 model/seed runs, with four artifacts per G seed. G5 represents the selected candidate and H8 is omitted. The September key files contain only timestamps, station IDs, horizons and directions, generated from the calendar and fixed F-3 mask. The draft takes the panel digest from the matched validation handoffs. Only the committed final gate hashes the complete panel bytes. Run `python -B -m v2.j_final --root . --dry-run data/interim/v2/j-frozen/manifest-draft.json` to exercise all checkpoint restorations and F-3 scoring on August.
 
-Run `python -B -m v2.j_alerts --root .` for the G5 August threshold evidence. It uses F's both-directions mask and train-only station P95, the existing pooled service-hours P95, and the existing relative/dual labels and routine definition. The four tasks cover both horizons and both label variants. Each uses the highest observed August validation score yielding recall of at least 0.7. The evidence contains the exact threshold, the legacy quantile-scan threshold and the non-routine alert counts. The lock still requires a reviewed paired August CSV containing `direct_classifier` and `G5_regression_ratio` scores on identical station/time keys, labels and routine flags.
+Run `python -B -m v2.j_alerts --root . --attach-draft` for the G5 August threshold evidence. It uses F's both-directions mask and train-only station P95, the existing pooled service-hours P95, and the existing relative/dual labels and routine definition. The four tasks cover both horizons and both label variants on 61,740 August station-hours each (105 stations with both valid directions). Each uses the highest observed August validation score yielding recall of at least 0.7; the realized recalls are 0.7000 (relative, 3,147 positives) and 0.7002 (dual, 1,014 positives). The evidence contains the exact threshold, the legacy quantile-scan threshold and the non-routine alert counts. `--attach-draft` registers the score export as the `alert_validation` hash target and copies the four thresholds into the unlocked draft; the gate recomputes them from that CSV.
+
+The frozen alert policy lists `alert_methods: ["G5_regression_ratio"]`. The direct classifier is recorded under `alert_omitted` with its reason: the v1 LightGBM classifier (`src/42_crowd_main.py`) has persisted scores only for September (`results/clf_backtest_scores_2026-09.parquet`), built on v1 features. No v2 F-3 August scores on the G5 keys and no checkpoint provenance were handed off. Selecting its threshold now would mean training a new, unregistered v2 model. The report therefore keeps the v1 direct-classifier results as a historical comparison and does not freeze it for the September run. If a v2 classifier with August scores on identical keys arrives before the lock, add it to `alert_methods`; the gate then requires both methods to share the same August rows.
+
+## August numbers the report cites (r2)
+
+J and the report cite only the r2 H1/H2 runs. r1 is a historical budget diagnostic: every r1 run reached the 20-epoch cap. Values are three-seed macro MAE on the shared August cohort, mean ± sample SD.
+
+| Workflow | Model | Macro MAE |
+|---|---|---:|
+| H1 | STGCN OD (`H4`) | 90.08 ± 1.77 |
+| H1 | STGCN Physical (`H3`) | 91.71 ± 2.96 |
+| H1 | STGCN Identity (`H2`) | 93.85 ± 3.58 |
+| H1 | TCN (`H1`) | 95.05 ± 1.48 |
+| H1 | GRU (`H0`) | 107.61 ± 2.95 |
+| H2 | Graph WaveNet fixed OD (`H6`) | 91.06 ± 4.25 |
+| H2 | Graph WaveNet Adaptive (`H7`) | 80.36 ± 2.43 |
+| G | LightGBM G5 (selected candidate, seed 42) | 66.62 |
+
+H7 − H6 paired by seed is −10.70 ± 4.56 (−5.45, −12.92, −13.71), paired t-test p = 0.0556 with df = 2. All three seeds point the same way, but three seeds cannot support a claim of significance. Most of H6's SD comes from where training stopped under patience 5. The H6 seeds score 87.13, 90.49 and 95.57 at best epochs 39, 33 and 16; seed 2026 stopped at epoch 21 after five noisy epochs without a new best, while the other two kept improving past epoch 30 (`results/v2/validation/h2-validation-r2-summary/epoch_budget.csv`). The SD therefore mixes seed variation with stopping-time noise and is not evidence that the fixed OD graph is itself unstable. The H1/H2 comparison crosses architectures and is reference-only. The August replay through `v2.j_final --dry-run` must reproduce these committed per-seed scores before the lock.
 
 ## Scope and language for report and slides
 
