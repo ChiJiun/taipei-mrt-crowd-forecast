@@ -102,7 +102,15 @@ def check_frozen_alerts(root: Path, manifest: dict, policy: dict) -> None:
     source = _role_path(root, manifest, "alert_validation")
     if source.suffix.lower() != ".csv":
         raise ResultContractError("verified alert handoff must be an August score CSV")
-    actual = choose_alert_thresholds(pd.read_csv(source))
+    scores = pd.read_csv(source, float_precision="round_trip")
+    actual = choose_alert_thresholds(scores)
+    methods = ("direct_classifier", "G5_regression_ratio")
+    expected = {f"{method}/{label}/h{h}" for method in methods for label in ("relative", "dual") for h in (1, 2)}
+    keys = ["label_type", "horizon", "station_id", "origin_ts", "target_ts", "label", "routine"]
+    left, right = (scores.loc[scores["method"].eq(method), keys].sort_values(keys).reset_index(drop=True)
+                   for method in methods)
+    if set(actual) != expected or not left.equals(right):
+        raise ResultContractError("direct and G5 alert tasks must share both horizons, label variants and August rows")
     if actual != manifest["alert_thresholds"]:
         raise ResultContractError("manifest alert thresholds differ from August validation evidence")
 

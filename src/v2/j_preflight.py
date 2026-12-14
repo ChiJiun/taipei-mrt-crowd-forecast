@@ -933,7 +933,19 @@ def _prelock_checks(root, audit, *, draft, i_evidence, verify_entry, replay_augu
             audit.add("j.artifact_bundle", False, str(exc) if isinstance(exc, ResultContractError) else type(exc).__name__)
         else:
             audit.add("j.artifact_bundle", True, "Staged bundle and complete comparison matrix match the draft.", **bundle)
-    audit.pending("j.frozen_comparisons", "Review the unlocked draft and approve the candidate and comparison registry.")
+    if manifest is None:
+        audit.pending("j.frozen_comparisons", "No verified draft is available for checking the comparison registry.")
+    else:
+        try:
+            policy = read_json(_role_path(root, manifest, "evaluation_config"))
+            _require(policy["selected_candidate"] == "G5" and policy["omitted_models"] == ["H8"]
+                     and len(manifest["required_comparisons"]) == 18 and len(manifest["runs"]) == 32,
+                     "draft differs from the required model/seed matrix or selected candidate")
+        except (OSError, ValueError, KeyError) as exc:
+            audit.add("j.frozen_comparisons", False, str(exc) if isinstance(exc, ResultContractError) else type(exc).__name__)
+        else:
+            audit.add("j.frozen_comparisons", True, "Draft covers the 18 required models and 32 seed runs.",
+                      selected_candidate="G5", omitted_models=["H8"])
 
     if i_evidence is None:
         audit.pending("i.issue_36", "Supply the I offline pre-acceptance JSON via --i-evidence.")
@@ -945,7 +957,28 @@ def _prelock_checks(root, audit, *, draft, i_evidence, verify_entry, replay_augu
         else:
             audit.add("i.issue_36", True, "Offline desktop/mobile and synthetic import pre-acceptance checked.", **acceptance)
     if manifest is None or not manifest["alert_thresholds"]:
-        audit.pending("alerts.thresholds", "No reviewed August alert-score CSV for direct classification and G5 thresholding.",
+        from .j_alerts import ALERT_EVIDENCE, ALERT_ROWS
+        from .j_readiness import choose_alert_thresholds
+
+        g5 = root / ALERT_EVIDENCE
+        if g5.is_file():
+            try:
+                evidence = read_json(g5)
+                source = root / ALERT_ROWS
+                _require(evidence["score_export_sha256"] == file_sha256(source)
+                         and evidence["target_month"] == "2026-08"
+                         and evidence["test_data_accessed"] is False
+                         and evidence["source_sha256"] == file_sha256(
+                             root / "results/v2/validation/g-ablation-validation-f3/august_evidence.parquet")
+                         and evidence["thresholds"] == choose_alert_thresholds(
+                             pd.read_csv(source, float_precision="round_trip")), "G5 August alert evidence differs")
+            except (OSError, ValueError, KeyError) as exc:
+                audit.add("alerts.g5_august", False, str(exc) if isinstance(exc, ResultContractError) else type(exc).__name__)
+            else:
+                audit.add("alerts.g5_august", True, "G5 thresholds reproduced from the August score export.", **evidence)
+        else:
+            audit.pending("alerts.g5_august", "Run v2.j_alerts to prepare the G5 August regression alert candidate.")
+        audit.pending("alerts.thresholds", "Direct classifier August scores and reviewed combined thresholds are missing.",
                       required_columns=["method", "label_type", "horizon", "station_id", "origin_ts",
                                         "target_ts", "split", "label", "score", "routine"])
     else:
@@ -970,7 +1003,7 @@ def _prelock_checks(root, audit, *, draft, i_evidence, verify_entry, replay_augu
         except (OSError, ValueError, KeyError, AssertionError) as exc:
             audit.add("final.entry.integration", False, str(exc) if isinstance(exc, ResultContractError) else type(exc).__name__)
         else:
-            audit.add("final.entry.integration", passed, "Restored the frozen checkpoints and reproduced 8月 scores.", **replay)
+            audit.add("final.entry.integration", passed, "Restored the frozen checkpoints and reproduced August scores.", **replay)
     else:
         audit.pending("final.entry.integration", "Use --replay-august with a verified draft to reproduce source scores.")
 

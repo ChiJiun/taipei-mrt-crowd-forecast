@@ -26,11 +26,10 @@ def _hash_lookup(root, manifest, *, split):
         path = (root / relative).resolve()
         _check(not relative.is_absolute() and path.is_relative_to(root) and path.is_file(),
                f"missing or invalid frozen input {relative}")
-        if split == "test" or item["role"] != "panel":
-            # The final gate already verified all bytes. Replay validates metadata and
-            # artifacts but delegates panel filtering to F without hashing September.
-            if split == "validation":
-                _check(file_sha256(path) == item["sha256"], f"frozen checksum differs: {relative}")
+        # The final gate already verified all bytes. Replay validates other files
+        # and delegates panel filtering to F without hashing September.
+        if split == "validation" and item["role"] != "panel":
+            _check(file_sha256(path) == item["sha256"], f"frozen checksum differs: {relative}")
         targets.add((relative.as_posix(), item["sha256"]))
     return targets
 
