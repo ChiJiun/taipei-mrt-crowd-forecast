@@ -956,38 +956,43 @@ def _prelock_checks(root, audit, *, draft, i_evidence, verify_entry, replay_augu
             audit.add("i.issue_36", False, str(exc) if isinstance(exc, ResultContractError) else type(exc).__name__)
         else:
             audit.add("i.issue_36", True, "Offline desktop/mobile and synthetic import pre-acceptance checked.", **acceptance)
-    if manifest is None or not manifest["alert_thresholds"]:
-        from .j_alerts import ALERT_EVIDENCE, ALERT_ROWS
-        from .j_readiness import choose_alert_thresholds
+    from .j_alerts import ALERT_EVIDENCE, ALERT_ROWS
+    from .j_readiness import choose_alert_thresholds
 
-        g5 = root / ALERT_EVIDENCE
-        if g5.is_file():
-            try:
-                evidence = read_json(g5)
-                source = root / ALERT_ROWS
-                _require(evidence["score_export_sha256"] == file_sha256(source)
-                         and evidence["target_month"] == "2026-08"
-                         and evidence["test_data_accessed"] is False
-                         and evidence["source_sha256"] == file_sha256(
-                             root / "results/v2/validation/g-ablation-validation-f3/august_evidence.parquet")
-                         and evidence["thresholds"] == choose_alert_thresholds(
-                             pd.read_csv(source, float_precision="round_trip")), "G5 August alert evidence differs")
-            except (OSError, ValueError, KeyError) as exc:
-                audit.add("alerts.g5_august", False, str(exc) if isinstance(exc, ResultContractError) else type(exc).__name__)
-            else:
-                audit.add("alerts.g5_august", True, "G5 thresholds reproduced from the August score export.", **evidence)
+    g5 = root / ALERT_EVIDENCE
+    evidence = None
+    if g5.is_file():
+        try:
+            evidence = read_json(g5)
+            source = root / ALERT_ROWS
+            _require(evidence["score_export_sha256"] == file_sha256(source)
+                     and evidence["target_month"] == "2026-08"
+                     and evidence["test_data_accessed"] is False
+                     and evidence["source_sha256"] == file_sha256(
+                         root / "results/v2/validation/g-ablation-validation-f3/august_evidence.parquet")
+                     and evidence["thresholds"] == choose_alert_thresholds(
+                         pd.read_csv(source, float_precision="round_trip")), "G5 August alert evidence differs")
+        except (OSError, ValueError, KeyError) as exc:
+            evidence = None
+            audit.add("alerts.g5_august", False, str(exc) if isinstance(exc, ResultContractError) else type(exc).__name__)
         else:
-            audit.pending("alerts.g5_august", "Run v2.j_alerts to prepare the G5 August regression alert candidate.")
+            audit.add("alerts.g5_august", True, "G5 thresholds reproduced from the August score export.", **evidence)
+    else:
+        audit.pending("alerts.g5_august", "Run v2.j_alerts to prepare the G5 August regression alert candidate.")
+    if manifest is None or not manifest["alert_thresholds"]:
         audit.pending("alerts.thresholds", "Run v2.j_alerts --attach-draft to freeze the August thresholds in the draft.",
                       required_columns=["method", "label_type", "horizon", "station_id", "origin_ts",
                                         "target_ts", "split", "label", "score", "routine"])
     else:
         try:
-            check_frozen_alerts(root, manifest, read_json(_role_path(root, manifest, "evaluation_config")))
+            policy = read_json(_role_path(root, manifest, "evaluation_config"))
+            check_frozen_alerts(root, manifest, policy)
+            frozen = [item["sha256"] for item in manifest["hash_targets"] if item.get("role") == "alert_validation"]
+            _require(evidence is not None and frozen == [evidence["score_export_sha256"]],
+                     "frozen alert export differs from the reproduced G5 August evidence")
         except (OSError, ValueError, KeyError) as exc:
             audit.add("alerts.thresholds", False, str(exc) if isinstance(exc, ResultContractError) else type(exc).__name__)
         else:
-            policy = read_json(_role_path(root, manifest, "evaluation_config"))
             audit.add("alerts.thresholds", True, "Thresholds agree with the original August alert scores.",
                       thresholds=manifest["alert_thresholds"], alert_methods=policy["alert_methods"],
                       alert_omitted=policy["alert_omitted"])
