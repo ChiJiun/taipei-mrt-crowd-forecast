@@ -13,9 +13,11 @@ from v2.cache import file_sha256
 from v2.contracts import PREDICTION_COLUMNS, RUN_METADATA_COLUMNS
 from v2.evaluation import EVALUATION_KEY, regression_cohort_keys
 from v2.io import load_panel_for_stage
-from v2.j_final import LOCK_PATH, OUTPUT_CONTRACT, RUN_ID, STAGE_DIR, _journal_path, read_json, run_once, write_json
+from v2.j_final import (EXECUTION_DIR, LOCK_PATH, OUTPUT_CONTRACT, RESERVATION_REF, RUN_ID, STAGE_DIR, _journal_path,
+                        read_json, run_once, write_json)
 from v2.j_results import ResultContractError, load_result_contract
-from v2.j_readiness import ALERT_METHODS, ALERT_OMITTED, check_frozen_alerts, choose_alert_thresholds
+from v2.j_readiness import (ALERT_METHODS, ALERT_OMITTED, I_RECEIPT, I_SHA256, check_frozen_alerts,
+                            choose_alert_thresholds)
 
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -68,6 +70,11 @@ class FinalEntryTests(unittest.TestCase):
         (self.root / "fixtures/model.bin").write_bytes(b"synthetic frozen checkpoint")
         self.git("add", ".")
         self.git("commit", "-qm", "freeze synthetic program and input")
+        self.origin = Path(tmp.name + "-origin.git")
+        self.addCleanup(lambda: __import__("shutil").rmtree(self.origin, ignore_errors=True))
+        subprocess.check_call(["git", "init", "-q", "--bare", str(self.origin)])
+        self.git("remote", "add", "origin", str(self.origin))
+        self.git("push", "-q", "origin", "HEAD:refs/heads/main")
         self.lock = self.root / LOCK_PATH
         self.lock.parent.mkdir(parents=True)
         files = {"panel": "panel_station_hour.parquet", "cohort": "keys.parquet", "cohort_keys": "keys.csv",
@@ -152,10 +159,61 @@ class FinalEntryTests(unittest.TestCase):
         self.assertTrue(set(RUN_METADATA_COLUMNS).issubset(meta))
         self.assertEqual(meta["split"], "test")
         state = read_json(_journal_path(self.root) / "state.json")
-        self.assertEqual([item["phase"] for item in state["events"]], ["reserved", "reading", "staged", "complete"])
+        self.assertEqual([item["phase"] for item in state["events"]], ["reserved", "reserved_remote", "reading", "staged", "complete"])
         with self.assertRaisesRegex(ResultContractError, "execution record"):
             self.run_entry()
         self.reader.assert_called_once()
+
+    def clone(self):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        other = Path(tmp.name) / "clone"
+        subprocess.check_call(["git", "-c", "core.autocrlf=false", "clone", "-q", "-b", "main", str(self.origin), str(other)])
+        for key, value in (("user.email", "fixture@example.invalid"), ("user.name", "J fixture"),
+                           ("commit.gpgsign", "false"), ("core.autocrlf", "false"),
+                           ("core.hooksPath", str(other / "unused-hooks"))):
+            subprocess.check_call(["git", "-C", str(other), "config", key, value])
+        return other
+
+    def test_remote_reservation_blocks_a_fresh_clone_before_any_read(self):
+        self.commit_lock()
+        self.git("push", "-q", "origin", "HEAD:refs/heads/main")
+        self.run_entry()
+        self.assertTrue(self.git("ls-remote", "origin", RESERVATION_REF))
+        mirror = read_json(self.root / EXECUTION_DIR / f"{RUN_ID}.json")
+        self.assertEqual(mirror["phase"], "complete")
+        other = self.clone()
+        reader, preparer = Mock(wraps=load_panel_for_stage), Mock(return_value=FixtureModel(self.mapping))
+        with self.assertRaisesRegex(ResultContractError, "already reserved"):
+            run_once(other, prepare=preparer, panel_reader=reader)
+        reader.assert_not_called()
+        preparer.assert_not_called()
+        self.assertFalse(_journal_path(other).exists())
+
+    def test_output_committed_on_any_remote_branch_blocks_before_any_read(self):
+        self.commit_lock()
+        other = self.clone()
+        published = other / "results/v2/final" / RUN_ID / "result.json"
+        published.parent.mkdir(parents=True)
+        published.write_text("{}\n", encoding="utf-8")
+        subprocess.check_call(["git", "-C", str(other), "add", "-f", "results/v2/final"])
+        subprocess.check_call(["git", "-C", str(other), "commit", "-qm", "published elsewhere"])
+        subprocess.check_call(["git", "-C", str(other), "push", "-q", "origin", "HEAD:refs/heads/elsewhere"])
+        self.rejected("already committed on refs/remotes/origin/elsewhere")
+        self.preparer.assert_not_called()
+
+    def test_missing_remote_or_failed_reservation_refuses_to_read(self):
+        self.commit_lock()
+        self.git("remote", "remove", "origin")
+        self.rejected("shared origin remote")
+        self.git("remote", "add", "origin", str(self.origin))
+        with patch("v2.j_final.reserve_on_remote", side_effect=ResultContractError("synthetic lease failure")):
+            with self.assertRaisesRegex(ResultContractError, "lease failure"):
+                self.run_entry()
+        self.reader.assert_not_called()
+        state = read_json(self.root / EXECUTION_DIR / f"{RUN_ID}.json")
+        self.assertEqual(state["phase"], "failed_before_read")
+        self.assertFalse(state["panel_read_may_have_occurred"])
 
     def test_crash_after_read_preserves_reservation_and_never_publishes(self):
         self.commit_lock()
@@ -249,6 +307,17 @@ class AugustAlertTests(unittest.TestCase):
                                                                                 "classifier"], alert_omitted={}))
             with self.assertRaisesRegex(ResultContractError, "thresholds are required"):
                 check_frozen_alerts(root, dict(manifest, alert_thresholds={}), policy)
+
+
+class CommittedEvidenceTests(unittest.TestCase):
+    def test_i_receipt_is_committed_byte_exact_without_local_paths(self):
+        receipt = ROOT / I_RECEIPT
+        self.assertEqual(file_sha256(receipt), I_SHA256)
+        text = receipt.read_text(encoding="utf-8")
+        self.assertNotRegex(text, r"(?<![A-Za-z])[A-Za-z]:[\\/]|/Users/|/home/|OneDrive|AppData")
+        attributes = subprocess.check_output(["git", "-C", str(ROOT), "check-attr", "text", "--",
+                                              I_RECEIPT.as_posix()], text=True)
+        self.assertTrue(attributes.strip().endswith("unset"))
 
 
 if __name__ == "__main__":

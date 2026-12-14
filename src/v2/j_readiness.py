@@ -19,6 +19,8 @@ from .j_results import ResultContractError, _git, _validate_locked_runs
 
 
 I_SHA256 = "f2e48770da45795d10ebe9a6eda2c0a3734ca65df7654bcb5b6fa33d5595cb07"
+# Byte-identical copy of the original I #36 receipt; .gitattributes keeps it out of EOL conversion.
+I_RECEIPT = Path("results/v2/evidence/i-issue-36-acceptance.json")
 RECALL_MINIMUM = 0.7
 
 

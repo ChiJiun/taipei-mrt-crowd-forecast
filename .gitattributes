@@ -1,0 +1,6 @@
+# Evidence whose SHA-256 is pinned in code must keep its exact bytes on every OS.
+results/v2/evidence/** -text
+# Files the J runner writes with LF and later rehashes.
+results/v2/preflight/*.json text eol=lf
+results/v2/j-execution/*.json text eol=lf
+results/v2/final/** -text

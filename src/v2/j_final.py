@@ -6,6 +6,7 @@ from dataclasses import dataclass
 from datetime import datetime, timezone
 import json
 import os
+import subprocess
 from pathlib import Path
 import sys
 from time import perf_counter
@@ -20,6 +21,9 @@ from .j_results import (LOCK_PATH, ResultContractError, _git, load_result_contra
 
 RUN_ID = "j-v2-september-2026"
 STAGE_DIR = f"data/interim/v2/{RUN_ID}-staging"
+REMOTE = "origin"
+RESERVATION_REF = f"refs/heads/{RUN_ID}"
+EXECUTION_DIR = "results/v2/j-execution"
 OUTPUT_CONTRACT = {
     "version": "j-final-1",
     "predictions": list(PREDICTION_COLUMNS) + ["workflow"],
@@ -56,11 +60,53 @@ def _journal_path(root: Path) -> Path:
     return common / RUN_ID
 
 
-class _Journal:
-    """A directory created exclusively in the shared Git metadata survives output removal."""
+def _prior_execution(root: Path, ref: str, final_dir: str) -> bool:
+    return bool(_git(root, "log", "--full-history", "-1", "--format=%H", ref, "--", final_dir, EXECUTION_DIR).strip())
 
-    def __init__(self, path: Path, gate: dict):
+
+def check_no_shared_execution(root: Path, final_dir: str) -> list[str]:
+    """Fail closed unless no checkout has published output, a run record or a reservation on the shared remote."""
+    try:
+        _git(root, "remote", "get-url", REMOTE)
+    except (OSError, subprocess.CalledProcessError) as exc:
+        raise ResultContractError("the designated checkout needs the shared origin remote") from exc
+    if (root / EXECUTION_DIR).exists() and any((root / EXECUTION_DIR).iterdir()):
+        raise ResultContractError("a September execution record exists in this checkout; review it first")
+    try:
+        _git(root, "fetch", "--prune", "--quiet", REMOTE)
+        reserved = _git(root, "ls-remote", REMOTE, RESERVATION_REF).strip()
+        refs = [ref for ref in _git(root, "for-each-ref", "--format=%(refname)", f"refs/remotes/{REMOTE}").split()
+                if not ref.endswith("/HEAD")]
+        found = [ref for ref in ["HEAD", *refs] if _prior_execution(root, ref, final_dir)]
+    except (OSError, subprocess.CalledProcessError) as exc:
+        raise ResultContractError("cannot verify the shared remote; refuse to open September") from exc
+    if reserved:
+        raise ResultContractError(f"September run already reserved on {REMOTE} ({RESERVATION_REF})")
+    if found:
+        raise ResultContractError(f"September output or execution record already committed on {found[0]}")
+    return refs
+
+
+def reserve_on_remote(root: Path) -> str:
+    """Create the reservation branch on origin; the lease fails if any checkout created it first."""
+    head = _git(root, "rev-parse", "HEAD").strip()
+    try:
+        _git(root, "push", "--quiet", f"--force-with-lease={RESERVATION_REF}:", REMOTE, f"{head}:{RESERVATION_REF}")
+    except (OSError, subprocess.CalledProcessError) as exc:
+        raise ResultContractError("could not create the remote September reservation; another checkout may hold it") from exc
+    return head
+
+
+class _Journal:
+    """A directory created exclusively in the shared Git metadata survives output removal.
+
+    Every phase is mirrored to results/v2/j-execution so the record can be committed and pushed,
+    which makes it visible to other clones; the remote reservation branch blocks them meanwhile.
+    """
+
+    def __init__(self, path: Path, gate: dict, mirror: Path | None = None):
         self.path = path
+        self.mirror = mirror
         try:
             path.mkdir()
         except FileExistsError as exc:
@@ -73,6 +119,9 @@ class _Journal:
         self.record.update(phase=phase, **details)
         self.record["events"].append({"phase": phase, "utc": datetime.now(timezone.utc).isoformat()})
         write_json(self.path / "state.json", self.record)
+        if self.mirror is not None:
+            self.mirror.parent.mkdir(parents=True, exist_ok=True)
+            write_json(self.mirror, self.record)
 
 
 @dataclass
@@ -172,10 +221,15 @@ def run_once(root: Path, *, prepare=None, panel_reader=None, evaluator=evaluate)
     stage = root / STAGE_DIR
     if stage.exists():
         raise ResultContractError("September staging directory exists; review the execution record")
+    if _git(root, "log", "--full-history", "-1", "--format=%H", "HEAD", "--", EXECUTION_DIR).strip():
+        raise ResultContractError("a September execution record is already committed; review it first")
+    check_no_shared_execution(root, manifest["final_output_directory"])
     prepared = (prepare or prepare_bundle)(root, manifest, split="test")
-    journal = _Journal(journal_path, gate)
+    journal = _Journal(journal_path, gate, root / EXECUTION_DIR / f"{RUN_ID}.json")
     may_have_read = False
     try:
+        journal.save("reserved_remote", remote=REMOTE, reservation_ref=RESERVATION_REF,
+                     reservation_commit=reserve_on_remote(root), panel_read_may_have_occurred=False)
         stage.mkdir(parents=True, exist_ok=False)
         permit = _ReadPermit(panel_path, root / LOCK_PATH, journal_path)
         journal.save("reading", panel_read_may_have_occurred=True)

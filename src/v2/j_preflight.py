@@ -913,14 +913,42 @@ def run_preflight(root: Path, g_root: Path, h1_root: Path | None = None, *,
         else:
             audit.add("g.daytype_full_metrics", True, "All required subset metrics are present.")
     _prelock_checks(root, audit, draft=draft, i_evidence=i_evidence,
-                    verify_entry=verify_entry, replay_august=replay_august)
+                    verify_entry=verify_entry, replay_august=replay_august,
+                    august_key_sha256=verified.get("G0", {}).get("cohort_key_sha256", {}).get("lf"))
     return _finish(audit, generated_at=generated_at, provenance=provenance,
                    verified=verified, handoff_reads_started=True)
 
 
-def _prelock_checks(root, audit, *, draft, i_evidence, verify_entry, replay_august):
+def calendar_mask_keys(root: Path, split: str) -> pd.DataFrame:
+    """Keys from the calendar and fixed F-3 mask alone, as the bundle builds the September keys."""
+    from .contracts import TEST_END, TEST_START
+    from .evaluation import regression_cohort_keys
+    from .j_bundle import MAPPING
+    from .mapping import load_mapping
+
+    start, end = (VALID_START, VALID_END) if split == "validation" else (TEST_START, TEST_END)
+    mapping = load_mapping(root / MAPPING)
+    times = pd.date_range(pd.Timestamp(start) - pd.Timedelta(hours=24), end, freq="h")
+    return regression_cohort_keys(times, mapping["panel_station"], mapping, split=split)
+
+
+def _prelock_checks(root, audit, *, draft, i_evidence, verify_entry, replay_august, august_key_sha256=None):
     from .j_final import _role_path, august_replay, read_json
     from .j_readiness import audit_bundle, check_frozen_alerts, entry_acceptance, verify_i_acceptance
+
+    if august_key_sha256 is None:
+        audit.pending("j.calendar_keys_august", "No verified August cohort fingerprint is available for comparison.")
+    else:
+        try:
+            keys = calendar_mask_keys(root, "validation")
+            actual = cohort_key_hashes(keys)["lf"]
+            _require(actual == august_key_sha256, "calendar/mask August keys differ from the real August cohort")
+        except (OSError, ValueError, KeyError) as exc:
+            audit.add("j.calendar_keys_august", False, str(exc) if isinstance(exc, ResultContractError) else type(exc).__name__)
+        else:
+            audit.add("j.calendar_keys_august", True,
+                      "Keys built from the calendar and fixed mask alone reproduce the real August cohort in order.",
+                      rows=len(keys), cohort_key_sha256=actual)
 
     manifest = None
     if draft is None:
@@ -947,14 +975,21 @@ def _prelock_checks(root, audit, *, draft, i_evidence, verify_entry, replay_augu
             audit.add("j.frozen_comparisons", True, "Draft covers the 18 required models and 32 seed runs.",
                       selected_candidate="G5", omitted_models=["H8"])
 
+    from .j_readiness import I_RECEIPT
+
+    if i_evidence is None and (root / I_RECEIPT).is_file():
+        i_evidence = root / I_RECEIPT
     if i_evidence is None:
-        audit.pending("i.issue_36", "Supply the I offline pre-acceptance JSON via --i-evidence.")
+        audit.pending("i.issue_36", f"Commit the I #36 receipt at {I_RECEIPT.as_posix()} or pass --i-evidence.")
     else:
         try:
             acceptance = verify_i_acceptance(root, i_evidence)
         except (OSError, subprocess.CalledProcessError, ValueError, KeyError) as exc:
             audit.add("i.issue_36", False, str(exc) if isinstance(exc, ResultContractError) else type(exc).__name__)
         else:
+            receipt = i_evidence.resolve()
+            acceptance["receipt_path"] = (receipt.relative_to(root).as_posix() if receipt.is_relative_to(root)
+                                          else "external (pass the committed copy for auditable evidence)")
             audit.add("i.issue_36", True, "Offline desktop/mobile and synthetic import pre-acceptance checked.", **acceptance)
     from .j_alerts import ALERT_EVIDENCE, ALERT_ROWS
     from .j_readiness import choose_alert_thresholds
@@ -999,8 +1034,12 @@ def _prelock_checks(root, audit, *, draft, i_evidence, verify_entry, replay_augu
     if verify_entry:
         evidence = entry_acceptance(root)
         passed = evidence.pop("passed")
+        evidence.update(basis="synthetic_temporary_git_repositories", suite="tests/v2/test_j_final.py",
+                        count_definition="all unittest cases discovered in the suite file")
         for check in ("manifest_locked", "clean_checkout", "hash_targets", "empty_output"):
-            audit.add(f"final.entry.{check}", passed, "Executed the temporary-Git runner acceptance suite.", **evidence)
+            audit.add(f"final.entry.{check}", passed,
+                      "Passed in synthetic temporary Git repositories; the real gate runs only at the locked entry.",
+                      **evidence)
     else:
         passed = False
         audit.pending("final.entry.synthetic", "Use --verify-entry to run the temporary-Git runner acceptance suite.")
@@ -1010,7 +1049,9 @@ def _prelock_checks(root, audit, *, draft, i_evidence, verify_entry, replay_augu
         except (OSError, ValueError, KeyError, AssertionError) as exc:
             audit.add("final.entry.integration", False, str(exc) if isinstance(exc, ResultContractError) else type(exc).__name__)
         else:
-            audit.add("final.entry.integration", passed, "Restored the frozen checkpoints and reproduced August scores.", **replay)
+            audit.add("final.entry.integration", passed,
+                      "Restored the frozen checkpoints and reproduced August scores; September was not opened.",
+                      basis="august_replay_of_unlocked_draft", **replay)
     else:
         audit.pending("final.entry.integration", "Use --replay-august with a verified draft to reproduce source scores.")
 
@@ -1025,7 +1066,8 @@ def main() -> int:
     parser.add_argument("--output", type=Path, help="Unlocked JSON evidence below results/v2/preflight")
     parser.add_argument("--fixed-time", help="ISO timestamp for deterministic committed evidence")
     parser.add_argument("--draft", type=Path, help="Unlocked runtime draft under data/interim/v2/j-frozen")
-    parser.add_argument("--i-evidence", type=Path, help="Original I #36 offline acceptance receipt")
+    parser.add_argument("--i-evidence", type=Path,
+                        help="I #36 receipt; defaults to the committed results/v2/evidence/i-issue-36-acceptance.json")
     parser.add_argument("--verify-entry", action="store_true", help="Run synthetic final-entry integration tests")
     parser.add_argument("--replay-august", action="store_true", help="Restore and score the draft using August data")
     parser.add_argument("--require-complete", action="store_true",
