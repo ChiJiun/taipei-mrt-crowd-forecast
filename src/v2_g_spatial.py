@@ -69,7 +69,7 @@ def fit_spatial(od, mapping, line_sequence, stations, *, cutoff, start_month, ra
                       authority["entries_valid"], cutoff, tuple(sorted(od["ym"].astype(str).unique())))
 
 
-def spatial_rows(panel, calendar, fit: SpatialFit, *, horizon, split):
+def spatial_rows(panel, calendar, fit: SpatialFit, *, horizon, split, locked_manifest=None):
     """Use the F-3 spatial builder on entry observations available by issuance."""
     view = panel.copy()
     valid = view["station"].astype(str).map(fit.entries_valid)
@@ -77,7 +77,8 @@ def spatial_rows(panel, calendar, fit: SpatialFit, *, horizon, split):
         raise ContractError("panel row lacks a fixed entries observation mask")
     view.loc[~valid, "entries"] = 0
     rows = causal_spatial_features(view, calendar, fit.physical, fit.od, horizon=horizon,
-                                  fit_cutoff=fit.cutoff, od_information_mode="entries_only", split=split)
+                                  fit_cutoff=fit.cutoff, od_information_mode="entries_only", split=split,
+                                  locked_manifest=locked_manifest)
     times = pd.DatetimeIndex(rows["origin_ts"].unique())
     w = view.pivot(index="ts", columns="station", values="entries").reindex(index=times, columns=fit.stations)
     values = pd.DataFrame(w.to_numpy() @ fit.same_line.T, index=times,

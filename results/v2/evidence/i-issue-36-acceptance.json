@@ -1,0 +1,270 @@
+{
+  "schema": "taipei-mrt.i-issue-36-acceptance.v1",
+  "as_of": "2026-12-14",
+  "timezone": "Asia/Taipei",
+  "issue": 19,
+  "pull_request": 36,
+  "status": "v1_accepted_formal_v2_pending_j_exports",
+  "scope": {
+    "read_v2_september_data": false,
+    "ran_september_test": false,
+    "dashboard_sources_changed": false,
+    "offline_browser_rerun_this_round": false
+  },
+  "provenance": {
+    "checked_main_git_sha": "4cd71f1c52fb84ccb8c37e088b41d66da8c05bf3",
+    "prior_acceptance_git_sha": "2c6709972ab8e045214452ede789476fe37edfc9",
+    "pr36_merge_git_sha": "1f75cb893c2305818fb34f1968063742ca8b9293",
+    "unchanged_local_branch": "ws/v2-I-dashboard",
+    "unchanged_local_git_sha": "fe3cc73b6d9b891ce6fc52131af72f4d19f597db",
+    "local_worktree_clean": true,
+    "git_dashboard_tree_oid": "f90fe64d557bb69c1f34947fc8dbf5f23f011c1f",
+    "dashboard_and_checker_byte_identical_to_prior_acceptance": true,
+    "sha256_basis": "raw Git blob bytes; Windows checkout may convert LF to CRLF",
+    "file_sha256": {
+      "dashboard/index.html": "c76e7658ec2ec49aa442c49ea18b6e5e2be51344e67ca40775d35d1faa9995fd",
+      "dashboard/template.html": "6bb2cdc0f5e94fba3a544d0e8718aa87147f1ca9edcc6f105bd6ac2958584072",
+      "dashboard/build_dashboard.py": "9b765805073de324a8a3a122d72f353e45c33f696a5b56f2f3400ff57dc4746b",
+      "tests/v2/test_dashboard_v2_i.py": "facdf3e9cdccf4c40ce3e1e4189d7aad3034541bed534b1c3fea65f842d8d771"
+    },
+    "html_bytes": 2651108,
+    "html_embedded_build_git_short": "c43ea5a",
+    "html_embedded_version": "v1 demo"
+  },
+  "acceptance": {
+    "browser": {
+      "status": "passed_inherited",
+      "reported_by": "controller",
+      "git_sha": "2c6709972ab8e045214452ede789476fe37edfc9",
+      "surfaces": [
+        "desktop",
+        "mobile"
+      ],
+      "protocol": "file://",
+      "flows": [
+        "station_search",
+        "timeline",
+        "layers",
+        "horizon_1",
+        "horizon_2"
+      ],
+      "http_requests": 0,
+      "js_exceptions": 0,
+      "independent_browser_log_in_this_round": false
+    },
+    "repository_tests": {
+      "status": "passed_inherited",
+      "git_sha": "2c6709972ab8e045214452ede789476fe37edfc9",
+      "command": "python -m unittest discover -s tests/v2 -p test_dashboard_v2_i.py -v",
+      "passed": 7,
+      "failed": 0
+    },
+    "source_audit": {
+      "status": "passed_previously_blob_identity_rechecked_today",
+      "embedded_sha256_matches": {
+        "configs/v2/data_contract.json": "fba44e65a04e1ee3a124272c098f271f02dbf5f253274b5f5f24bc059c7797d4",
+        "data/processed/v2/station_mapping.csv": "435b2439124ecbd6518d1c751ed92e43ab46a541078ca277b030fc697504f229",
+        "data/processed/od_hourprofile_monthly.parquet": "2aa8701ed5814950ed8da285960007aa56f256c08c6d565263f1995f12fbe07c",
+        "results/clf_backtest_scores_2026-09.parquet": "15def85177a85325e1150764a446be50cfa6f1c311fcde586eddd08d9edfeeb5",
+        "results/link_load_2026-09.parquet": "35abf4c5225c684ea7839c4bf5d01f7ca156ccb5b908a8486e5260ac610bcf58",
+        "results/transfer_load_2026-09.csv": "d93f98b788446266907b89a91cd97e0ab3f466ce0c67e2ca79da01702cca5c36"
+      },
+      "six_fold_alert_load": {
+        "source": "results/clf_alert_load.csv",
+        "source_result_git_sha": "0289c82b07515e04ae5d4d194be1c458f58ae54a",
+        "source_sha256": "8cf532e15c5b6f44914168720caf6e0eab97390e72263ce5a4c40ca5258c00c1",
+        "rows_match_at_embedded_decimals": 4,
+        "rows": 24,
+        "policies_per_month": 4,
+        "months": [
+          "2026-01",
+          "2026-02",
+          "2026-04",
+          "2026-06",
+          "2026-07",
+          "2026-09"
+        ],
+        "historical_generation_command": "python src/44_nonroutine_eval.py --full",
+        "rerun": false
+      },
+      "transfers": {
+        "matched_rows": 17,
+        "all_csv_fields_matched": true,
+        "measurement": "weekday average in-station transfers estimated from actual entries"
+      },
+      "link_load": {
+        "directed_links": 258,
+        "horizons": [
+          1
+        ],
+        "all_values_match_after_integer_rounding": true,
+        "measurement": "actual/predicted entries assigned via fixed OD routes"
+      },
+      "v1_regression": {
+        "full_array_matches_against_fe3cc73": 4,
+        "source_snapshot_git_sha": "432d7efb0686ce16266131fe6ec5111b2c3fb98c",
+        "source_snapshot_sha256": "402c7d8c848f10eb35d5dee1d26f8b67651c69919cb0688b0cb44f916d0422c8",
+        "source_snapshot_embedded_build_git_short": "0289c82",
+        "note": "The digest in the dashboard source registry matches the 432d7ef HTML blob; its embedded build git is 0289c82."
+      },
+      "v1_classifier": {
+        "rows_per_horizon": 87840,
+        "horizons": [
+          1,
+          2
+        ],
+        "max_abs_rounding_error_by_horizon": {
+          "1": 0.00004999980267393004,
+          "2": 0.000049997350895100434
+        },
+        "policy_count": 4,
+        "threshold_decision_flips": 0,
+        "label_and_routine_exact": true
+      }
+    },
+    "synthetic_import": {
+      "status": "passed",
+      "source": "4cd71f1 Git archive and temporary in-memory July/August validation fixture",
+      "successful": [
+        {
+          "case": "selected_model_seed_with_two_horizons",
+          "h1_entries_display": 101,
+          "h2_exits_display": 112,
+          "intervals": true,
+          "crowd_scores": false
+        }
+      ],
+      "rejected": [
+        "ambiguous_model_seed",
+        "run_seed_mismatch",
+        "wrong_target_alignment",
+        "bounds_crossed",
+        "wrong_panel_truth",
+        "invalid_direction_marked_valid"
+      ],
+      "inherited_lock_cases": {
+        "no_manifest": "rejected",
+        "wrong_registered_model": "rejected",
+        "syntactically_locked_and_registered": "accepted"
+      },
+      "inherited_guard_gaps": [
+        "syntactically valid manifest with mismatching actual hashes accepted",
+        "September rows labelled validation accepted if a qualifying manifest is provided",
+        "run information_mode mismatch accepted",
+        "valid direction can be suppressed with valid_mask=false"
+      ]
+    }
+  },
+  "j_import": {
+    "status": "awaiting_locked_exports",
+    "contract_version": "v2-F-3",
+    "formal_values": {
+      "stage": "final",
+      "split": "test",
+      "information_mode": "past_only",
+      "od_information_mode": "entries_only",
+      "fit_cutoff_at_most": "2026-07-31T23:00:00+08:00",
+      "horizons": [
+        1,
+        2
+      ],
+      "directions": [
+        "entries",
+        "exits"
+      ]
+    },
+    "prediction_columns": [
+      "station_id",
+      "origin_ts",
+      "target_ts",
+      "horizon",
+      "direction",
+      "y_true",
+      "y_pred",
+      "valid_mask",
+      "model_id",
+      "seed",
+      "split",
+      "information_mode",
+      "od_information_mode",
+      "panel_version"
+    ],
+    "run_json_fields": [
+      "run_id",
+      "stage",
+      "model_id",
+      "graph",
+      "seed",
+      "horizon",
+      "direction",
+      "split",
+      "data_version",
+      "contract_version",
+      "information_mode",
+      "fit_cutoff",
+      "git_sha",
+      "config_hash",
+      "runtime_seconds",
+      "artifact_path"
+    ],
+    "manifest_dashboard_minimum": {
+      "path": "results/v2/locked_manifest.json",
+      "locked": true,
+      "root_fields": [
+        "git_sha",
+        "panel_sha256",
+        "cohort_sha256",
+        "evaluation_config_sha256",
+        "runs",
+        "alert_thresholds"
+      ],
+      "per_run_fields": [
+        "model_id",
+        "seed",
+        "artifact_sha256",
+        "config_sha256"
+      ]
+    },
+    "importer_constraints": [
+      "Single model_id, integer seed and split after filtering; match run.json. No split filter, so export one split per model and seed.",
+      "Use F-3 panel station IDs, non-null boolean valid_mask and whole hours. Normalize timestamps to Asia/Taipei; target_ts = origin_ts + horizon.",
+      "Use finite y_true and y_pred for evaluated rows. If intervals are provided, include both lower and upper and ensure finite lower <= upper on valid rows.",
+      "Embedded forecasts are rounded for display. Score the original parquet."
+    ],
+    "candidate_cli_argv": [
+      "python",
+      "dashboard/build_dashboard.py",
+      "--reuse-v1-preds",
+      "dashboard/index.html",
+      "--v2-predictions",
+      "<predictions.parquet>",
+      "--v2-run-json",
+      "<run.json>",
+      "--v2-model-id",
+      "<model_id>",
+      "--v2-seed",
+      "<seed>",
+      "--locked-manifest",
+      "results/v2/locked_manifest.json",
+      "--out",
+      "<staging/index.html>"
+    ],
+    "candidate_cli_note": "Use the reviewed main HTML as fallback when v1 prediction parquets are absent.",
+    "upstream_gate": {
+      "implementation": "src/v2/j_results.py::validate_final_entry_gate",
+      "reference": "docs/v2_j_preflight.md",
+      "tracked_preflight": "results/v2/preflight/j-preflight-2026-12-14-h2r2.json",
+      "checks": [
+        "Before opening the test panel, verify locked program SHA, repository state, registered comparisons/seeds, no prior final output and every hash_target.",
+        "Recompute actual panel, cohort file, ordered cohort keys, evaluation config, output schema, model/checkpoint, config and graph hashes. Verify frozen alert policy, using an explicit empty object for regression-only.",
+        "Use build_regression_cohort and score_regression on the original export. Verify full fixed key coverage and mask, reference truth, actual target split, horizon/direction coverage, and matched policy/data versions and modes.",
+        "Record prediction, run and manifest SHA-256 in J's export evidence, then reconcile packed sample values and provenance against those exact inputs."
+      ]
+    },
+    "candidate_checks": [
+      "Run static offline integrity tests and compare source hashes, v1 regression, six-fold alert-load and transfer snapshots.",
+      "Repeat offline desktop/mobile checks against the generated candidate, including first available target, midnight rollover, both horizons, masked cells and reveal behavior.",
+      "Check regression-only scenario is labelled correctly. Official classifier alerts, unified model table and Adaptive Graph need separate J outputs and integration."
+    ]
+  }
+}

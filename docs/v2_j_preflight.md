@@ -9,7 +9,7 @@ This is an unlocked technical draft for Issue #20. It reads only August validati
 | G | LightGBM `history-only`, `G0a`, `G0b`, G1–G5 | 12 G0 artifacts, G0 day types rescored, #42's 36 task scores and 52 paired intervals checked | Bundle the G runtime files and freeze the comparison registry. G nominates the existing G5 as G7. |
 | H1 | GRU `H0`; TCN `H1`; STGCN `H2` Identity, `H3` Physical, `H4` OD | r2 supplies 15 runs with epoch budget, settings, checkpoints, predictions, scores, curves and graph checks. r1 remains a historical budget diagnostic. | Bundle r2 and freeze the comparison registry |
 | H2 workflow | Graph WaveNet `H6` fixed OD, `H7` Adaptive | r2 `j_handoff.json` and `review.json`: six `best.pt` files, run records, curves, scores, graph/support artifacts and per-run epoch budget. r1 remains a historical budget diagnostic. | Preserve all null/negative graph findings after lock |
-| I | Dashboard / offline delivery | Existing v1/demo work is outside this preflight | Issue #36 v2 ingestion contract and offline acceptance evidence |
+| I | Dashboard / offline delivery | Issue #36 receipt validates inherited desktop/mobile offline behavior and synthetic import against the audited Git blobs | Verify final export ingestion when the sealed run has been published |
 
 The label “H2” is overloaded. `workflow=H1, model_id=H2, architecture=STGCN, graph=identity` means the STGCN Identity control. `workflow=H2, architecture=Graph WaveNet` means the Graph WaveNet workstream.
 
@@ -25,14 +25,22 @@ python -B -m v2.j_preflight `
   --root . `
   --g-worktree <path-to-G-worktree> `
   --h1-worktree <path-to-H1-worktree> `
+  --draft data/interim/v2/j-frozen/manifest-draft.json `
+  --verify-entry --replay-august --require-complete `
   --output results/v2/preflight/j-preflight-august.json
 ```
 
-Use the committed G and H1 source checkouts. Preflight reads them in place and excludes a source with tracked changes or non-ignored untracked files from the main table. Use `--fixed-time <ISO-8601>` to reproduce the timestamp; `generated_at` then records that given value rather than the time of the run, so committed evidence is generated without it. `checkout_provenance.J` records the commit that generated the evidence. A subsequent evidence-only commit has a different HEAD. `--require-complete` returns 2 while an upstream or final-entry item is pending. Failed validation returns 1 and records the failed handoff or missing file in the JSON evidence.
+Stage the draft first from a clean J commit: `python -B -m v2.j_bundle ...`, then `python -B -m v2.j_alerts --root . --attach-draft`. The draft records that commit as `git_sha`. Preflight reads the I #36 receipt from `results/v2/evidence/i-issue-36-acceptance.json` by default; `--i-evidence <path>` overrides it, and the evidence then records the path as external. Use the committed G and H1 source checkouts. Preflight reads them in place and excludes a source with tracked changes or non-ignored untracked files from the main table. Use `--fixed-time <ISO-8601>` to reproduce the timestamp; `generated_at` then records that given value rather than the time of the run, so committed evidence is generated without it. `checkout_provenance.J` records the commit that generated the evidence. A subsequent evidence-only commit has a different HEAD. `--require-complete` returns 2 while an upstream or final-entry item is pending. Failed validation returns 1 and records the failed handoff or missing file in the JSON evidence.
 
 If `results/v2/locked_manifest.json` exists, preflight stops before `_verify_g`, `_verify_h1`, or `_verify_h2` reads any handoff. Preflight output is confined to `results/v2/preflight/*.json`; it cannot target the manifest or `results/v2/final`.
 
 J uses the F-3 `build_regression_cohort` order and the five columns `station_id, origin_ts, target_ts, horizon, direction` serialized as UTF-8 CSV with header and LF, including the final LF. Timestamps are timezone-naive, formatted as `YYYY-MM-DD HH:MM:SS`. The original ordered LF digest is `8a470f09…`. The same cohort yields ordered CRLF `6223afb2…` (H1 and H2) and sorted LF `41c97617…` (H1 r2). The report keeps these separately from G's Parquet file digest and all training SHAs.
+
+## Committed I #36 receipt
+
+`results/v2/evidence/i-issue-36-acceptance.json` is a byte-identical copy of the original receipt that I handed off (schema `taipei-mrt.i-issue-36-acceptance.v1`, as of 2026-12-14). Its SHA-256 `f2e48770da45795d10ebe9a6eda2c0a3734ca65df7654bcb5b6fa33d5595cb07` equals `I_SHA256` in `src/v2/j_readiness.py`. The original contains no local absolute paths, so it was committed unchanged. `.gitattributes` marks `results/v2/evidence/**` as `-text`, so a Windows checkout with `core.autocrlf=true` keeps the LF bytes and the pinned SHA. The receipt is a pre-acceptance: offline desktop/mobile behavior is inherited from the reviewed dashboard blobs, and the synthetic import passed. Formal ingestion of the September export (`j_import.status = awaiting_locked_exports`) is accepted separately after the run.
+
+Preflight also checks `j.calendar_keys_august`: keys built only from the calendar and the fixed F-3 mask, the same way the bundle builds the September keys, must reproduce the real August cohort in order (266,952 rows, ordered LF `8a470f09…`). `final.entry.manifest_locked`, `clean_checkout`, `hash_targets` and `empty_output` pass on synthetic temporary Git repositories (`basis: synthetic_temporary_git_repositories`; `run` counts every case in `tests/v2/test_j_final.py`). `final.entry.integration` is an August replay of the unlocked draft. None of them exercises the real lock.
 
 ## Executable unified result table
 
@@ -48,7 +56,7 @@ It then creates per-task and four-task equal-weight macro rows with MAE/WAPE/MAS
 
 ## Portable artifact bundle before freeze
 
-J owns the runtime bundle under the existing ignored path `data/interim/v2/j-frozen/`. Keep each source's relative paths under a workflow directory, for example `data/interim/v2/j-frozen/G/data/interim/v2/formal/…`. The bundle is pending in this preflight.
+J owns the runtime bundle under the ignored path `data/interim/v2/j-frozen/`. `python -B -m v2.j_bundle --root . --g-worktree <G> --h1-worktree <H1> --h2-worktree <H2-r2>` checks source bytes against the handoffs and verifies each destination. It reuses an identical tracked checkpoint or graph already present in J. Ignored G checkpoints are copied once, preserving source-relative paths under the workflow directory. The inventory distinguishes runtime files from August replay files. A partial copy leaves a `.partial` file for inspection. An existing verified copy is reused on a subsequent invocation.
 
 | Source | Files to stage for runtime or August reproducibility |
 |---|---|
@@ -56,7 +64,28 @@ J owns the runtime bundle under the existing ignored path `data/interim/v2/j-fro
 | H1 | The 15 r2 `best.pt` files, the three STGCN graph matrices and descriptions, and the exact r2 settings from the training commit. Preserve the 15 ignored August prediction files for independent replay. |
 | H2 | The six `best.pt` files, graph adjacency/diffusion supports, and trained settings. The current J base contains the committed model/support files. Any separate August replay export belongs in the evidence bundle once its checksum is available. |
 
-Record each file's source commit, relative path, byte SHA-256 and destination. Check the source against the handoff first. Copy in binary form and compare destination and source SHA-256 with `Get-FileHash -Algorithm SHA256 -LiteralPath <file>`. When a source publishes an LF-normalized text checksum, verify that upstream checksum separately and record the actual byte SHA-256 for J. Keep the inventory alongside the lock draft for review. Verify each final `hash_targets` path is relative to the J checkout and points to the actual staged file. Confirm `git check-ignore` on private bundle paths and `git status --porcelain --untracked-files=all` on the J checkout. Include only the frozen runtime inputs in the final runner's hash targets. August replay data stays with the provenance inventory.
+The script writes `inventory.json` with source commit, relative source and destination paths, and byte SHA-256. The unlocked draft registers 18 models and 32 model/seed runs, with four artifacts per G seed. G5 represents the selected candidate and H8 is omitted. The September key files contain only timestamps, station IDs, horizons and directions, generated from the calendar and fixed F-3 mask. The draft takes the panel digest from the matched validation handoffs. Only the committed final gate hashes the complete panel bytes. Run `python -B -m v2.j_final --root . --dry-run data/interim/v2/j-frozen/manifest-draft.json` to exercise all checkpoint restorations and F-3 scoring on August.
+
+Run `python -B -m v2.j_alerts --root . --attach-draft` for the G5 August threshold evidence. It uses F's both-directions mask and train-only station P95, the existing pooled service-hours P95, and the existing relative/dual labels and routine definition. The four tasks cover both horizons and both label variants on 61,740 August station-hours each (105 stations with both valid directions). Each uses the highest observed August validation score yielding recall of at least 0.7; the realized recalls are 0.7000 (relative, 3,147 positives) and 0.7002 (dual, 1,014 positives). The evidence contains the exact threshold, the legacy quantile-scan threshold and the non-routine alert counts. `--attach-draft` registers the score export as the `alert_validation` hash target and copies the four thresholds into the unlocked draft; the gate recomputes them from that CSV.
+
+The frozen alert policy lists `alert_methods: ["G5_regression_ratio"]`. The direct classifier is recorded under `alert_omitted` with its reason: the v1 LightGBM classifier (`src/42_crowd_main.py`) has persisted scores only for September (`results/clf_backtest_scores_2026-09.parquet`), built on v1 features. No v2 F-3 August scores on the G5 keys and no checkpoint provenance were handed off. Selecting its threshold now would mean training a new, unregistered v2 model. The report therefore keeps the v1 direct-classifier results as a historical comparison and does not freeze it for the September run. The omission is also listed in `results/v2/j_negative_results_and_omissions.csv` together with the optional H8. If a v2 classifier with August scores on identical keys arrives before the lock, add it to `alert_methods`; the gate then requires both methods to share the same August rows.
+
+## August numbers the report cites (r2)
+
+J and the report cite only the r2 H1/H2 runs. r1 is a historical budget diagnostic: every r1 run reached the 20-epoch cap. Values are three-seed macro MAE on the shared August cohort, mean ± sample SD.
+
+| Workflow | Model | Macro MAE |
+|---|---|---:|
+| H1 | STGCN OD (`H4`) | 90.08 ± 1.77 |
+| H1 | STGCN Physical (`H3`) | 91.71 ± 2.96 |
+| H1 | STGCN Identity (`H2`) | 93.85 ± 3.58 |
+| H1 | TCN (`H1`) | 95.05 ± 1.48 |
+| H1 | GRU (`H0`) | 107.61 ± 2.95 |
+| H2 | Graph WaveNet fixed OD (`H6`) | 91.06 ± 4.25 |
+| H2 | Graph WaveNet Adaptive (`H7`) | 80.36 ± 2.43 |
+| G | LightGBM G5 (selected candidate, seed 42) | 66.62 |
+
+H7 − H6 paired by seed is −10.70 ± 4.56 (−5.45, −12.92, −13.71), paired t-test p = 0.0556 with df = 2. All three seeds point the same way, but three seeds cannot support a claim of significance. Stopping time under patience 5 likely accounts for much of H6's SD. The H6 seeds score 87.13, 90.49 and 95.57 at best epochs 39, 33 and 16; seed 2026 stopped at epoch 21 after five noisy epochs without a new best, while the other two kept improving past epoch 30 (`results/v2/validation/h2-validation-r2-summary/epoch_budget.csv`). With three seeds this cannot be separated cleanly from seed variation, so the SD should not be read as evidence that the fixed OD graph is itself unstable. The H1/H2 comparison crosses architectures and is reference-only. The August replay through `v2.j_final --dry-run` must reproduce these committed per-seed scores before the lock.
 
 ## Scope and language for report and slides
 
@@ -73,13 +102,34 @@ Do not hide failed or non-improving G features, a GNN that does not beat LightGB
 
 ## Fail-closed final entry and 12/18 sequence
 
-The future final runner must call the pre-open gate before it loads any September panel. All conditions are mandatory:
+The final entry is `python -B -m v2.j_final --root . --run-final`. The pre-open gate checks:
 
 1. Commit the manifest at `results/v2/locked_manifest.json` with `locked: true` and the SHA of the already-frozen program commit in `git_sha`.
 2. The J worktree is clean and the manifest records `git_dirty: false`. The frozen program commit is an ancestor of HEAD. The committed manifest is the sole tree difference between them.
 3. Every declared panel, cohort, serialized cohort-key, evaluation config, output schema, model, config and graph file matches its manifest SHA. Run artifact, config and graph hashes must be covered by `hash_targets`. The nonempty `required_comparisons` list covers the frozen registry and the runs cover each comparison's registered seeds.
 4. `results/v2/final` is absent or empty, with no prior output in the checked-out Git history. Corrections require a separately recorded reason and re-evaluation scope. A deleted, never-committed output leaves no Git history.
 
-The gate is tested with real temporary Git repositories and synthetic input files. Integration with the September runner and completion of its frozen registry remain pending, so `--require-complete` returns 2.
+The runner restores all models before asking F to open the panel. It reserves one September execution in the Git common directory as `j-v2-september-2026/state.json`, shared across linked worktrees. Only that reservation grants the production IO call. Every phase is mirrored to `results/v2/j-execution/j-v2-september-2026.json` so the record can be committed. The record goes from `reserved` to `reading` before requesting any panel rows. Success writes all prediction Parquets, I-compatible run sidecars and scores to ignored staging, records the result checksum in `staged`, then publishes the directory and records `complete`.
+
+For an interrupted attempt, preserve the journal and any staged or published output. `failed_before_read` means the reader was never asked to run. `reading` and `failed_after_read` mean September may already have been observed. A `staged` journal can be reconciled against `result.json` and its SHA without running models again. Even a reservation directory without a valid journal blocks another run. Any correction requires a separately reviewed reason and evaluation scope under §4.1. Keep the journal and output inventory when moving the project to a different clone.
+
+### Across clones and machines
+
+The Git-common-directory journal only protects linked worktrees of one clone. Before restoring any model, the entry also requires the `origin` remote, fetches it, and refuses if HEAD or any `origin/*` branch has ever contained `results/v2/final` or `results/v2/j-execution`, or if the branch `j-v2-september-2026` already exists on origin. Once the local journal is reserved, it pushes HEAD to `refs/heads/j-v2-september-2026` with `--force-with-lease=refs/heads/j-v2-september-2026:`, which succeeds only if that remote branch does not exist. If the push fails, the run stops as `failed_before_read`. A fresh clone therefore stops before restoration, as do other machines and checkouts that deleted their local journal. `tests/v2/test_j_final.py` covers a fresh clone after a completed run, output committed on another remote branch, a missing remote and a failed lease. Nobody may delete the reservation branch. If origin is unreachable, the entry does not run.
+
+Procedural rules:
+
+- Run the entry in one designated checkout only: the J worktree on branch `ws/v2-J-report` or its successor. Record which one in the lock commit message.
+- After `complete`, immediately commit `results/v2/final/j-v2-september-2026/` and `results/v2/j-execution/j-v2-september-2026.json`, then push them.
+- After any failure, commit and push `results/v2/j-execution/j-v2-september-2026.json` as it stands, including `failed_before_read`. Do not retry until the record has been reviewed under §4.1.
+
+### Operating checklist: draft, lock, run
+
+1. On a clean J commit that contains the final program, run `python -B -m v2.j_bundle --root . --g-worktree <G> --h1-worktree <H1> --h2-worktree <H2>`, then `python -B -m v2.j_alerts --root . --attach-draft`.
+2. Run preflight with `--draft data/interim/v2/j-frozen/manifest-draft.json --verify-entry --replay-august --require-complete --output results/v2/preflight/<name>.json`. It must exit 0 with no fail or pending. Commit only that evidence file and push it.
+3. Review the draft: 18 comparisons, 32 runs, the selected candidate G5, omitted H8, the four G5 alert thresholds, `alert_omitted`, and `git_sha` equal to the program commit from step 1. The evidence-only commit from step 2 must not change any hashed input.
+4. Copy the draft to `results/v2/locked_manifest.json` and set `locked: true` and `locked_at`. Set `git_sha` to the current HEAD, which is the evidence commit from step 2, because the gate requires the lock to be the only change after `git_sha`. That commit differs from the step 1 program commit only by the evidence JSON. Commit only the manifest, then push.
+5. Confirm `git status` is clean and origin is reachable. Then run `python -B -m v2.j_final --root . --run-final` once.
+6. Commit and push the output and the execution record as described above, then verify the report and dashboard numbers against them.
 
 On 12/18, review the comparison registry, I and the alert thresholds, stage and rehash the portable bundle, and rerun preflight with `--require-complete`. After resolving the pending checks, review a manifest draft outside the reserved path and commit the formal manifest once. Run each frozen comparison and seed once, then verify report and dashboard numbers against the resulting artifacts.

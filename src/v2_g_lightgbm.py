@@ -72,10 +72,11 @@ def add_features(rows: pd.DataFrame, entry_rows: pd.DataFrame, entry_profile: pd
     return out
 
 
-def task_frames(panel, calendar, mapping, *, horizon, split, legacy):
+def task_frames(panel, calendar, mapping, *, horizon, split, legacy, locked_manifest=None):
     entry_profile = fit_profile(panel, calendar, "entries", TRAIN_END, legacy_daytype=legacy)
     entry_profile = entry_profile.rename(columns={"station": "station_id"})
-    kwargs = dict(horizon=horizon, split=split, fit_cutoff=TRAIN_END, legacy_daytype=legacy, **MODES)
+    kwargs = dict(horizon=horizon, split=split, fit_cutoff=TRAIN_END, legacy_daytype=legacy,
+                  locked_manifest=locked_manifest, **MODES)
     entries = build_tabular_input(panel, calendar, mapping, direction="entries", **kwargs)
     history = entry_features(entries, horizon)
     yield "entries", add_features(entries, history, entry_profile, calendar, legacy)

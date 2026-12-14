@@ -293,6 +293,7 @@ def validate_final_entry_gate(root: Path, spec: dict[str, Any]) -> dict[str, Any
                         for target in targets) for path, digest in graphs.items()):
             raise ResultContractError("run graph hashes are not covered by hash_targets")
     return {"locked": True, "git_sha": frozen, "head_git_sha": head, "verified_hash_targets": verified,
+            "manifest": manifest,
             "final_output_directory": spec["final_output_directory"], "prior_output": False}
 
 

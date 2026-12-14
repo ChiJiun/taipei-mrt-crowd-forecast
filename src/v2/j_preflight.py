@@ -787,7 +787,9 @@ def _finish(audit: Audit, *, generated_at: str, provenance: dict[str, Any],
 
 
 def run_preflight(root: Path, g_root: Path, h1_root: Path | None = None, *,
-                  generated_at: str | None = None) -> dict[str, Any]:
+                  generated_at: str | None = None, draft: Path | None = None,
+                  i_evidence: Path | None = None, verify_entry: bool = False,
+                  replay_august: bool = False) -> dict[str, Any]:
     root, g_root = root.resolve(), g_root.resolve()
     generated_at = generated_at or datetime.now(timezone(timedelta(hours=8))).isoformat(timespec="seconds")
     audit = Audit()
@@ -910,20 +912,148 @@ def run_preflight(root: Path, g_root: Path, h1_root: Path | None = None, *,
             audit.add("g.daytype_full_metrics", False, str(exc))
         else:
             audit.add("g.daytype_full_metrics", True, "All required subset metrics are present.")
-    audit.pending("j.artifact_bundle", "Stage verified runtime artifacts under data/interim/v2/j-frozen and rehash in J before lock.")
-    audit.pending("j.frozen_comparisons", "Confirm the frozen registry and validation-selected candidate after upstream review.")
-    audit.pending("i.issue_36", "I must provide Issue #36 ingestion and offline acceptance evidence before lock.")
-    audit.pending("alerts.thresholds", "Validation-selected alert thresholds and non-routine evaluation are required.")
-    for check_id, detail in (
-        ("final.entry.manifest_locked", "The future final entry must require locked=true before any September read."),
-        ("final.entry.clean_checkout", "The runner must verify a clean J checkout and a committed lock as the sole change from the frozen ancestor."),
-        ("final.entry.hash_targets", "The future final entry must verify every manifest hash against the actual path."),
-        ("final.entry.empty_output", "The runner must reject final output in the worktree or its checked-out Git history."),
-        ("final.entry.integration", "The Git-tested gate awaits integration with a September runner and its frozen comparison registry."),
-    ):
-        audit.pending(check_id, detail)
+    _prelock_checks(root, audit, draft=draft, i_evidence=i_evidence,
+                    verify_entry=verify_entry, replay_august=replay_august,
+                    august_key_sha256=verified.get("G0", {}).get("cohort_key_sha256", {}).get("lf"))
     return _finish(audit, generated_at=generated_at, provenance=provenance,
                    verified=verified, handoff_reads_started=True)
+
+
+def calendar_mask_keys(root: Path, split: str) -> pd.DataFrame:
+    """Keys from the calendar and fixed F-3 mask alone, as the bundle builds the September keys."""
+    from .contracts import TEST_END, TEST_START
+    from .evaluation import regression_cohort_keys
+    from .j_bundle import MAPPING
+    from .mapping import load_mapping
+
+    start, end = (VALID_START, VALID_END) if split == "validation" else (TEST_START, TEST_END)
+    mapping = load_mapping(root / MAPPING)
+    times = pd.date_range(pd.Timestamp(start) - pd.Timedelta(hours=24), end, freq="h")
+    return regression_cohort_keys(times, mapping["panel_station"], mapping, split=split)
+
+
+def _prelock_checks(root, audit, *, draft, i_evidence, verify_entry, replay_august, august_key_sha256=None):
+    from .j_final import _role_path, august_replay, read_json
+    from .j_readiness import audit_bundle, check_frozen_alerts, entry_acceptance, verify_i_acceptance
+
+    if august_key_sha256 is None:
+        audit.pending("j.calendar_keys_august", "No verified August cohort fingerprint is available for comparison.")
+    else:
+        try:
+            keys = calendar_mask_keys(root, "validation")
+            actual = cohort_key_hashes(keys)["lf"]
+            _require(actual == august_key_sha256, "calendar/mask August keys differ from the real August cohort")
+        except (OSError, ValueError, KeyError) as exc:
+            audit.add("j.calendar_keys_august", False, str(exc) if isinstance(exc, ResultContractError) else type(exc).__name__)
+        else:
+            audit.add("j.calendar_keys_august", True,
+                      "Keys built from the calendar and fixed mask alone reproduce the real August cohort in order.",
+                      rows=len(keys), cohort_key_sha256=actual)
+
+    manifest = None
+    if draft is None:
+        audit.pending("j.artifact_bundle", "Supply the staged draft with --draft to rehash the J bundle.")
+    else:
+        try:
+            bundle = audit_bundle(root, draft, load_result_contract(root))
+            manifest = read_json(draft)
+        except (OSError, ValueError, KeyError) as exc:
+            audit.add("j.artifact_bundle", False, str(exc) if isinstance(exc, ResultContractError) else type(exc).__name__)
+        else:
+            audit.add("j.artifact_bundle", True, "Staged bundle and complete comparison matrix match the draft.", **bundle)
+    if manifest is None:
+        audit.pending("j.frozen_comparisons", "No verified draft is available for checking the comparison registry.")
+    else:
+        try:
+            policy = read_json(_role_path(root, manifest, "evaluation_config"))
+            _require(policy["selected_candidate"] == "G5" and policy["omitted_models"] == ["H8"]
+                     and len(manifest["required_comparisons"]) == 18 and len(manifest["runs"]) == 32,
+                     "draft differs from the required model/seed matrix or selected candidate")
+        except (OSError, ValueError, KeyError) as exc:
+            audit.add("j.frozen_comparisons", False, str(exc) if isinstance(exc, ResultContractError) else type(exc).__name__)
+        else:
+            audit.add("j.frozen_comparisons", True, "Draft covers the 18 required models and 32 seed runs.",
+                      selected_candidate="G5", omitted_models=["H8"])
+
+    from .j_readiness import I_RECEIPT
+
+    if i_evidence is None and (root / I_RECEIPT).is_file():
+        i_evidence = root / I_RECEIPT
+    if i_evidence is None:
+        audit.pending("i.issue_36", f"Commit the I #36 receipt at {I_RECEIPT.as_posix()} or pass --i-evidence.")
+    else:
+        try:
+            acceptance = verify_i_acceptance(root, i_evidence)
+        except (OSError, subprocess.CalledProcessError, ValueError, KeyError) as exc:
+            audit.add("i.issue_36", False, str(exc) if isinstance(exc, ResultContractError) else type(exc).__name__)
+        else:
+            receipt = i_evidence.resolve()
+            acceptance["receipt_path"] = (receipt.relative_to(root).as_posix() if receipt.is_relative_to(root)
+                                          else "external (pass the committed copy for auditable evidence)")
+            audit.add("i.issue_36", True, "Offline desktop/mobile and synthetic import pre-acceptance checked.", **acceptance)
+    from .j_alerts import ALERT_EVIDENCE, ALERT_ROWS
+    from .j_readiness import choose_alert_thresholds
+
+    g5 = root / ALERT_EVIDENCE
+    evidence = None
+    if g5.is_file():
+        try:
+            evidence = read_json(g5)
+            source = root / ALERT_ROWS
+            _require(evidence["score_export_sha256"] == file_sha256(source)
+                     and evidence["target_month"] == "2026-08"
+                     and evidence["test_data_accessed"] is False
+                     and evidence["source_sha256"] == file_sha256(
+                         root / "results/v2/validation/g-ablation-validation-f3/august_evidence.parquet")
+                     and evidence["thresholds"] == choose_alert_thresholds(
+                         pd.read_csv(source, float_precision="round_trip")), "G5 August alert evidence differs")
+        except (OSError, ValueError, KeyError) as exc:
+            evidence = None
+            audit.add("alerts.g5_august", False, str(exc) if isinstance(exc, ResultContractError) else type(exc).__name__)
+        else:
+            audit.add("alerts.g5_august", True, "G5 thresholds reproduced from the August score export.", **evidence)
+    else:
+        audit.pending("alerts.g5_august", "Run v2.j_alerts to prepare the G5 August regression alert candidate.")
+    if manifest is None or not manifest["alert_thresholds"]:
+        audit.pending("alerts.thresholds", "Run v2.j_alerts --attach-draft to freeze the August thresholds in the draft.",
+                      required_columns=["method", "label_type", "horizon", "station_id", "origin_ts",
+                                        "target_ts", "split", "label", "score", "routine"])
+    else:
+        try:
+            policy = read_json(_role_path(root, manifest, "evaluation_config"))
+            check_frozen_alerts(root, manifest, policy)
+            frozen = [item["sha256"] for item in manifest["hash_targets"] if item.get("role") == "alert_validation"]
+            _require(evidence is not None and frozen == [evidence["score_export_sha256"]],
+                     "frozen alert export differs from the reproduced G5 August evidence")
+        except (OSError, ValueError, KeyError) as exc:
+            audit.add("alerts.thresholds", False, str(exc) if isinstance(exc, ResultContractError) else type(exc).__name__)
+        else:
+            audit.add("alerts.thresholds", True, "Thresholds agree with the original August alert scores.",
+                      thresholds=manifest["alert_thresholds"], alert_methods=policy["alert_methods"],
+                      alert_omitted=policy["alert_omitted"])
+    if verify_entry:
+        evidence = entry_acceptance(root)
+        passed = evidence.pop("passed")
+        evidence.update(basis="synthetic_temporary_git_repositories", suite="tests/v2/test_j_final.py",
+                        count_definition="all unittest cases discovered in the suite file")
+        for check in ("manifest_locked", "clean_checkout", "hash_targets", "empty_output"):
+            audit.add(f"final.entry.{check}", passed,
+                      "Passed in synthetic temporary Git repositories; the real gate runs only at the locked entry.",
+                      **evidence)
+    else:
+        passed = False
+        audit.pending("final.entry.synthetic", "Use --verify-entry to run the temporary-Git runner acceptance suite.")
+    if replay_august and manifest is not None:
+        try:
+            replay = august_replay(root, draft)
+        except (OSError, ValueError, KeyError, AssertionError) as exc:
+            audit.add("final.entry.integration", False, str(exc) if isinstance(exc, ResultContractError) else type(exc).__name__)
+        else:
+            audit.add("final.entry.integration", passed,
+                      "Restored the frozen checkpoints and reproduced August scores; September was not opened.",
+                      basis="august_replay_of_unlocked_draft", **replay)
+    else:
+        audit.pending("final.entry.integration", "Use --replay-august with a verified draft to reproduce source scores.")
 
 
 def main() -> int:
@@ -935,10 +1065,17 @@ def main() -> int:
                         help="Read-only H1 checkout containing formal r2 and historical r1 handoffs")
     parser.add_argument("--output", type=Path, help="Unlocked JSON evidence below results/v2/preflight")
     parser.add_argument("--fixed-time", help="ISO timestamp for deterministic committed evidence")
+    parser.add_argument("--draft", type=Path, help="Unlocked runtime draft under data/interim/v2/j-frozen")
+    parser.add_argument("--i-evidence", type=Path,
+                        help="I #36 receipt; defaults to the committed results/v2/evidence/i-issue-36-acceptance.json")
+    parser.add_argument("--verify-entry", action="store_true", help="Run synthetic final-entry integration tests")
+    parser.add_argument("--replay-august", action="store_true", help="Restore and score the draft using August data")
     parser.add_argument("--require-complete", action="store_true",
                         help="Return 2 while any handoff or final-entry integration remains pending")
     args = parser.parse_args()
-    report = run_preflight(args.root, args.g_worktree, args.h1_worktree, generated_at=args.fixed_time)
+    report = run_preflight(args.root, args.g_worktree, args.h1_worktree, generated_at=args.fixed_time,
+                           draft=args.draft, i_evidence=args.i_evidence, verify_entry=args.verify_entry,
+                           replay_august=args.replay_august)
     payload = json.dumps(report, ensure_ascii=False, indent=2) + "\n"
     if args.output:
         try:
