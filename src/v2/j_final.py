@@ -6,6 +6,7 @@ from dataclasses import dataclass
 from datetime import datetime, timezone
 import json
 import os
+import re
 import subprocess
 from pathlib import Path
 import sys
@@ -15,7 +16,7 @@ import pandas as pd
 
 from .cache import file_sha256
 from .contracts import CONTRACT_VERSION, PREDICTION_COLUMNS, RUN_METADATA_COLUMNS, TEST_END, TEST_START, target_split
-from .j_results import (LOCK_PATH, ResultContractError, _git, load_result_contract,
+from .j_results import (LOCK_PATH, ResultContractError, _git, load_result_contract, normalize_remote_url,
                         validate_final_entry_gate)
 
 
@@ -64,12 +65,74 @@ def _prior_execution(root: Path, ref: str, final_dir: str) -> bool:
     return bool(_git(root, "log", "--full-history", "-1", "--format=%H", ref, "--", final_dir, EXECUTION_DIR).strip())
 
 
-def check_no_shared_execution(root: Path, final_dir: str) -> list[str]:
-    """Fail closed unless no checkout has published output, a run record or a reservation on the shared remote."""
+_NETWORK = re.compile(r"could not resolve|timed out|connection (?:refused|reset|closed|timed out)"
+                      r"|network is unreachable|failed to connect|no route to host", re.IGNORECASE)
+_FAILURES = {
+    "already_reserved": "September run already reserved on {remote} ({ref}) by another checkout",
+    "no_permission": "no push access to {remote} for {ref} (permission or credentials); September was not opened",
+    "network": "cannot reach {remote} to create {ref} (network); September was not opened",
+}
+
+
+class ReservationError(ResultContractError):
+    """A reservation push that failed, with the reason told apart before September is opened."""
+
+    def __init__(self, reason: str, detail: str = ""):
+        self.reason = reason
+        message = _FAILURES[reason].format(remote=REMOTE, ref=RESERVATION_REF)
+        super().__init__(f"{message}: {detail}" if detail else message)
+
+
+def _remote_git(root: Path, *args: str) -> subprocess.CompletedProcess:
+    env = dict(os.environ, GIT_TERMINAL_PROMPT="0", GCM_INTERACTIVE="never")
+    return subprocess.run(["git", "-C", str(root), *args], capture_output=True, env=env)
+
+
+def classify_push_failure(root: Path, stderr: str) -> str:
+    """Ask origin again: the branch exists (reserved), origin answers without it (permission), or no answer (network)."""
+    listed = _remote_git(root, "ls-remote", REMOTE, RESERVATION_REF)
+    if listed.returncode != 0:
+        return "network"
+    if listed.stdout.strip():
+        return "already_reserved"
+    return "network" if _NETWORK.search(stderr) else "no_permission"
+
+
+def _push_reservation(root: Path, source: str, *, dry_run: bool) -> None:
+    """Push with an empty lease and require a new branch: an existing branch at the same commit is not a success."""
+    args = ["push", "--porcelain", f"--force-with-lease={RESERVATION_REF}:", REMOTE, f"{source}:{RESERVATION_REF}"]
+    result = _remote_git(root, *(args[:1] + ["--dry-run"] + args[1:] if dry_run else args))
+    output = result.stdout.decode("utf-8", "replace")
+    stderr = result.stderr.decode("utf-8", "replace") + output
+    detail = " ".join(stderr.split())[-300:]
+    if result.returncode != 0:
+        raise ReservationError(classify_push_failure(root, stderr), detail)
+    flags = [line[0] for line in output.splitlines() if line.endswith(RESERVATION_REF) or f":{RESERVATION_REF}\t" in line]
+    if flags != ["*"]:
+        raise ReservationError("already_reserved" if flags == ["="] else classify_push_failure(root, stderr), detail)
+
+
+def check_push_access(root: Path) -> None:
+    """Dry-run the reservation push so missing permission stops the run before restoration or any read."""
+    _push_reservation(root, "HEAD", dry_run=True)
+
+
+def check_origin_url(root: Path, origin_url: str) -> None:
+    """Every fetch and push URL of origin must name the repository frozen in the manifest."""
+    expected = normalize_remote_url(origin_url)
     try:
-        _git(root, "remote", "get-url", REMOTE)
+        urls = (_git(root, "remote", "get-url", "--all", REMOTE).split()
+                + _git(root, "remote", "get-url", "--push", "--all", REMOTE).split())
     except (OSError, subprocess.CalledProcessError) as exc:
         raise ResultContractError("the designated checkout needs the shared origin remote") from exc
+    differing = sorted({url for url in urls if normalize_remote_url(url) != expected})
+    if not urls or differing:
+        raise ResultContractError(f"origin URL differs from the frozen origin_url ({origin_url}); refuse to open September")
+
+
+def check_no_shared_execution(root: Path, final_dir: str, origin_url: str) -> list[str]:
+    """Fail closed unless no checkout has published output, a run record or a reservation on the shared remote."""
+    check_origin_url(root, origin_url)
     if (root / EXECUTION_DIR).exists() and any((root / EXECUTION_DIR).iterdir()):
         raise ResultContractError("a September execution record exists in this checkout; review it first")
     try:
@@ -88,13 +151,17 @@ def check_no_shared_execution(root: Path, final_dir: str) -> list[str]:
 
 
 def reserve_on_remote(root: Path) -> str:
-    """Create the reservation branch on origin; the lease fails if any checkout created it first."""
+    """Create the reservation branch on origin at a commit unique to this attempt.
+
+    The empty lease fails if any checkout created the branch first; the unique commit keeps two checkouts of
+    the same lock commit from both seeing an up-to-date push as success.
+    """
     head = _git(root, "rev-parse", "HEAD").strip()
-    try:
-        _git(root, "push", "--quiet", f"--force-with-lease={RESERVATION_REF}:", REMOTE, f"{head}:{RESERVATION_REF}")
-    except (OSError, subprocess.CalledProcessError) as exc:
-        raise ResultContractError("could not create the remote September reservation; another checkout may hold it") from exc
-    return head
+    stamp = datetime.now(timezone.utc).isoformat()
+    message = f"Reserve {RUN_ID} from {head} at {stamp} nonce {os.urandom(8).hex()}"
+    reservation = _git(root, "commit-tree", "HEAD^{tree}", "-p", head, "-m", message).strip()
+    _push_reservation(root, reservation, dry_run=False)
+    return reservation
 
 
 class _Journal:
@@ -111,8 +178,8 @@ class _Journal:
             path.mkdir()
         except FileExistsError as exc:
             raise ResultContractError("September execution record already exists; review it before any correction") from exc
-        self.record = {"run_id": RUN_ID, "git_sha": gate["git_sha"], "lock_commit": gate["head_git_sha"],
-                       "events": []}
+        self.record = {"run_id": RUN_ID, "git_sha": gate["git_sha"], "program_git_sha": gate["program_git_sha"],
+                       "origin_url": gate["origin_url"], "lock_commit": gate["head_git_sha"], "events": []}
         self.save("reserved", panel_read_may_have_occurred=False)
 
     def save(self, phase: str, **details) -> None:
@@ -223,9 +290,17 @@ def run_once(root: Path, *, prepare=None, panel_reader=None, evaluator=evaluate)
         raise ResultContractError("September staging directory exists; review the execution record")
     if _git(root, "log", "--full-history", "-1", "--format=%H", "HEAD", "--", EXECUTION_DIR).strip():
         raise ResultContractError("a September execution record is already committed; review it first")
-    check_no_shared_execution(root, manifest["final_output_directory"])
+    check_no_shared_execution(root, manifest["final_output_directory"], gate["origin_url"])
+    mirror = root / EXECUTION_DIR / f"{RUN_ID}.json"
+    try:
+        check_push_access(root)
+    except ReservationError as exc:
+        _Journal(journal_path, gate, mirror).save(
+            "failed_before_read", panel_read_may_have_occurred=False, error_type=type(exc).__name__,
+            failed_check="push_access", reservation_failure=exc.reason)
+        raise
     prepared = (prepare or prepare_bundle)(root, manifest, split="test")
-    journal = _Journal(journal_path, gate, root / EXECUTION_DIR / f"{RUN_ID}.json")
+    journal = _Journal(journal_path, gate, mirror)
     may_have_read = False
     try:
         journal.save("reserved_remote", remote=REMOTE, reservation_ref=RESERVATION_REF,
@@ -241,7 +316,8 @@ def run_once(root: Path, *, prepare=None, panel_reader=None, evaluator=evaluate)
         scores.to_csv(stage / "scores.csv", index=False, lineterminator="\n")
         inventory.append({"path": "scores.csv", "rows": len(scores), "sha256": file_sha256(stage / "scores.csv")})
         summary = {"run_id": RUN_ID, "stage": "final", "split": "test",
-                   "git_sha": gate["git_sha"], "lock_commit": gate["head_git_sha"],
+                   "git_sha": gate["git_sha"], "program_git_sha": gate["program_git_sha"],
+                   "lock_commit": gate["head_git_sha"],
                    "cohort_key_sha256": manifest["cohort_key_sha256"], "artifacts": inventory}
         write_json(stage / "result.json", summary)
         result_sha = file_sha256(stage / "result.json")
@@ -253,8 +329,9 @@ def run_once(root: Path, *, prepare=None, panel_reader=None, evaluator=evaluate)
         journal.save("complete")
         return summary
     except Exception as exc:
+        extra = {"reservation_failure": exc.reason} if isinstance(exc, ReservationError) else {}
         journal.save("failed_after_read" if may_have_read else "failed_before_read",
-                     panel_read_may_have_occurred=may_have_read, error_type=type(exc).__name__)
+                     panel_read_may_have_occurred=may_have_read, error_type=type(exc).__name__, **extra)
         raise
 
 

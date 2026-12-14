@@ -142,6 +142,21 @@ def entry_acceptance(root: Path) -> dict:
             "diagnostic": "" if result.wasSuccessful() else output.getvalue()[-1500:]}
 
 
+def check_draft_provenance(root: Path, draft: dict) -> dict:
+    """The draft names its program commit and the shared origin this checkout pushes to."""
+    from .j_results import HEX40, _git, normalize_remote_url, public_remote_url
+
+    program, frozen, origin = draft.get("program_git_sha"), draft.get("git_sha"), draft.get("origin_url")
+    if not isinstance(program, str) or not HEX40.fullmatch(program) or program != frozen:
+        raise ResultContractError("unlocked draft must record program_git_sha equal to its git_sha")
+    if not isinstance(origin, str) or public_remote_url(origin) != origin:
+        raise ResultContractError("unlocked draft must record origin_url without credentials")
+    current = _git(root, "remote", "get-url", "origin").strip()
+    if normalize_remote_url(current) != normalize_remote_url(origin):
+        raise ResultContractError("draft origin_url differs from this checkout's origin")
+    return {"program_git_sha": program, "origin_url": origin}
+
+
 def audit_bundle(root: Path, path: Path, spec: dict) -> dict:
     from .j_restore import _hash_lookup
 
@@ -150,6 +165,7 @@ def audit_bundle(root: Path, path: Path, spec: dict) -> dict:
     draft = read_json(path)
     if draft.get("locked") is not False:
         raise ResultContractError("preflight requires an unlocked bundle draft")
+    provenance = check_draft_provenance(root, draft)
     checked = _hash_lookup(root, draft, split="validation")
     runs = _validate_locked_runs(draft, spec)
     inventory = read_json(path.parent / "inventory.json")["artifacts"]
@@ -163,4 +179,4 @@ def audit_bundle(root: Path, path: Path, spec: dict) -> dict:
     if len(checkpoints) != 65 or checkpoints != expected:
         raise ResultContractError("J inventory does not cover the 65 frozen checkpoints")
     return {"model_seed_runs": len(runs), "checkpoints": len(checkpoints), "verified_inputs": len(checked),
-            "draft_sha256": file_sha256(path), "september_panel_hash_deferred_to_lock": True}
+            "draft_sha256": file_sha256(path), "september_panel_hash_deferred_to_lock": True, **provenance}

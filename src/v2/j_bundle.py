@@ -14,7 +14,8 @@ from .contracts import CONTRACT_VERSION, TEST_END, TEST_START, TRAIN_END
 from .evaluation import EVALUATION_KEY, regression_cohort_keys
 from .j_final import OUTPUT_CONTRACT, read_json, write_json
 from .j_readiness import ALERT_METHODS, ALERT_OMITTED
-from .j_results import LOCK_PATH, ResultContractError, _git, _validate_locked_runs, load_result_contract
+from .j_results import (LOCK_PATH, ResultContractError, _git, _validate_locked_runs, load_result_contract,
+                        normalize_remote_url, public_remote_url)
 from .mapping import load_mapping
 
 
@@ -197,7 +198,11 @@ def stage_bundle(root: Path, g: Path, h1: Path, h2: Path) -> dict:
     # Panel digest comes from independently matched August handoffs. Only the lock gate
     # will hash the complete panel, before the September reader can decode any rows.
     bundle.record_target(PANEL, panel_sha, "panel")
-    draft = {"locked": False, "locked_at": None, "git_sha": _git(root, "rev-parse", "HEAD").strip(),
+    head = _git(root, "rev-parse", "HEAD").strip()
+    origin = public_remote_url(_git(root, "remote", "get-url", "origin").strip())
+    normalize_remote_url(origin)
+    # git_sha becomes the evidence commit at lock time; program_git_sha keeps this reviewed program commit.
+    draft = {"locked": False, "locked_at": None, "git_sha": head, "program_git_sha": head, "origin_url": origin,
              "git_dirty": False, "panel_sha256": panel_sha, "cohort_sha256": file_sha256(root / cohort),
              "cohort_key_sha256": file_sha256(root / key_csv), "cohort_key_serialization": spec["cohort_key_serialization"],
              "evaluation_config_sha256": file_sha256(root / evaluation), "output_schema_sha256": file_sha256(root / schema),

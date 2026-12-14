@@ -150,7 +150,8 @@ class FinalEntryGateTests(unittest.TestCase):
         self.lock = self.root / "results/v2/locked_manifest.json"
         self.manifest = {
             "locked": True, "locked_at": "2026-12-18T00:00:00+08:00",
-            "git_sha": self.frozen, "git_dirty": False,
+            "git_sha": self.frozen, "program_git_sha": self.frozen,
+            "origin_url": "https://github.com/example/fixture.git", "git_dirty": False,
             "panel_sha256": file_sha256(self.panel), "cohort_sha256": file_sha256(self.cohort),
             "cohort_key_sha256": file_sha256(self.cohort),
             "cohort_key_serialization": self.spec["cohort_key_serialization"],
@@ -202,6 +203,51 @@ class FinalEntryGateTests(unittest.TestCase):
         self.assertEqual(set(result["verified_hash_targets"]),
                          {"panel", "cohort", "cohort_keys", "evaluation_config",
                           "output_schema", "model", "config", "graph"})
+
+    def commit_evidence(self, relative="results/v2/preflight/j-preflight-fixture.json"):
+        path = self.root / relative
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text('{"status": "ready_to_lock"}\n', encoding="utf-8")
+        self.git("add", relative)
+        self.git("commit", "-qm", f"commit {relative}")
+        return self.git("rev-parse", "HEAD")
+
+    def test_gate_records_program_commit_before_preflight_evidence(self):
+        evidence = self.commit_evidence()
+        self.manifest["git_sha"] = evidence
+        self.commit_lock()
+        result = self.gate()
+        self.assertEqual(result["program_git_sha"], self.frozen)
+        self.assertEqual(result["git_sha"], evidence)
+        self.assertEqual(result["origin_url"], "https://github.com/example/fixture.git")
+
+    def test_gate_rejects_program_commit_with_more_than_evidence_after_it(self):
+        self.program.write_text("# changed after review\n", encoding="utf-8")
+        self.commit_evidence()
+        self.git("commit", "-qam", "change runner after review")
+        self.manifest["git_sha"] = self.git("rev-parse", "HEAD")
+        self.commit_lock()
+        with self.assertRaisesRegex(ResultContractError, "only preflight evidence"):
+            self.gate()
+
+    def test_gate_rejects_missing_unknown_or_later_program_commit(self):
+        self.manifest.pop("program_git_sha")
+        self.commit_lock()
+        with self.assertRaisesRegex(ResultContractError, "program_git_sha"):
+            self.gate()
+        later = self.git("rev-parse", "HEAD")
+        for program in ("0" * 40, "abc", later):
+            with self.subTest(program=program), self.assertRaisesRegex(ResultContractError, "program_git_sha"):
+                self.manifest["program_git_sha"] = program
+                self.commit_lock()
+                self.gate()
+
+    def test_gate_rejects_origin_url_with_credentials_or_missing(self):
+        for origin in ("https://x-access-token:secret@github.com/example/fixture.git", "", None):
+            with self.subTest(origin=origin), self.assertRaisesRegex(ResultContractError, "origin_url"):
+                self.manifest["origin_url"] = origin
+                self.commit_lock()
+                self.gate()
 
     def test_gate_rejects_missing_and_uncommitted_lock(self):
         with self.assertRaisesRegex(ResultContractError, "committed locked manifest"):
