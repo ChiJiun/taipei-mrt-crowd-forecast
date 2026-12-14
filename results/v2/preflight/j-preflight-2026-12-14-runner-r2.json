@@ -1,18 +1,18 @@
 {
   "preflight_version": "v2-J-preflight-3",
-  "generated_at": "2026-12-14T15:14:25+08:00",
+  "generated_at": "2026-12-14T16:01:40+08:00",
   "locked": false,
   "test_data_accessed": false,
   "handoff_reads_started": true,
   "status": "ready_to_lock",
   "summary": {
-    "passed": 45,
+    "passed": 46,
     "failed": 0,
     "pending": 0
   },
   "checkout_provenance": {
     "J": {
-      "git_sha": "daea13f03153cbe5a70d306ab0229b1048875602",
+      "git_sha": "d9e856ad6caf76da9299a212d4a86e1a52be7b44",
       "git_dirty": false,
       "status_entries": 0
     },
@@ -4098,6 +4098,15 @@
       "detail": "All required subset metrics are present."
     },
     {
+      "check_id": "j.calendar_keys_august",
+      "status": "pass",
+      "detail": "Keys built from the calendar and fixed mask alone reproduce the real August cohort in order.",
+      "evidence": {
+        "rows": 266952,
+        "cohort_key_sha256": "8a470f0926d908a622170a59885ad8b43b69c9637154b5e47ce7678ac9fb3136"
+      }
+    },
+    {
       "check_id": "j.artifact_bundle",
       "status": "pass",
       "detail": "Staged bundle and complete comparison matrix match the draft.",
@@ -4105,7 +4114,7 @@
         "model_seed_runs": 32,
         "checkpoints": 65,
         "verified_inputs": 117,
-        "draft_sha256": "b691dafb2d046a5fa2b367881f88ff5f1aef80ff8e07813273f9010da817f557",
+        "draft_sha256": "d8c60e596b083bdfcb68d4cc1189ac1aa9a9e4d06be576ed509d87fd775d8cb0",
         "september_panel_hash_deferred_to_lock": true
       }
     },
@@ -4133,7 +4142,8 @@
         ],
         "offline_acceptance_basis": "passed_inherited",
         "synthetic_rejections": 6,
-        "final_import": "awaiting_locked_exports"
+        "final_import": "awaiting_locked_exports",
+        "receipt_path": "results/v2/evidence/i-issue-36-acceptance.json"
       }
     },
     {
@@ -4262,52 +4272,65 @@
     {
       "check_id": "final.entry.manifest_locked",
       "status": "pass",
-      "detail": "Executed the temporary-Git runner acceptance suite.",
+      "detail": "Passed in synthetic temporary Git repositories; the real gate runs only at the locked entry.",
       "evidence": {
-        "run": 11,
+        "run": 15,
         "failures": 0,
         "errors": 0,
-        "diagnostic": ""
+        "diagnostic": "",
+        "basis": "synthetic_temporary_git_repositories",
+        "suite": "tests/v2/test_j_final.py",
+        "count_definition": "all unittest cases discovered in the suite file"
       }
     },
     {
       "check_id": "final.entry.clean_checkout",
       "status": "pass",
-      "detail": "Executed the temporary-Git runner acceptance suite.",
+      "detail": "Passed in synthetic temporary Git repositories; the real gate runs only at the locked entry.",
       "evidence": {
-        "run": 11,
+        "run": 15,
         "failures": 0,
         "errors": 0,
-        "diagnostic": ""
+        "diagnostic": "",
+        "basis": "synthetic_temporary_git_repositories",
+        "suite": "tests/v2/test_j_final.py",
+        "count_definition": "all unittest cases discovered in the suite file"
       }
     },
     {
       "check_id": "final.entry.hash_targets",
       "status": "pass",
-      "detail": "Executed the temporary-Git runner acceptance suite.",
+      "detail": "Passed in synthetic temporary Git repositories; the real gate runs only at the locked entry.",
       "evidence": {
-        "run": 11,
+        "run": 15,
         "failures": 0,
         "errors": 0,
-        "diagnostic": ""
+        "diagnostic": "",
+        "basis": "synthetic_temporary_git_repositories",
+        "suite": "tests/v2/test_j_final.py",
+        "count_definition": "all unittest cases discovered in the suite file"
       }
     },
     {
       "check_id": "final.entry.empty_output",
       "status": "pass",
-      "detail": "Executed the temporary-Git runner acceptance suite.",
+      "detail": "Passed in synthetic temporary Git repositories; the real gate runs only at the locked entry.",
       "evidence": {
-        "run": 11,
+        "run": 15,
         "failures": 0,
         "errors": 0,
-        "diagnostic": ""
+        "diagnostic": "",
+        "basis": "synthetic_temporary_git_repositories",
+        "suite": "tests/v2/test_j_final.py",
+        "count_definition": "all unittest cases discovered in the suite file"
       }
     },
     {
       "check_id": "final.entry.integration",
       "status": "pass",
-      "detail": "Restored the frozen checkpoints and reproduced August scores.",
+      "detail": "Restored the frozen checkpoints and reproduced August scores; September was not opened.",
       "evidence": {
+        "basis": "august_replay_of_unlocked_draft",
         "split": "validation",
         "models": 18,
         "runs": 32,
