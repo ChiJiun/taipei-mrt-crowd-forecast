@@ -1,0 +1,250 @@
+"""Once-only J evaluation entry. The August dry run exercises the same adapters."""
+from __future__ import annotations
+
+import argparse
+from dataclasses import dataclass
+from datetime import datetime, timezone
+import json
+import os
+from pathlib import Path
+import sys
+from time import perf_counter
+
+import pandas as pd
+
+from .cache import file_sha256
+from .contracts import CONTRACT_VERSION, PREDICTION_COLUMNS, RUN_METADATA_COLUMNS, TEST_END, TEST_START, target_split
+from .j_results import (LOCK_PATH, ResultContractError, _git, load_result_contract,
+                        validate_final_entry_gate)
+
+
+RUN_ID = "j-v2-september-2026"
+STAGE_DIR = f"data/interim/v2/{RUN_ID}-staging"
+OUTPUT_CONTRACT = {
+    "version": "j-final-1",
+    "predictions": list(PREDICTION_COLUMNS) + ["workflow"],
+    "run_json": list(RUN_METADATA_COLUMNS),
+    "scores": ["workflow", "model_id", "seed", "split", "horizon", "direction",
+               "n", "mae", "rmse", "wape", "mase"],
+    "metric_scope": "F-3 joint origins, fixed direction mask and operating target hours",
+}
+
+
+def read_json(path: Path):
+    return json.loads(path.read_text(encoding="utf-8"))
+
+
+def write_json(path: Path, payload) -> None:
+    temporary = path.with_suffix(path.suffix + ".partial")
+    with temporary.open("w", encoding="utf-8", newline="\n") as file:
+        json.dump(payload, file, ensure_ascii=False, indent=2, allow_nan=False)
+        file.write("\n")
+        file.flush()
+        os.fsync(file.fileno())
+    temporary.replace(path)
+
+
+def _role_path(root: Path, manifest: dict, role: str) -> Path:
+    paths = [root / item["path"] for item in manifest["hash_targets"] if item.get("role") == role]
+    if len(paths) != 1:
+        raise ResultContractError(f"expected exactly one frozen {role} input")
+    return paths[0].resolve()
+
+
+def _journal_path(root: Path) -> Path:
+    common = Path(_git(root, "rev-parse", "--path-format=absolute", "--git-common-dir").strip())
+    return common / RUN_ID
+
+
+class _Journal:
+    """A directory created exclusively in the shared Git metadata survives output removal."""
+
+    def __init__(self, path: Path, gate: dict):
+        self.path = path
+        try:
+            path.mkdir()
+        except FileExistsError as exc:
+            raise ResultContractError("September execution record already exists; review it before any correction") from exc
+        self.record = {"run_id": RUN_ID, "git_sha": gate["git_sha"], "lock_commit": gate["head_git_sha"],
+                       "events": []}
+        self.save("reserved", panel_read_may_have_occurred=False)
+
+    def save(self, phase: str, **details) -> None:
+        self.record.update(phase=phase, **details)
+        self.record["events"].append({"phase": phase, "utc": datetime.now(timezone.utc).isoformat()})
+        write_json(self.path / "state.json", self.record)
+
+
+@dataclass
+class _ReadPermit:
+    panel: Path
+    manifest: Path
+    journal: Path
+    used: bool = False
+
+    def consume(self, panel: Path, lock: Path | None) -> None:
+        if (self.used or lock is None or lock.resolve() != self.manifest
+                or panel.resolve() != self.panel or read_json(self.journal / "state.json")["phase"] != "reading"):
+            raise ResultContractError("test panel read requires the current J execution reservation")
+        self.used = True
+
+
+def check_test_read(path: Path, lock: Path | None, manifest: dict, permit) -> None:
+    """The regular production F reader requires the permit from the J runner."""
+    production = (path.name == "panel_station_hour.parquet" or "hash_targets" in manifest)
+    if production and not isinstance(permit, _ReadPermit):
+        raise ResultContractError("use v2.j_final for the production test panel")
+    if permit is not None:
+        if not isinstance(permit, _ReadPermit):
+            raise ResultContractError("invalid J test read permit")
+        permit.consume(path, lock)
+
+
+def evaluate(root: Path, manifest: dict, panel: pd.DataFrame, prepared, *, split: str,
+             output: Path | None = None) -> tuple[pd.DataFrame, list[dict]]:
+    from .evaluation import EVALUATION_KEY, build_regression_cohort, regression_mase_scales, score_regression
+    from .j_preflight import cohort_key_hashes
+
+    lock = root / LOCK_PATH if split == "test" else None
+    cohort = build_regression_cohort(panel, prepared.mapping, split=split, locked_manifest=lock)
+    if split == "test":
+        digest = cohort_key_hashes(cohort)["lf"]
+        if digest != manifest["cohort_key_sha256"] or not cohort["target_ts"].between(TEST_START, TEST_END).all():
+            raise ResultContractError("loaded panel does not match the frozen ordered September keys")
+    scales = regression_mase_scales(panel, prepared.mapping, fit_cutoff=prepared.fit_cutoff)
+    rows, inventory = [], []
+    expected = {(row["workflow"], row["model_id"], row["seed"]): row for row in manifest["runs"]}
+    graphs = {(row["workflow"], row["model_id"]): row["graph"] for row in load_result_contract(root)["model_registry"]}
+    seen = set()
+    started = perf_counter()
+    for identity, pred in prepared.predict(panel, split=split, locked_manifest=lock):
+        workflow, model_id, seed = identity
+        if identity not in expected or identity in seen:
+            raise ResultContractError("prediction stream has an unexpected or repeated run")
+        if (list(pred.columns) != list(PREDICTION_COLUMNS) or not pred["model_id"].eq(model_id).all()
+                or not pred["seed"].eq(seed).all() or not target_split(pred["target_ts"]).eq(split).all()
+                or not pred["panel_version"].eq(prepared.panel_version).all()):
+            raise ResultContractError(f"prediction schema or provenance differs for {identity}")
+        score = score_regression(cohort, pred, mase_scales=scales)
+        rows.append(score.assign(workflow=workflow, model_id=model_id, seed=seed, split=split))
+        if output is not None:
+            exact = cohort[EVALUATION_KEY].merge(pred, on=EVALUATION_KEY, validate="one_to_one", sort=False)
+            name = f"{workflow}-{model_id}-s{seed}.parquet"
+            path = output / name
+            exact.assign(workflow=workflow)[OUTPUT_CONTRACT["predictions"]].to_parquet(path, index=False)
+            run = expected[identity]
+            meta = {"run_id": path.stem, "stage": "final", "model_id": model_id, "workflow": workflow,
+                    "graph": graphs[workflow, model_id], "seed": seed, "horizon": [1, 2],
+                    "direction": ["entries", "exits"], "split": split, "data_version": prepared.panel_version,
+                    "contract_version": CONTRACT_VERSION, "information_mode": "past_only",
+                    "od_information_mode": "entries_only", "fit_cutoff": prepared.fit_cutoff,
+                    "git_sha": manifest["git_sha"], "config_hash": run["config_sha256"],
+                    "runtime_seconds": perf_counter() - started, "artifact_path": run["artifact_path"],
+                    "checkpoint_sha256": run["artifact_sha256"], "prediction_sha256": file_sha256(path),
+                    "locked_manifest_sha256": file_sha256(root / LOCK_PATH)}
+            sidecar = output / f"{path.stem}.run.json"
+            write_json(sidecar, meta)
+            inventory.extend([{"path": name, "rows": len(exact), "sha256": meta["prediction_sha256"]},
+                              {"path": sidecar.name, "sha256": file_sha256(sidecar)}])
+        seen.add(identity)
+        started = perf_counter()
+    if seen != set(expected) or not rows:
+        raise ResultContractError("evaluation did not emit every frozen comparison and seed")
+    scores = pd.concat(rows, ignore_index=True)[OUTPUT_CONTRACT["scores"]]
+    return scores, inventory
+
+
+def run_once(root: Path, *, prepare=None, panel_reader=None, evaluator=evaluate) -> dict:
+    """Validate, restore, reserve, read, stage, then publish the September result once."""
+    from .io import load_panel_for_stage
+    from .j_restore import prepare_bundle
+
+    root = root.resolve()
+    spec = load_result_contract(root)
+    journal_path = _journal_path(root)
+    if journal_path.exists():
+        raise ResultContractError("September execution record already exists; review it before any correction")
+    gate = validate_final_entry_gate(root, spec)
+    manifest = gate["manifest"]
+    panel_path = _role_path(root, manifest, "panel")
+    if read_json(_role_path(root, manifest, "output_schema")) != OUTPUT_CONTRACT:
+        raise ResultContractError("frozen output schema differs from this evaluator")
+    stage = root / STAGE_DIR
+    if stage.exists():
+        raise ResultContractError("September staging directory exists; review the execution record")
+    prepared = (prepare or prepare_bundle)(root, manifest, split="test")
+    journal = _Journal(journal_path, gate)
+    may_have_read = False
+    try:
+        stage.mkdir(parents=True, exist_ok=False)
+        permit = _ReadPermit(panel_path, root / LOCK_PATH, journal_path)
+        journal.save("reading", panel_read_may_have_occurred=True)
+        may_have_read = True
+        panel = (panel_reader or load_panel_for_stage)(panel_path, "test", locked_manifest=root / LOCK_PATH,
+                                                      test_permit=permit)
+        scores, inventory = evaluator(root, manifest, panel, prepared, split="test", output=stage)
+        dest = (root / manifest["final_output_directory"]) / RUN_ID
+        scores.to_csv(stage / "scores.csv", index=False, lineterminator="\n")
+        inventory.append({"path": "scores.csv", "rows": len(scores), "sha256": file_sha256(stage / "scores.csv")})
+        summary = {"run_id": RUN_ID, "stage": "final", "split": "test",
+                   "git_sha": gate["git_sha"], "lock_commit": gate["head_git_sha"],
+                   "cohort_key_sha256": manifest["cohort_key_sha256"], "artifacts": inventory}
+        write_json(stage / "result.json", summary)
+        result_sha = file_sha256(stage / "result.json")
+        journal.save("staged", output_path=dest.relative_to(root).as_posix(), result_sha256=result_sha)
+        dest.parent.mkdir(parents=True, exist_ok=True)
+        if any(dest.parent.iterdir()):
+            raise ResultContractError("final output appeared before publication")
+        stage.rename(dest)
+        journal.save("complete")
+        return summary
+    except Exception as exc:
+        journal.save("failed_after_read" if may_have_read else "failed_before_read",
+                     panel_read_may_have_occurred=may_have_read, error_type=type(exc).__name__)
+        raise
+
+
+def august_replay(root: Path, draft: Path) -> dict:
+    """Restore frozen models and score only the F-filtered August validation panel."""
+    from .io import load_panel_for_stage
+    from .j_restore import prepare_bundle
+
+    root = root.resolve()
+    if (root / LOCK_PATH).exists():
+        raise ResultContractError("August replay requires the sealed pre-lock checkout")
+    manifest = read_json(draft)
+    if manifest.get("locked") is not False:
+        raise ResultContractError("August replay accepts only an unlocked draft")
+    prepared = prepare_bundle(root, manifest, split="validation")
+    panel = load_panel_for_stage(_role_path(root, manifest, "panel"), "validation")
+    scores, _ = evaluate(root, manifest, panel, prepared, split="validation")
+    reference = prepared.validation_scores()
+    by = ["workflow", "model_id", "seed", "horizon", "direction"]
+    metrics = ["n", "mae", "rmse", "wape", "mase"]
+    left = scores.set_index(by).sort_index()
+    right = reference.set_index(by).sort_index()
+    pd.testing.assert_frame_equal(left[metrics], right[metrics], check_dtype=False, rtol=5e-4, atol=2e-5)
+    return {"split": "validation", "models": scores[["workflow", "model_id"]].drop_duplicates().shape[0],
+            "runs": len(manifest["runs"]), "task_rows": len(scores),
+            "mae_max_abs_delta": float((left.mae - right.mae).abs().max()),
+            "test_data_accessed": False}
+
+
+def main() -> int:
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--root", type=Path, default=Path.cwd())
+    choice = parser.add_mutually_exclusive_group(required=True)
+    choice.add_argument("--dry-run", type=Path, metavar="UNLOCKED_DRAFT")
+    choice.add_argument("--run-final", action="store_true")
+    args = parser.parse_args()
+    try:
+        result = august_replay(args.root, args.dry_run) if args.dry_run else run_once(args.root)
+    except (OSError, ValueError, AssertionError) as exc:
+        print(str(exc), file=sys.stderr)
+        return 1
+    print(json.dumps(result, ensure_ascii=False, indent=2))
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

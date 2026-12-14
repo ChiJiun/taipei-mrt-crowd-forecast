@@ -121,7 +121,8 @@ def _flow_cube(panel: pd.DataFrame, times, order: tuple[str, ...]) -> np.ndarray
 
 
 def _build_raw_split(panel, mapping, calendar, order, times, flow, profiles, *,
-                     split, weather, forecast, events, typhoon, information_mode, od_information_mode):
+                     split, weather, forecast, events, typhoon, information_mode, od_information_mode,
+                     locked_manifest=None):
     origins = times[LOOKBACK - 1:-max(HORIZONS)]
     joint = np.logical_and.reduce([
         target_split(origins + pd.Timedelta(hours=horizon)).eq(split).to_numpy()
@@ -138,6 +139,7 @@ def _build_raw_split(panel, mapping, calendar, order, times, flow, profiles, *,
         panel, mapping, split=split, lookback=LOOKBACK, horizons=HORIZONS,
         known_future_rows=bundle, known_future_columns=future_columns,
         information_mode=information_mode, od_information_mode=od_information_mode,
+        locked_manifest=locked_manifest,
     )
     if tuple(raw["station_order"]) != order or not pd.DatetimeIndex(raw["origin_ts"]).equals(origins):
         raise ContractError("F sequence axes differ from the predeclared axes")

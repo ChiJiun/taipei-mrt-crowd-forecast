@@ -23,6 +23,31 @@ def service_mask(frame: pd.DataFrame) -> np.ndarray:
     return shared_metrics.service_mask(pd.DataFrame({"hour": hour}))
 
 
+def regression_cohort_keys(times, stations, mapping: pd.DataFrame, *, split: str,
+                           lookback: int = 24) -> pd.DataFrame:
+    """Construct the ordered scoring keys from known timestamps and masks alone."""
+    if split not in {"validation", "test"} or lookback < 1:
+        raise ContractError("regression cohort requires validation/test and a positive lookback")
+    times = pd.DatetimeIndex(times).unique().sort_values()
+    origins = times[lookback - 1:-2]
+    joint = np.logical_and.reduce([target_split(origins + pd.Timedelta(hours=h)).eq(split).to_numpy()
+                                  for h in (1, 2)])
+    origins = origins[joint]
+    stations = pd.Index(stations).unique().sort_values()
+    mask = direction_mask(mapping, stations.tolist())
+    tasks = []
+    for horizon in (1, 2):
+        targets = origins + pd.Timedelta(hours=horizon)
+        in_service = service_mask(pd.DataFrame({"target_ts": targets}))
+        for i, direction in enumerate(("entries", "exits")):
+            keys = pd.MultiIndex.from_product(
+                [targets[in_service], stations[mask[:, i]]], names=["target_ts", "station_id"],
+            ).to_frame(index=False)
+            keys["origin_ts"] = keys["target_ts"] - pd.Timedelta(hours=horizon)
+            tasks.append(keys.assign(horizon=horizon, direction=direction)[EVALUATION_KEY])
+    return pd.concat(tasks, ignore_index=True)
+
+
 def build_regression_cohort(panel: pd.DataFrame, mapping: pd.DataFrame, *,
                             split: str = "validation", lookback: int = 24,
                             information_mode: str = "past_only",
@@ -37,30 +62,19 @@ def build_regression_cohort(panel: pd.DataFrame, mapping: pd.DataFrame, *,
         raise ContractError("regression cohort requires validation/test and a positive lookback")
     panel = filter_panel_for_stage(panel, split, locked_manifest=locked_manifest)
     validate_panel(panel)
-    times = pd.DatetimeIndex(panel["ts"].unique()).sort_values()
-    origins = times[lookback - 1:-2]
-    joint = np.ones(len(origins), dtype=bool)
-    for horizon in (1, 2):
-        joint &= target_split(origins + pd.Timedelta(hours=horizon)).eq(split).to_numpy()
-    origins = origins[joint]
-    stations = pd.Index(panel["station"].astype(str).unique()).sort_values()
-    mask = direction_mask(mapping, stations.tolist())
+    ordered = regression_cohort_keys(panel["ts"], panel["station"].astype(str), mapping,
+                                     split=split, lookback=lookback)
     values = panel.assign(station_id=panel["station"].astype(str)).rename(columns={"ts": "target_ts"})
     tasks = []
     for horizon in (1, 2):
-        targets = origins + pd.Timedelta(hours=horizon)
-        in_service = service_mask(pd.DataFrame({"target_ts": targets}))
-        for i, direction in enumerate(("entries", "exits")):
-            keys = pd.MultiIndex.from_product(
-                [targets[in_service], stations[mask[:, i]]], names=["target_ts", "station_id"],
-            ).to_frame(index=False)
+        for direction in ("entries", "exits"):
+            keys = ordered.loc[ordered.horizon.eq(horizon) & ordered.direction.eq(direction)]
             task = keys.merge(values[["target_ts", "station_id", direction]],
                               on=["target_ts", "station_id"], how="left", validate="one_to_one")
             task = task.rename(columns={direction: "y_true"})
             if task.empty or not np.isfinite(task["y_true"].to_numpy(float)).all():
                 raise ContractError(f"cohort lacks valid truths for {direction} h={horizon}")
-            task["origin_ts"] = task["target_ts"] - pd.Timedelta(hours=horizon)
-            tasks.append(task.assign(horizon=horizon, direction=direction, split=split))
+            tasks.append(task.assign(split=split))
     cohort = pd.concat(tasks, ignore_index=True)[EVALUATION_KEY + ["y_true", "split"]]
     return cohort.assign(information_mode=information_mode, od_information_mode=od_information_mode)
 

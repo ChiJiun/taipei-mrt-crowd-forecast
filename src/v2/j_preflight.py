@@ -787,7 +787,9 @@ def _finish(audit: Audit, *, generated_at: str, provenance: dict[str, Any],
 
 
 def run_preflight(root: Path, g_root: Path, h1_root: Path | None = None, *,
-                  generated_at: str | None = None) -> dict[str, Any]:
+                  generated_at: str | None = None, draft: Path | None = None,
+                  i_evidence: Path | None = None, verify_entry: bool = False,
+                  replay_august: bool = False) -> dict[str, Any]:
     root, g_root = root.resolve(), g_root.resolve()
     generated_at = generated_at or datetime.now(timezone(timedelta(hours=8))).isoformat(timespec="seconds")
     audit = Audit()
@@ -910,20 +912,67 @@ def run_preflight(root: Path, g_root: Path, h1_root: Path | None = None, *,
             audit.add("g.daytype_full_metrics", False, str(exc))
         else:
             audit.add("g.daytype_full_metrics", True, "All required subset metrics are present.")
-    audit.pending("j.artifact_bundle", "Stage verified runtime artifacts under data/interim/v2/j-frozen and rehash in J before lock.")
-    audit.pending("j.frozen_comparisons", "Confirm the frozen registry and validation-selected candidate after upstream review.")
-    audit.pending("i.issue_36", "I must provide Issue #36 ingestion and offline acceptance evidence before lock.")
-    audit.pending("alerts.thresholds", "Validation-selected alert thresholds and non-routine evaluation are required.")
-    for check_id, detail in (
-        ("final.entry.manifest_locked", "The future final entry must require locked=true before any September read."),
-        ("final.entry.clean_checkout", "The runner must verify a clean J checkout and a committed lock as the sole change from the frozen ancestor."),
-        ("final.entry.hash_targets", "The future final entry must verify every manifest hash against the actual path."),
-        ("final.entry.empty_output", "The runner must reject final output in the worktree or its checked-out Git history."),
-        ("final.entry.integration", "The Git-tested gate awaits integration with a September runner and its frozen comparison registry."),
-    ):
-        audit.pending(check_id, detail)
+    _prelock_checks(root, audit, draft=draft, i_evidence=i_evidence,
+                    verify_entry=verify_entry, replay_august=replay_august)
     return _finish(audit, generated_at=generated_at, provenance=provenance,
                    verified=verified, handoff_reads_started=True)
+
+
+def _prelock_checks(root, audit, *, draft, i_evidence, verify_entry, replay_august):
+    from .j_final import _role_path, august_replay, read_json
+    from .j_readiness import audit_bundle, check_frozen_alerts, entry_acceptance, verify_i_acceptance
+
+    manifest = None
+    if draft is None:
+        audit.pending("j.artifact_bundle", "Supply the staged draft with --draft to rehash the J bundle.")
+    else:
+        try:
+            bundle = audit_bundle(root, draft, load_result_contract(root))
+            manifest = read_json(draft)
+        except (OSError, ValueError, KeyError) as exc:
+            audit.add("j.artifact_bundle", False, str(exc) if isinstance(exc, ResultContractError) else type(exc).__name__)
+        else:
+            audit.add("j.artifact_bundle", True, "Staged bundle and complete comparison matrix match the draft.", **bundle)
+    audit.pending("j.frozen_comparisons", "Review the unlocked draft and approve the candidate and comparison registry.")
+
+    if i_evidence is None:
+        audit.pending("i.issue_36", "Supply the I offline pre-acceptance JSON via --i-evidence.")
+    else:
+        try:
+            acceptance = verify_i_acceptance(root, i_evidence)
+        except (OSError, subprocess.CalledProcessError, ValueError, KeyError) as exc:
+            audit.add("i.issue_36", False, str(exc) if isinstance(exc, ResultContractError) else type(exc).__name__)
+        else:
+            audit.add("i.issue_36", True, "Offline desktop/mobile and synthetic import pre-acceptance checked.", **acceptance)
+    if manifest is None or not manifest["alert_thresholds"]:
+        audit.pending("alerts.thresholds", "No reviewed August alert-score CSV for direct classification and G5 thresholding.",
+                      required_columns=["method", "label_type", "horizon", "station_id", "origin_ts",
+                                        "target_ts", "split", "label", "score", "routine"])
+    else:
+        try:
+            check_frozen_alerts(root, manifest, read_json(_role_path(root, manifest, "evaluation_config")))
+        except (OSError, ValueError, KeyError) as exc:
+            audit.add("alerts.thresholds", False, str(exc) if isinstance(exc, ResultContractError) else type(exc).__name__)
+        else:
+            audit.add("alerts.thresholds", True, "Thresholds agree with the original August alert scores.",
+                      thresholds=manifest["alert_thresholds"])
+    if verify_entry:
+        evidence = entry_acceptance(root)
+        passed = evidence.pop("passed")
+        for check in ("manifest_locked", "clean_checkout", "hash_targets", "empty_output"):
+            audit.add(f"final.entry.{check}", passed, "Executed the temporary-Git runner acceptance suite.", **evidence)
+    else:
+        passed = False
+        audit.pending("final.entry.synthetic", "Use --verify-entry to run the temporary-Git runner acceptance suite.")
+    if replay_august and manifest is not None:
+        try:
+            replay = august_replay(root, draft)
+        except (OSError, ValueError, KeyError, AssertionError) as exc:
+            audit.add("final.entry.integration", False, str(exc) if isinstance(exc, ResultContractError) else type(exc).__name__)
+        else:
+            audit.add("final.entry.integration", passed, "Restored the frozen checkpoints and reproduced 8月 scores.", **replay)
+    else:
+        audit.pending("final.entry.integration", "Use --replay-august with a verified draft to reproduce source scores.")
 
 
 def main() -> int:
@@ -935,10 +984,16 @@ def main() -> int:
                         help="Read-only H1 checkout containing formal r2 and historical r1 handoffs")
     parser.add_argument("--output", type=Path, help="Unlocked JSON evidence below results/v2/preflight")
     parser.add_argument("--fixed-time", help="ISO timestamp for deterministic committed evidence")
+    parser.add_argument("--draft", type=Path, help="Unlocked runtime draft under data/interim/v2/j-frozen")
+    parser.add_argument("--i-evidence", type=Path, help="Original I #36 offline acceptance receipt")
+    parser.add_argument("--verify-entry", action="store_true", help="Run synthetic final-entry integration tests")
+    parser.add_argument("--replay-august", action="store_true", help="Restore and score the draft using August data")
     parser.add_argument("--require-complete", action="store_true",
                         help="Return 2 while any handoff or final-entry integration remains pending")
     args = parser.parse_args()
-    report = run_preflight(args.root, args.g_worktree, args.h1_worktree, generated_at=args.fixed_time)
+    report = run_preflight(args.root, args.g_worktree, args.h1_worktree, generated_at=args.fixed_time,
+                           draft=args.draft, i_evidence=args.i_evidence, verify_entry=args.verify_entry,
+                           replay_august=args.replay_august)
     payload = json.dumps(report, ensure_ascii=False, indent=2) + "\n"
     if args.output:
         try:

@@ -11,14 +11,17 @@ from .contracts import (TEST_END, TRAIN_END, VALID_END, ContractError,
 
 
 def load_panel_for_stage(path: Path, split: str = "validation", *,
-                         locked_manifest: Path | None = None) -> pd.DataFrame:
+                         locked_manifest: Path | None = None, test_permit=None) -> pd.DataFrame:
     """Read only the timestamp range allowed for the requested model stage."""
     if split == "train":
         end = TRAIN_END
     elif split == "validation":
         end = VALID_END
     elif split == "test":
+        from .j_final import check_test_read
+
         manifest = require_locked_manifest(locked_manifest)
+        check_test_read(path, locked_manifest, manifest, test_permit)
         if file_sha256(path) != manifest["panel_sha256"]:
             raise ContractError("test panel does not match the locked manifest")
         end = TEST_END
