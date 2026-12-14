@@ -13,11 +13,12 @@ from v2.cache import file_sha256
 from v2.contracts import PREDICTION_COLUMNS, RUN_METADATA_COLUMNS
 from v2.evaluation import EVALUATION_KEY, regression_cohort_keys
 from v2.io import load_panel_for_stage
-from v2.j_final import (EXECUTION_DIR, LOCK_PATH, OUTPUT_CONTRACT, RESERVATION_REF, RUN_ID, STAGE_DIR, _journal_path,
-                        read_json, run_once, write_json)
-from v2.j_results import ResultContractError, load_result_contract
-from v2.j_readiness import (ALERT_METHODS, ALERT_OMITTED, I_RECEIPT, I_SHA256, check_frozen_alerts,
-                            choose_alert_thresholds)
+from v2.j_final import (EXECUTION_DIR, LOCK_PATH, OUTPUT_CONTRACT, RESERVATION_REF, RUN_ID, STAGE_DIR,
+                        ReservationError, _journal_path, check_origin_url, check_push_access, read_json,
+                        reserve_on_remote, run_once, write_json)
+from v2.j_results import ResultContractError, load_result_contract, normalize_remote_url, public_remote_url
+from v2.j_readiness import (ALERT_METHODS, ALERT_OMITTED, I_RECEIPT, I_SHA256, check_draft_provenance,
+                            check_frozen_alerts, choose_alert_thresholds)
 
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -81,7 +82,8 @@ class FinalEntryTests(unittest.TestCase):
                  "evaluation_config": "evaluation.json", "output_schema": "schema.json", "checkpoint": "model.bin"}
         verified = {role: file_sha256(self.root / "fixtures" / name) for role, name in files.items()}
         self.manifest = {
-            "locked": True, "locked_at": "2026-12-18", "git_sha": self.git("rev-parse", "HEAD"), "git_dirty": False,
+            "locked": True, "locked_at": "2026-12-18", "git_sha": self.git("rev-parse", "HEAD"),
+            "program_git_sha": self.git("rev-parse", "HEAD"), "origin_url": str(self.origin), "git_dirty": False,
             "panel_sha256": verified["panel"], "cohort_sha256": verified["cohort"],
             "cohort_key_sha256": verified["cohort_keys"], "cohort_key_serialization": spec["cohort_key_serialization"],
             "evaluation_config_sha256": verified["evaluation_config"], "output_schema_sha256": verified["output_schema"],
@@ -215,6 +217,120 @@ class FinalEntryTests(unittest.TestCase):
         self.assertEqual(state["phase"], "failed_before_read")
         self.assertFalse(state["panel_read_may_have_occurred"])
 
+    def assert_reason(self, reason, call, pattern):
+        with self.assertRaisesRegex(ReservationError, pattern) as caught:
+            call()
+        self.assertEqual(caught.exception.reason, reason)
+
+    def mirror_state(self):
+        return read_json(self.root / EXECUTION_DIR / f"{RUN_ID}.json")
+
+    def test_push_access_is_checked_before_restore_or_any_read(self):
+        self.commit_lock()
+        # The server refuses the push service while fetch still works, as with a read-only collaborator.
+        self.git("config", "remote.origin.receivepack", "git-receive-pack-denied")
+        self.assert_reason("no_permission", self.run_entry, "no push access")
+        self.reader.assert_not_called()
+        self.preparer.assert_not_called()
+        state = self.mirror_state()
+        self.assertEqual(state["phase"], "failed_before_read")
+        self.assertEqual((state["failed_check"], state["reservation_failure"]), ("push_access", "no_permission"))
+        self.assertFalse(state["panel_read_may_have_occurred"])
+        self.assertEqual(state["program_git_sha"], self.manifest["program_git_sha"])
+        self.assertEqual(self.git("ls-remote", "origin", RESERVATION_REF), "")
+        self.rejected("execution record")
+
+    def test_failed_before_read_can_be_archived_and_retried(self):
+        self.commit_lock()
+        self.git("config", "remote.origin.receivepack", "git-receive-pack-denied")
+        self.assert_reason("no_permission", self.run_entry, "no push access")
+        self.git("config", "--unset", "remote.origin.receivepack")
+        archive = self.root / "data/interim/v2/j-attempts/attempt-1.json"
+        archive.parent.mkdir(parents=True)
+        (self.root / EXECUTION_DIR / f"{RUN_ID}.json").replace(archive)
+        __import__("shutil").rmtree(_journal_path(self.root))
+        self.assertEqual(self.git("status", "--porcelain", "--untracked-files=all"), "")
+        self.run_entry()
+        self.reader.assert_called_once()
+        self.assertEqual(read_json(archive)["phase"], "failed_before_read")
+        self.assertEqual(self.mirror_state()["phase"], "complete")
+
+    def test_reservation_failures_name_their_cause(self):
+        self.commit_lock()
+        check_push_access(self.root)
+        self.git("config", "remote.origin.receivepack", "git-receive-pack-denied")
+        self.assert_reason("no_permission", lambda: check_push_access(self.root), "no push access")
+        self.assert_reason("no_permission", lambda: reserve_on_remote(self.root), "no push access")
+        self.git("config", "remote.origin.uploadpack", "git-upload-pack-unreachable")
+        self.assert_reason("network", lambda: check_push_access(self.root), "network")
+        self.assert_reason("network", lambda: reserve_on_remote(self.root), "network")
+        self.git("config", "--unset", "remote.origin.receivepack")
+        self.git("config", "--unset", "remote.origin.uploadpack")
+        head = self.git("rev-parse", "HEAD")
+        self.git("push", "-q", "origin", f"HEAD:{RESERVATION_REF}")
+        # Pushing the same commit again reports "up to date"; that must not count as a reservation.
+        self.assert_reason("already_reserved", lambda: check_push_access(self.root), "already reserved")
+        self.assert_reason("already_reserved", lambda: reserve_on_remote(self.root), "already reserved")
+        self.assertEqual(self.git("ls-remote", "origin", RESERVATION_REF).split()[0], head)
+
+    def test_two_clones_of_one_lock_commit_cannot_both_reserve(self):
+        self.commit_lock()
+        self.git("push", "-q", "origin", "HEAD:refs/heads/main")
+        other = self.clone()
+        first = reserve_on_remote(self.root)
+        self.assertNotEqual(first, self.git("rev-parse", "HEAD"))
+        self.assert_reason("already_reserved", lambda: reserve_on_remote(other), "already reserved")
+        self.assertEqual(self.git("ls-remote", "origin", RESERVATION_REF).split()[0], first)
+
+    def test_reservation_taken_after_the_checks_stops_before_read(self):
+        self.commit_lock()
+        probe = check_push_access
+
+        def taken(root):
+            probe(root)
+            self.git("push", "-q", "origin", f"HEAD:{RESERVATION_REF}")
+
+        with patch("v2.j_final.check_push_access", side_effect=taken):
+            self.assert_reason("already_reserved", self.run_entry, "already reserved")
+        self.reader.assert_not_called()
+        state = self.mirror_state()
+        self.assertEqual((state["phase"], state["reservation_failure"]), ("failed_before_read", "already_reserved"))
+        self.assertFalse(state["panel_read_may_have_occurred"])
+
+    def test_origin_must_name_the_frozen_repository(self):
+        self.commit_lock()
+        self.git("push", "-q", "origin", "HEAD:refs/heads/main")
+        other = self.clone()
+        decoy = Path(tempfile.mkdtemp()) / "decoy.git"
+        self.addCleanup(lambda: __import__("shutil").rmtree(decoy.parent, ignore_errors=True))
+        subprocess.check_call(["git", "init", "-q", "--bare", str(decoy)])
+        reader, preparer = Mock(wraps=load_panel_for_stage), Mock(return_value=FixtureModel(self.mapping))
+        for args in (("set-url", "origin", str(decoy)), ("set-url", "--push", "origin", str(decoy))):
+            subprocess.check_call(["git", "-C", str(other), "remote", "set-url", "origin", str(self.origin)])
+            subprocess.check_call(["git", "-C", str(other), "remote", *args])
+            with self.subTest(args=args), self.assertRaisesRegex(ResultContractError, "origin URL differs"):
+                run_once(other, prepare=preparer, panel_reader=reader)
+        reader.assert_not_called()
+        preparer.assert_not_called()
+        self.assertFalse(_journal_path(other).exists())
+        self.assertEqual(self.git("ls-remote", "origin", RESERVATION_REF), "")
+        self.assertEqual(subprocess.check_output(["git", "ls-remote", str(decoy)], text=True), "")
+        subprocess.check_call(["git", "-C", str(other), "remote", "set-url", "--push", "origin",
+                               "file:///" + self.origin.as_posix().lstrip("/") + "/"])
+        check_origin_url(other, self.manifest["origin_url"])
+
+    def test_unlocked_draft_records_program_commit_and_origin(self):
+        head = self.git("rev-parse", "HEAD")
+        draft = {"git_sha": head, "program_git_sha": head, "origin_url": str(self.origin)}
+        self.assertEqual(check_draft_provenance(self.root, draft),
+                         {"program_git_sha": head, "origin_url": str(self.origin)})
+        for change, pattern in (({"program_git_sha": "0" * 40}, "program_git_sha"),
+                                ({"program_git_sha": None}, "program_git_sha"),
+                                ({"origin_url": "https://token@github.com/example/fixture.git"}, "credentials"),
+                                ({"origin_url": "https://github.com/example/other.git"}, "differs")):
+            with self.subTest(change=change), self.assertRaisesRegex(ResultContractError, pattern):
+                check_draft_provenance(self.root, dict(draft, **change))
+
     def test_crash_after_read_preserves_reservation_and_never_publishes(self):
         self.commit_lock()
         with self.assertRaisesRegex(RuntimeError, "synthetic crash"):
@@ -307,6 +423,27 @@ class AugustAlertTests(unittest.TestCase):
                                                                                 "classifier"], alert_omitted={}))
             with self.assertRaisesRegex(ResultContractError, "thresholds are required"):
                 check_frozen_alerts(root, dict(manifest, alert_thresholds={}), policy)
+
+
+class RemoteUrlTests(unittest.TestCase):
+    def test_https_ssh_and_suffix_spellings_name_one_repository(self):
+        same = ["https://github.com/ChiJiun/taipei-mrt-crowd-forecast.git",
+                "https://github.com/ChiJiun/taipei-mrt-crowd-forecast",
+                "https://github.com/chijiun/taipei-mrt-crowd-forecast/",
+                "https://x-access-token:secret@github.com/ChiJiun/taipei-mrt-crowd-forecast.git",
+                "git@github.com:ChiJiun/taipei-mrt-crowd-forecast.git",
+                "git@github.com:ChiJiun/taipei-mrt-crowd-forecast",
+                "ssh://git@github.com/ChiJiun/taipei-mrt-crowd-forecast.git",
+                "ssh://git@github.com:22/ChiJiun/taipei-mrt-crowd-forecast"]
+        self.assertEqual({normalize_remote_url(url) for url in same}, {"github.com/chijiun/taipei-mrt-crowd-forecast"})
+        frozen = normalize_remote_url(same[0])
+        for other in ("https://github.com/someone/taipei-mrt-crowd-forecast.git",
+                      "git@gitlab.com:ChiJiun/taipei-mrt-crowd-forecast.git",
+                      "https://github.com/ChiJiun/taipei-mrt-crowd-forecast-copy.git",
+                      "C:/mirrors/taipei-mrt-crowd-forecast.git"):
+            with self.subTest(other=other):
+                self.assertNotEqual(normalize_remote_url(other), frozen)
+        self.assertEqual(public_remote_url(same[3]), same[0])
 
 
 class CommittedEvidenceTests(unittest.TestCase):

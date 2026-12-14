@@ -94,7 +94,7 @@
     {"source": "Taipei MRT OD dataset 128506", "license": "Government Data Open License"},
     {"source": "TaiwanCalendar / Directorate-General of Personnel Administration", "license": "record exact source in final report"}
   ],
-  "lock_manifest_required_fields": ["locked", "locked_at", "git_sha", "git_dirty", "panel_sha256", "cohort_sha256", "cohort_key_sha256", "cohort_key_serialization", "evaluation_config_sha256", "output_schema_sha256", "hash_targets", "runs", "alert_thresholds", "required_comparisons", "information_scope", "final_output_directory"],
+  "lock_manifest_required_fields": ["locked", "locked_at", "git_sha", "program_git_sha", "origin_url", "git_dirty", "panel_sha256", "cohort_sha256", "cohort_key_sha256", "cohort_key_serialization", "evaluation_config_sha256", "output_schema_sha256", "hash_targets", "runs", "alert_thresholds", "required_comparisons", "information_scope", "final_output_directory"],
   "locked_run_required_fields": ["workflow", "model_id", "seed", "artifact_path", "artifact_sha256", "config_path", "config_sha256", "graph_hashes", "max_budget", "stop_reason"],
   "locked_comparison_rule": "required_comparisons lists workflow/model_id objects covering the frozen model registry. runs enumerates exactly one run for each required comparison and its registered seeds.",
   "prohibitions": [

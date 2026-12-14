@@ -18,10 +18,42 @@ TASKS = {(1, "entries"), (1, "exits"), (2, "entries"), (2, "exits")}
 HEX40 = re.compile(r"[a-f0-9]{40}")
 HEX64 = re.compile(r"[a-f0-9]{64}")
 LOCK_PATH = "results/v2/locked_manifest.json"
+EVIDENCE_PREFIX = "results/v2/preflight/"
+_URL = re.compile(r"^([A-Za-z][A-Za-z0-9+.-]*)://(?:[^@/]*@)?([^/:]+)(?::\d*)?(/.*)?$")
+_SCP = re.compile(r"^(?:[^@/:]+@)?([^/:]{2,}):(?!//)(.+)$")
 
 
 class ResultContractError(ValueError):
     pass
+
+
+def normalize_remote_url(url: str) -> str:
+    """Canonical repository identity: https and ssh spellings, userinfo, ports and .git suffixes compare equal."""
+    text = str(url).strip()
+    if text.lower().startswith("file://"):
+        local = text[len("file://"):]
+        local = local[1:] if re.match(r"^/[A-Za-z]:[\\/]", local) else local
+        return "local:" + _repo_path(Path(local).resolve().as_posix())
+    match = _URL.match(text)
+    if match:
+        host, path = match.group(2), match.group(3) or ""
+    elif (scp := _SCP.match(text)) and not re.match(r"^[A-Za-z]:[\\/]", text):
+        host, path = scp.group(1), scp.group(2)
+    else:
+        return "local:" + _repo_path(Path(text).resolve().as_posix())
+    if not host or not path.strip("/"):
+        raise ResultContractError(f"cannot identify the repository in remote URL {text!r}")
+    return f"{host.lower()}/{_repo_path(path)}"
+
+
+def _repo_path(path: str) -> str:
+    path = path.replace("\\", "/").strip().rstrip("/").lstrip("/").lower()
+    return path[:-4] if path.endswith(".git") else path
+
+
+def public_remote_url(url: str) -> str:
+    """The URL without userinfo, so a token in a remote URL never reaches a committed manifest."""
+    return re.sub(r"^([A-Za-z][A-Za-z0-9+.-]*://)[^@/]*@", r"\1", str(url).strip())
 
 
 def load_result_contract(root: Path) -> dict[str, Any]:
@@ -249,6 +281,23 @@ def validate_final_entry_gate(root: Path, spec: dict[str, Any]) -> dict[str, Any
         raise ResultContractError("frozen program commit must exist and be an ancestor of HEAD") from exc
     if changed != LOCK_PATH + "\0":
         raise ResultContractError("only the committed lock may differ from the frozen program tree")
+    program = manifest["program_git_sha"]
+    if not isinstance(program, str) or not HEX40.fullmatch(program):
+        raise ResultContractError("locked manifest requires the full program_git_sha of the reviewed program commit")
+    try:
+        if _git(root, "cat-file", "-t", program).strip() != "commit":
+            raise ResultContractError("program_git_sha must name a commit")
+        _git(root, "merge-base", "--is-ancestor", program, frozen)
+        evidence = [path for path in _git(root, "diff", "--no-renames", "--name-only", "-z",
+                                          program, frozen, "--").split("\0") if path]
+    except (OSError, subprocess.CalledProcessError) as exc:
+        raise ResultContractError("program_git_sha must exist and be an ancestor of the evidence commit git_sha") from exc
+    if any(not path.startswith(EVIDENCE_PREFIX) for path in evidence):
+        raise ResultContractError("only preflight evidence may differ between program_git_sha and git_sha")
+    origin = manifest["origin_url"]
+    if not isinstance(origin, str) or not origin.strip() or public_remote_url(origin) != origin:
+        raise ResultContractError("locked manifest requires the shared origin_url without credentials")
+    normalize_remote_url(origin)
     final_dir = (root / spec["final_output_directory"]).resolve()
     if root not in final_dir.parents:
         raise ResultContractError("final output directory escapes the checkout")
@@ -292,7 +341,8 @@ def validate_final_entry_gate(root: Path, spec: dict[str, Any]) -> dict[str, Any
                 not any(target.get("path") == path and target.get("sha256") == digest
                         for target in targets) for path, digest in graphs.items()):
             raise ResultContractError("run graph hashes are not covered by hash_targets")
-    return {"locked": True, "git_sha": frozen, "head_git_sha": head, "verified_hash_targets": verified,
+    return {"locked": True, "git_sha": frozen, "program_git_sha": program, "origin_url": origin,
+            "head_git_sha": head, "verified_hash_targets": verified,
             "manifest": manifest,
             "final_output_directory": spec["final_output_directory"], "prior_output": False}
 
