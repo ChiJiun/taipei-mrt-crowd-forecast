@@ -1,0 +1,2735 @@
+{
+  "locked": true,
+  "locked_at": "2026-12-17T14:57:48+08:00",
+  "git_sha": "5c74f30cb827423ddc9ad65c37be0a5527ff833c",
+  "program_git_sha": "85a5600c86ed1d91e4931905d771fb5240a8ceb5",
+  "origin_url": "https://github.com/ChiJiun/taipei-mrt-crowd-forecast.git",
+  "git_dirty": false,
+  "panel_sha256": "4282fb567588b0c8b3e1eaa79803418adaf7c25bd87d91e913be8f30f9feca70",
+  "cohort_sha256": "c06f60a3f328a25b49d9b9cd3ffcba8bd08f6c097df0e90b90c17bbc9878b249",
+  "cohort_key_sha256": "707833e0a69681211eb61619fb805b52033b1a177e3c83db5461526a91ccd4d7",
+  "cohort_key_serialization": "F-3 build_regression_cohort order, EVALUATION_KEY, UTF-8 CSV with header and LF",
+  "evaluation_config_sha256": "c419a143f35069aa014a8ade455c1b87db1e2eb229b10a2222adab38381045a0",
+  "output_schema_sha256": "11b5d8e556fde20ba5d1a7d24a20c2a40f0d6dc0240afe7274776b80bfa625b2",
+  "hash_targets": [
+    {
+      "path": "data/interim/v2/j-frozen/G/data/interim/v2/formal/g-ablation-validation-f3/spatial_fit.npz",
+      "sha256": "840f0c690cbb64fbdef72ffc321552d7a71e72e2c3c877047b7e0d3f853c21ee",
+      "role": "g_spatial_fit"
+    },
+    {
+      "path": "data/interim/v2/j-frozen/G/configs/v2/g_lightgbm.json",
+      "sha256": "d29121139a4d131cb45b5ce54d5e665b0e9ce3b42af0193c47219f311e7cd762",
+      "role": "settings"
+    },
+    {
+      "path": "data/interim/v2/j-frozen/G/data/interim/v2/formal/g0-validation-f3-3000/G0a_entries_h1.txt",
+      "sha256": "9bd94887cfd6fb26279d662f73a5169f6ff339e53897b1818523ef9d82f53628",
+      "role": "checkpoint"
+    },
+    {
+      "path": "data/interim/v2/j-frozen/G/data/interim/v2/formal/g0-validation-f3-3000/G0a_exits_h1.txt",
+      "sha256": "6e79cb3713f717e8a30c1b32b55a813b3c3e2cda550557321eb3894498dd05a3",
+      "role": "checkpoint"
+    },
+    {
+      "path": "data/interim/v2/j-frozen/G/data/interim/v2/formal/g0-validation-f3-3000/G0b_entries_h1.txt",
+      "sha256": "b83e0a43423a04d25b98865908471d5f5ec434ba960694fd4134d22c01c3d902",
+      "role": "checkpoint"
+    },
+    {
+      "path": "data/interim/v2/j-frozen/G/data/interim/v2/formal/g0-validation-f3-3000/history-only_entries_h1.txt",
+      "sha256": "3d1cc64d22ba065aa10e268848c665020f0304ac120d36479ab96cfb544e3e64",
+      "role": "checkpoint"
+    },
+    {
+      "path": "data/interim/v2/j-frozen/G/data/interim/v2/formal/g0-validation-f3-3000/G0b_exits_h1.txt",
+      "sha256": "e6dcdb9b174216981565f99dfa45bc209359dc5c0fa1a8debfb2a7a2ae680ef5",
+      "role": "checkpoint"
+    },
+    {
+      "path": "data/interim/v2/j-frozen/G/data/interim/v2/formal/g0-validation-f3-3000/history-only_exits_h1.txt",
+      "sha256": "99bb6c48c5b2179b3df929d358f4a476c7dbe6ba8837d838c1e110b08c30df08",
+      "role": "checkpoint"
+    },
+    {
+      "path": "data/interim/v2/j-frozen/G/data/interim/v2/formal/g0-validation-f3-3000/G0a_entries_h2.txt",
+      "sha256": "8ab849291d4de416ab1f44dc43478bc3799cadc3fea844d73ff23397afde305e",
+      "role": "checkpoint"
+    },
+    {
+      "path": "data/interim/v2/j-frozen/G/data/interim/v2/formal/g0-validation-f3-3000/G0a_exits_h2.txt",
+      "sha256": "b2a454eafd12ad222ab218264949832e4a516546684c51a7c1e4b124fe1be724",
+      "role": "checkpoint"
+    },
+    {
+      "path": "data/interim/v2/j-frozen/G/data/interim/v2/formal/g0-validation-f3-3000/G0b_entries_h2.txt",
+      "sha256": "871779632689cfc7bde77c2339a4c299c100d5c579fb6202f529fd88e9e9f006",
+      "role": "checkpoint"
+    },
+    {
+      "path": "data/interim/v2/j-frozen/G/data/interim/v2/formal/g0-validation-f3-3000/history-only_entries_h2.txt",
+      "sha256": "acc68c305a68b19a97ff06bde13f13c2ddb7003db69ba8b7637e86bbc50624da",
+      "role": "checkpoint"
+    },
+    {
+      "path": "data/interim/v2/j-frozen/G/data/interim/v2/formal/g0-validation-f3-3000/G0b_exits_h2.txt",
+      "sha256": "62bf46452f503b79b470c5b8a16cea56b4fdb4ec5a671f87514a4979dc219de3",
+      "role": "checkpoint"
+    },
+    {
+      "path": "data/interim/v2/j-frozen/G/data/interim/v2/formal/g0-validation-f3-3000/history-only_exits_h2.txt",
+      "sha256": "ad3ec38c225273f6ee7e5bd9416088c13c1b6acaf214bcc97bc7c56f14e10a5d",
+      "role": "checkpoint"
+    },
+    {
+      "path": "data/interim/v2/j-frozen/G/configs/v2/g_ablation.json",
+      "sha256": "d3bd25ceaa8cc50aabdd554556731dc8755709fc0a0261b3b33e8a6058d5bf12",
+      "role": "settings"
+    },
+    {
+      "path": "data/interim/v2/j-frozen/G/data/interim/v2/formal/g-ablation-validation-f3/G1_entries_h1.txt",
+      "sha256": "b8a9099f4712a9d4ba8241cca72850c399134e980c374f273f23706dfd52e59e",
+      "role": "checkpoint"
+    },
+    {
+      "path": "data/interim/v2/j-frozen/G/data/interim/v2/formal/g-ablation-validation-f3/G2_entries_h1.txt",
+      "sha256": "c13df37cb2a33ac94bb587471637f260209260e14b13e4ee2420accc853cf5ae",
+      "role": "checkpoint"
+    },
+    {
+      "path": "data/interim/v2/j-frozen/G/data/interim/v2/formal/g-ablation-validation-f3/G3_entries_h1.txt",
+      "sha256": "9bd1e92595ee581bcfecb7ff95176087b2818bfe6af41803dee292781765fe83",
+      "role": "checkpoint"
+    },
+    {
+      "path": "data/interim/v2/j-frozen/G/data/interim/v2/formal/g-ablation-validation-f3/G4_8_id_entries_h1.txt",
+      "sha256": "e391d8b63b24a0b33008c1adf90ff351db1423b5d3baaa8f3436954a1bcea5fe",
+      "role": "checkpoint"
+    },
+    {
+      "path": "data/interim/v2/j-frozen/G/data/interim/v2/formal/g-ablation-validation-f3/G4_8_noid_entries_h1.txt",
+      "sha256": "25677cbc389c39c8091c61cbe13faef981eb00d454857dd621f7d5437b6bea41",
+      "role": "checkpoint"
+    },
+    {
+      "path": "data/interim/v2/j-frozen/G/data/interim/v2/formal/g-ablation-validation-f3/G4_16_id_entries_h1.txt",
+      "sha256": "4994b52eb05153d545c99d0a6579ecfd965001c61c29acb6a01edc376f6de01a",
+      "role": "checkpoint"
+    },
+    {
+      "path": "data/interim/v2/j-frozen/G/data/interim/v2/formal/g-ablation-validation-f3/G4_16_noid_entries_h1.txt",
+      "sha256": "4a1962033ec19023bed151516f0a0cf1678a6176a2349dd5d8ed98d548295dcb",
+      "role": "checkpoint"
+    },
+    {
+      "path": "data/interim/v2/j-frozen/G/data/interim/v2/formal/g-ablation-validation-f3/G1_exits_h1.txt",
+      "sha256": "4ccfc23fc58e9768b47ce04438e7c30821e2abdcdda8db55517c67807139fa25",
+      "role": "checkpoint"
+    },
+    {
+      "path": "data/interim/v2/j-frozen/G/data/interim/v2/formal/g-ablation-validation-f3/G2_exits_h1.txt",
+      "sha256": "c675f6351e93b9e7dfbe033c603ec5da870da1c70d7cd5aa23f8acfeaa2b2c4b",
+      "role": "checkpoint"
+    },
+    {
+      "path": "data/interim/v2/j-frozen/G/data/interim/v2/formal/g-ablation-validation-f3/G3_exits_h1.txt",
+      "sha256": "b7ccea768b211338b63e1f7ae2dce9f74ddf9a9ccad9b6919f79874aedf8e732",
+      "role": "checkpoint"
+    },
+    {
+      "path": "data/interim/v2/j-frozen/G/data/interim/v2/formal/g-ablation-validation-f3/G4_8_id_exits_h1.txt",
+      "sha256": "1635d52b2bbdd1e86a8863033ccb18e964e4d05c3cf4e27819c7384c9e52ede8",
+      "role": "checkpoint"
+    },
+    {
+      "path": "data/interim/v2/j-frozen/G/data/interim/v2/formal/g-ablation-validation-f3/G4_8_noid_exits_h1.txt",
+      "sha256": "3a79e25710a159d5ecdb6add69ddb844c1e00cdb647cde9e9d9ac2feb83737ea",
+      "role": "checkpoint"
+    },
+    {
+      "path": "data/interim/v2/j-frozen/G/data/interim/v2/formal/g-ablation-validation-f3/G4_16_id_exits_h1.txt",
+      "sha256": "cf70286356f9628bfd5ee9bfe7e90303b5df79eb7066f6457d0d532b5d0dc4c8",
+      "role": "checkpoint"
+    },
+    {
+      "path": "data/interim/v2/j-frozen/G/data/interim/v2/formal/g-ablation-validation-f3/G4_16_noid_exits_h1.txt",
+      "sha256": "c3fe6e6bc0960c9fa657ac7e329857f4d9535717bdfc0ba1129439632f97bdcf",
+      "role": "checkpoint"
+    },
+    {
+      "path": "data/interim/v2/j-frozen/G/data/interim/v2/formal/g-ablation-validation-f3/G1_entries_h2.txt",
+      "sha256": "c6e611f99068584ff8b70c33f3198e4870664762260d216d341f8ec179794216",
+      "role": "checkpoint"
+    },
+    {
+      "path": "data/interim/v2/j-frozen/G/data/interim/v2/formal/g-ablation-validation-f3/G2_entries_h2.txt",
+      "sha256": "9688af8dc211351b4741c3dbce71e1b9065d8f01aca69397e0af025c66def590",
+      "role": "checkpoint"
+    },
+    {
+      "path": "data/interim/v2/j-frozen/G/data/interim/v2/formal/g-ablation-validation-f3/G3_entries_h2.txt",
+      "sha256": "9e8b6938c927b3b0c3f9da645facf0d8acf1b6ff5984c1b652bf784c0226ed35",
+      "role": "checkpoint"
+    },
+    {
+      "path": "data/interim/v2/j-frozen/G/data/interim/v2/formal/g-ablation-validation-f3/G4_8_id_entries_h2.txt",
+      "sha256": "7d785af82295488e810fd61505bf1a3443c66c2caeeb86ccb6b1ac2c0ffae133",
+      "role": "checkpoint"
+    },
+    {
+      "path": "data/interim/v2/j-frozen/G/data/interim/v2/formal/g-ablation-validation-f3/G4_8_noid_entries_h2.txt",
+      "sha256": "23f72b62768d87dc0438766e95b9da3825b68ae0b578e11ad05af8653b28bb59",
+      "role": "checkpoint"
+    },
+    {
+      "path": "data/interim/v2/j-frozen/G/data/interim/v2/formal/g-ablation-validation-f3/G4_16_id_entries_h2.txt",
+      "sha256": "26eea01e3bd6d4094754ba2e106e7f588d04e5a9d2e4df5602566880b9b770e2",
+      "role": "checkpoint"
+    },
+    {
+      "path": "data/interim/v2/j-frozen/G/data/interim/v2/formal/g-ablation-validation-f3/G4_16_noid_entries_h2.txt",
+      "sha256": "71780f8205b6650a4f46844630686638b4d4895723d283cf31a151995c9c1e96",
+      "role": "checkpoint"
+    },
+    {
+      "path": "data/interim/v2/j-frozen/G/data/interim/v2/formal/g-ablation-validation-f3/G1_exits_h2.txt",
+      "sha256": "35ec1dafc624795cf4fcacda1587811648a020d1fd373dcb5ecf157335f36dbf",
+      "role": "checkpoint"
+    },
+    {
+      "path": "data/interim/v2/j-frozen/G/data/interim/v2/formal/g-ablation-validation-f3/G2_exits_h2.txt",
+      "sha256": "b015d8ce92441f7ac9f878fb1ba18118110b4d05f1e9ada29cfb5387ae576218",
+      "role": "checkpoint"
+    },
+    {
+      "path": "data/interim/v2/j-frozen/G/data/interim/v2/formal/g-ablation-validation-f3/G3_exits_h2.txt",
+      "sha256": "78acc5e179a60b8bcef4606bd24748e5289d8073a01ef7d6320a52498d383a50",
+      "role": "checkpoint"
+    },
+    {
+      "path": "data/interim/v2/j-frozen/G/data/interim/v2/formal/g-ablation-validation-f3/G4_8_id_exits_h2.txt",
+      "sha256": "559ad0650e09299d65dc9c8a07e15186af8f5a24b2e8d71dbfb51d3a6010b6fa",
+      "role": "checkpoint"
+    },
+    {
+      "path": "data/interim/v2/j-frozen/G/data/interim/v2/formal/g-ablation-validation-f3/G4_8_noid_exits_h2.txt",
+      "sha256": "71ce229ea4c845c7dc82d471f5bde1e3de433d2afb412a6f961e6c872bbc5134",
+      "role": "checkpoint"
+    },
+    {
+      "path": "data/interim/v2/j-frozen/G/data/interim/v2/formal/g-ablation-validation-f3/G4_16_id_exits_h2.txt",
+      "sha256": "a0fedc1ebdd99f84dbfbef4658845943fdb9ff9352eecce07afecbc431306804",
+      "role": "checkpoint"
+    },
+    {
+      "path": "data/interim/v2/j-frozen/G/data/interim/v2/formal/g-ablation-validation-f3/G4_16_noid_exits_h2.txt",
+      "sha256": "8ca2fcd00ff25138828e8dfe80d1e6987ca4c6c1f5ec49c2419e8bee2186d931",
+      "role": "checkpoint"
+    },
+    {
+      "path": "data/interim/v2/j-frozen/G/data/interim/v2/formal/g-ablation-validation-f3/G5_entries_h1.txt",
+      "sha256": "31eb9766c9484c2a0e70edf2c267486ab04c5e4ca9c414948f1c303a4a4e419c",
+      "role": "checkpoint"
+    },
+    {
+      "path": "data/interim/v2/j-frozen/G/data/interim/v2/formal/g-ablation-validation-f3/G5_exits_h1.txt",
+      "sha256": "3549ade5cc18fbf162edc2a5e16e38d5b3060bb754801c0fb30b428b665fd8a0",
+      "role": "checkpoint"
+    },
+    {
+      "path": "data/interim/v2/j-frozen/G/data/interim/v2/formal/g-ablation-validation-f3/G5_entries_h2.txt",
+      "sha256": "5e0f54622e1cd767634467f35b3d2f8e5bb1bcca4277bc3605060d152870bdc7",
+      "role": "checkpoint"
+    },
+    {
+      "path": "data/interim/v2/j-frozen/G/data/interim/v2/formal/g-ablation-validation-f3/G5_exits_h2.txt",
+      "sha256": "39256a6183a8b890330e607fad856862e166b21c848b9e8f4e22456e8a160553",
+      "role": "checkpoint"
+    },
+    {
+      "path": "data/interim/v2/j-frozen/H1/configs/v2/h1.json",
+      "sha256": "a738e1d668503bfca215f26da7fa237ac28c46e903e9852e069ed6e7417a87e7",
+      "role": "settings"
+    },
+    {
+      "path": "results/v2/validation/h1-temporal-aug-r2-H0-s42/best.pt",
+      "sha256": "919abe99d396d816df4bd4707b07c000b7e7cccfbb367f8c87d8c3243d6d7537",
+      "role": "checkpoint"
+    },
+    {
+      "path": "results/v2/validation/h1-temporal-aug-r2-H0-s42/run.json",
+      "sha256": "0f1dafc676c7b4b551638830b5b7fcdc75947181172d9c5a90c8402a67e37062",
+      "role": "run_record"
+    },
+    {
+      "path": "results/v2/validation/h1-temporal-aug-r2-H0-s123/best.pt",
+      "sha256": "967e0a1133e66175f9ab0ca8709023e0e063921ba8aaf477f2c9b81141ec5b7a",
+      "role": "checkpoint"
+    },
+    {
+      "path": "results/v2/validation/h1-temporal-aug-r2-H0-s123/run.json",
+      "sha256": "5be1a2d41a42cf715b35e62aa5465e13125eb4b266c64b20883a031903d151aa",
+      "role": "run_record"
+    },
+    {
+      "path": "results/v2/validation/h1-temporal-aug-r2-H0-s2026/best.pt",
+      "sha256": "74bbba8ce62267a79fa19793c0958e9f1811e943d163f9803551fb38d1b66dd2",
+      "role": "checkpoint"
+    },
+    {
+      "path": "results/v2/validation/h1-temporal-aug-r2-H0-s2026/run.json",
+      "sha256": "aa8cec321bed64bf5c3e948f9bfb0f7197ccaeafdb397eb0e07566198fd0829f",
+      "role": "run_record"
+    },
+    {
+      "path": "results/v2/validation/h1-temporal-aug-r2-H1-s42/best.pt",
+      "sha256": "220b726bf47491981ae3b3cf9222528466096077c69d8e316873762f83fba8dc",
+      "role": "checkpoint"
+    },
+    {
+      "path": "results/v2/validation/h1-temporal-aug-r2-H1-s42/run.json",
+      "sha256": "99ea58e5f37562576c5357241a17c6f7ed9840272e8850e62f99a1718b65bb95",
+      "role": "run_record"
+    },
+    {
+      "path": "results/v2/validation/h1-temporal-aug-r2-H1-s123/best.pt",
+      "sha256": "edb4a9e4ba578132b2093d5f2fc5c98aa19212c2fa48f05581e7cec1dd621419",
+      "role": "checkpoint"
+    },
+    {
+      "path": "results/v2/validation/h1-temporal-aug-r2-H1-s123/run.json",
+      "sha256": "592a0a16b8d59b5412ae7320e9378593a65814ef7d13bc76a3d901dad98f6fa7",
+      "role": "run_record"
+    },
+    {
+      "path": "results/v2/validation/h1-temporal-aug-r2-H1-s2026/best.pt",
+      "sha256": "3814212115ba2c979ca909a7f549cf1bc77d4f6a4ad91a2f6d3cff82cf7cffb3",
+      "role": "checkpoint"
+    },
+    {
+      "path": "results/v2/validation/h1-temporal-aug-r2-H1-s2026/run.json",
+      "sha256": "e663eab26cd67e142c0fd60e7216bbd8d559ac13dd1e02f516f353e9636e8306",
+      "role": "run_record"
+    },
+    {
+      "path": "results/v2/validation/h1-stgcn-aug-r2-H2-s42/best.pt",
+      "sha256": "6ccdc03f52226f24bd039d07fb75f9baae724d7ba8f9d3ecce6ddd2c20ed3f1b",
+      "role": "checkpoint"
+    },
+    {
+      "path": "results/v2/validation/h1-stgcn-aug-r2-H2-s42/run.json",
+      "sha256": "8bff1da13d8147c799c21311655d9e6f7c1ce4a6054773396d0ef4910295849b",
+      "role": "run_record"
+    },
+    {
+      "path": "results/v2/graphs/h1-stgcn-aug-r2/H2.npy",
+      "sha256": "426c2038df83c618b519f3d29478bed5e60f042dc1cbb7dfdc9a88f10fc35b63",
+      "role": "graph"
+    },
+    {
+      "path": "results/v2/graphs/h1-stgcn-aug-r2/H2.json",
+      "sha256": "2e35405ca92761a6fc6cb907969f68e1fbc2d94ec948edf360254774f03586d9",
+      "role": "graph"
+    },
+    {
+      "path": "results/v2/validation/h1-stgcn-aug-r2-H2-s123/best.pt",
+      "sha256": "c6163765ae6bc7ce26240959bf9ae6c7eea0cdf84c206fad0e436b6a9eee2ddf",
+      "role": "checkpoint"
+    },
+    {
+      "path": "results/v2/validation/h1-stgcn-aug-r2-H2-s123/run.json",
+      "sha256": "e6f3d2ce06abd4afce2fb4f73a4b3f129848a7fcc12456c2ab5cc0e7fb87b5e9",
+      "role": "run_record"
+    },
+    {
+      "path": "results/v2/validation/h1-stgcn-aug-r2-H2-s2026/best.pt",
+      "sha256": "f8cd9355d47d74ea6f7e87b247e1494488cc5c1e65e270d6f1f02da50ca86236",
+      "role": "checkpoint"
+    },
+    {
+      "path": "results/v2/validation/h1-stgcn-aug-r2-H2-s2026/run.json",
+      "sha256": "d451353427dc1070c34ac33bebbf7e82c0097c8dc23f8af16e8e1aba9eaa34a7",
+      "role": "run_record"
+    },
+    {
+      "path": "results/v2/validation/h1-stgcn-aug-r2-H3-s42/best.pt",
+      "sha256": "198b752b8d21b81339710dc495fe939a99e63abf6426ee92a2051f9c4df77157",
+      "role": "checkpoint"
+    },
+    {
+      "path": "results/v2/validation/h1-stgcn-aug-r2-H3-s42/run.json",
+      "sha256": "84b5509be87100edbab2f684f30c6fe5e1a07585ff08d1d5dd8af6b2297cbd9d",
+      "role": "run_record"
+    },
+    {
+      "path": "results/v2/graphs/h1-stgcn-aug-r2/H3.npy",
+      "sha256": "e498f235c928b1f25ad319e885a79fcb174d2d7f8bd869cd2f1a1df0551f94de",
+      "role": "graph"
+    },
+    {
+      "path": "results/v2/graphs/h1-stgcn-aug-r2/H3.json",
+      "sha256": "678717a9cea941da5b7bf9e8414e224a50b5870e8f1404b95640ab107b9635a1",
+      "role": "graph"
+    },
+    {
+      "path": "results/v2/validation/h1-stgcn-aug-r2-H3-s123/best.pt",
+      "sha256": "1f371ddb801534a8015c9223eb15bbec6452229a2dcc2d16d9438d76e01e17da",
+      "role": "checkpoint"
+    },
+    {
+      "path": "results/v2/validation/h1-stgcn-aug-r2-H3-s123/run.json",
+      "sha256": "2d1c40654acca9e2980b02d8fea8b81773a06823afa6082c1d1d6464af669f85",
+      "role": "run_record"
+    },
+    {
+      "path": "results/v2/validation/h1-stgcn-aug-r2-H3-s2026/best.pt",
+      "sha256": "87fb66b7bde392781cb1f460c7d23f6df60b7b5440ab00c5505fe028399816e1",
+      "role": "checkpoint"
+    },
+    {
+      "path": "results/v2/validation/h1-stgcn-aug-r2-H3-s2026/run.json",
+      "sha256": "f6d4b095aeb58bb3fb6c8294d4a92a66a61dd1791db016ef83343eb6d5aa3c31",
+      "role": "run_record"
+    },
+    {
+      "path": "results/v2/validation/h1-stgcn-aug-r2-H4-s42/best.pt",
+      "sha256": "878c3f64e56bc6c95a05a3894ce0e528063f13b7132f44f37d0fc51b436d3619",
+      "role": "checkpoint"
+    },
+    {
+      "path": "results/v2/validation/h1-stgcn-aug-r2-H4-s42/run.json",
+      "sha256": "908621e001936522ab89ffee7ae8064604a6556bee63a0ac9fcce2dfc3f8b42c",
+      "role": "run_record"
+    },
+    {
+      "path": "results/v2/graphs/h1-stgcn-aug-r2/H4.npy",
+      "sha256": "0c53b6e9cf2d223fa9be55ad0005cefa86752c37a0469020356d294dc4ee7f12",
+      "role": "graph"
+    },
+    {
+      "path": "results/v2/graphs/h1-stgcn-aug-r2/H4.json",
+      "sha256": "5ab013ca5feda822acf3f962abf2410cb30131ca0969fcc2bbeac1a51df78e21",
+      "role": "graph"
+    },
+    {
+      "path": "results/v2/validation/h1-stgcn-aug-r2-H4-s123/best.pt",
+      "sha256": "6f00f7e60f1eaef941b99894f76be1ddf5c5f25a5a4d4dba8c9c54fe616db1f1",
+      "role": "checkpoint"
+    },
+    {
+      "path": "results/v2/validation/h1-stgcn-aug-r2-H4-s123/run.json",
+      "sha256": "ab1f42332b06d96e8f4ae7ce5387f1baff1988e7b6f3b7f083cc710f3952cf6a",
+      "role": "run_record"
+    },
+    {
+      "path": "results/v2/validation/h1-stgcn-aug-r2-H4-s2026/best.pt",
+      "sha256": "b3cb73fe0880f6b45977c5e8254c0a733750fb13ccedf0587be329e70c2250da",
+      "role": "checkpoint"
+    },
+    {
+      "path": "results/v2/validation/h1-stgcn-aug-r2-H4-s2026/run.json",
+      "sha256": "173075b868562028908a39b1adf878bc0e0c2d973c1a34da2997eb34e16e6427",
+      "role": "run_record"
+    },
+    {
+      "path": "data/interim/v2/j-frozen/H2/configs/v2/h2.json",
+      "sha256": "70ba4253de31cda0e8d7ce8e6b8c6061d6b1f244d5e55fefaa6bc33c4a026494",
+      "role": "settings"
+    },
+    {
+      "path": "results/v2/validation/h2-validation-r2-H6-s42/best.pt",
+      "sha256": "a83e8e86188ba9c06f44e587db37f4ff3dec248446604c4fff1a2ffbaebd632a",
+      "role": "checkpoint"
+    },
+    {
+      "path": "results/v2/validation/h2-validation-r2-H6-s42/run.json",
+      "sha256": "35354fd3deb861b9672618a85073f391efd097d532a6833505a725984dd8db52",
+      "role": "run_record"
+    },
+    {
+      "path": "results/v2/validation/h2-validation-r2-H6-s42/seed_adjacency.npy",
+      "sha256": "9d4f2b53fe0d57fe614043ec203ef98618ad11223d6b163ef3e5c20700115f02",
+      "role": "graph"
+    },
+    {
+      "path": "results/v2/validation/h2-validation-r2-H6-s42/diffusion_supports.npy",
+      "sha256": "4610ac742414fea9577c576656ddfa4ab80e541ed12b96d20646cd029cebaec2",
+      "role": "graph"
+    },
+    {
+      "path": "results/v2/validation/h2-validation-r2-H6-s123/best.pt",
+      "sha256": "72054657b8c927fcc6d7c9b7740857e584fef7bc97f6e7493b1a4d1aef18dc18",
+      "role": "checkpoint"
+    },
+    {
+      "path": "results/v2/validation/h2-validation-r2-H6-s123/run.json",
+      "sha256": "da76b639c2306091bb5eb5dd192c590be414775b2975af3e06856b94bc42ea77",
+      "role": "run_record"
+    },
+    {
+      "path": "results/v2/validation/h2-validation-r2-H6-s123/seed_adjacency.npy",
+      "sha256": "9d4f2b53fe0d57fe614043ec203ef98618ad11223d6b163ef3e5c20700115f02",
+      "role": "graph"
+    },
+    {
+      "path": "results/v2/validation/h2-validation-r2-H6-s123/diffusion_supports.npy",
+      "sha256": "4610ac742414fea9577c576656ddfa4ab80e541ed12b96d20646cd029cebaec2",
+      "role": "graph"
+    },
+    {
+      "path": "results/v2/validation/h2-validation-r2-H6-s2026/best.pt",
+      "sha256": "aa53770227d4b8f2a9400663184d431b6a5dbfd23d4168fc63c9e7d430d0bc06",
+      "role": "checkpoint"
+    },
+    {
+      "path": "results/v2/validation/h2-validation-r2-H6-s2026/run.json",
+      "sha256": "52149e44dff2aac39456050dccb72c55d178237b4823e01a5b8ab57e86e2ef26",
+      "role": "run_record"
+    },
+    {
+      "path": "results/v2/validation/h2-validation-r2-H6-s2026/seed_adjacency.npy",
+      "sha256": "9d4f2b53fe0d57fe614043ec203ef98618ad11223d6b163ef3e5c20700115f02",
+      "role": "graph"
+    },
+    {
+      "path": "results/v2/validation/h2-validation-r2-H6-s2026/diffusion_supports.npy",
+      "sha256": "4610ac742414fea9577c576656ddfa4ab80e541ed12b96d20646cd029cebaec2",
+      "role": "graph"
+    },
+    {
+      "path": "results/v2/validation/h2-validation-r2-H7-s42/best.pt",
+      "sha256": "571403e800fb1ce2957340519b7acb64f3c1ad3cc8d2cbaaf667a2f5762cf136",
+      "role": "checkpoint"
+    },
+    {
+      "path": "results/v2/validation/h2-validation-r2-H7-s42/run.json",
+      "sha256": "10b4de35debe50191506bf245733bf464484e5bf08ac6c739e708af8cdbeed03",
+      "role": "run_record"
+    },
+    {
+      "path": "results/v2/validation/h2-validation-r2-H7-s42/seed_adjacency.npy",
+      "sha256": "3faaac6df13752c10e23bb24d75ce90ddb0e9146845ba2f488f6f8427dc89e9b",
+      "role": "graph"
+    },
+    {
+      "path": "results/v2/validation/h2-validation-r2-H7-s42/diffusion_supports.npy",
+      "sha256": "9640113eaaac75bab4fa44240c9e7ba6a764700a22d2d6d8decc3862953f14f2",
+      "role": "graph"
+    },
+    {
+      "path": "results/v2/validation/h2-validation-r2-H7-s123/best.pt",
+      "sha256": "e3f968d16f785733220b27f43f694b306f8586d8cd3f62168c488ceccb01f6ec",
+      "role": "checkpoint"
+    },
+    {
+      "path": "results/v2/validation/h2-validation-r2-H7-s123/run.json",
+      "sha256": "d5754041708e20a0fa05e42135308913bbd487c89cdff06fbe1a329bdd75a717",
+      "role": "run_record"
+    },
+    {
+      "path": "results/v2/validation/h2-validation-r2-H7-s123/seed_adjacency.npy",
+      "sha256": "3a2988103d5a1404dc4f9ad2f0185fa99f319466698f6fbf30869336178efad3",
+      "role": "graph"
+    },
+    {
+      "path": "results/v2/validation/h2-validation-r2-H7-s123/diffusion_supports.npy",
+      "sha256": "d40808ba7d9e5b14e5fcf908c8836f339116f33e80eb740c01af1bc0fbfc2d9a",
+      "role": "graph"
+    },
+    {
+      "path": "results/v2/validation/h2-validation-r2-H7-s2026/best.pt",
+      "sha256": "1c8a2db88e79b31800fe68c5bdf6c15307758dc4676af04ecca6bf06d10ff0ef",
+      "role": "checkpoint"
+    },
+    {
+      "path": "results/v2/validation/h2-validation-r2-H7-s2026/run.json",
+      "sha256": "ad03d2958da752e336d0f30db1441f86669083ac73b25bfc2f07a1209f43deb2",
+      "role": "run_record"
+    },
+    {
+      "path": "results/v2/validation/h2-validation-r2-H7-s2026/seed_adjacency.npy",
+      "sha256": "a6b9979b9a4cea18910aa36f16ba5df019e3a7027fa69c2a4f6a7d9a39bd8810",
+      "role": "graph"
+    },
+    {
+      "path": "results/v2/validation/h2-validation-r2-H7-s2026/diffusion_supports.npy",
+      "sha256": "b0651bf8bf51b1b21deacb4ae3fb27abe5de6fd31e319466994e2be292c1e01b",
+      "role": "graph"
+    },
+    {
+      "path": "data/interim/v2/j-frozen/september-keys.parquet",
+      "sha256": "c06f60a3f328a25b49d9b9cd3ffcba8bd08f6c097df0e90b90c17bbc9878b249",
+      "role": "cohort"
+    },
+    {
+      "path": "data/interim/v2/j-frozen/september-keys.csv",
+      "sha256": "707833e0a69681211eb61619fb805b52033b1a177e3c83db5461526a91ccd4d7",
+      "role": "cohort_keys"
+    },
+    {
+      "path": "data/interim/v2/j-frozen/evaluation.json",
+      "sha256": "c419a143f35069aa014a8ade455c1b87db1e2eb229b10a2222adab38381045a0",
+      "role": "evaluation_config"
+    },
+    {
+      "path": "data/interim/v2/j-frozen/output-schema.json",
+      "sha256": "11b5d8e556fde20ba5d1a7d24a20c2a40f0d6dc0240afe7274776b80bfa625b2",
+      "role": "output_schema"
+    },
+    {
+      "path": "data/processed/v2/station_mapping.csv",
+      "sha256": "2a0a43b234999f537182af3d073e0d60f41be5c490b313c81ac8cc4b27da4a0c",
+      "role": "mapping"
+    },
+    {
+      "path": "data/external/calendar.csv",
+      "sha256": "cf4188ce2ef13faa58e29b1969a85603235897a1147216ac21823f2f5508f696",
+      "role": "calendar"
+    },
+    {
+      "path": "data/processed/panel_station_hour.parquet",
+      "sha256": "4282fb567588b0c8b3e1eaa79803418adaf7c25bd87d91e913be8f30f9feca70",
+      "role": "panel"
+    },
+    {
+      "path": "data/interim/v2/j-frozen/g5-alert-validation.csv",
+      "sha256": "ec39620b8b49e247bf87436eccf51121f78cd039109385ab21ecbba48e42884f",
+      "role": "alert_validation"
+    }
+  ],
+  "runs": [
+    {
+      "workflow": "G",
+      "model_id": "G0a",
+      "seed": 42,
+      "artifact_path": "data/interim/v2/j-frozen/G/data/interim/v2/formal/g0-validation-f3-3000/G0a_entries_h1.txt",
+      "artifact_sha256": "9bd94887cfd6fb26279d662f73a5169f6ff339e53897b1818523ef9d82f53628",
+      "config_path": "data/interim/v2/j-frozen/G/configs/v2/g_lightgbm.json",
+      "config_sha256": "d29121139a4d131cb45b5ce54d5e665b0e9ce3b42af0193c47219f311e7cd762",
+      "graph_hashes": {},
+      "max_budget": 3000,
+      "stop_reason": "per_task",
+      "tasks": [
+        {
+          "horizon": 1,
+          "direction": "entries",
+          "feature_columns": [
+            "station_id",
+            "entry_lag_origin",
+            "entry_lag_1",
+            "entry_lag_2",
+            "entry_lag_day",
+            "entry_roll_24",
+            "entry_lag_origin_s",
+            "log_scale",
+            "entry_lag_week",
+            "entry_roll_168",
+            "hour",
+            "daytype",
+            "hist_dt",
+            "hist_dt_s",
+            "entry_anom_origin_s"
+          ],
+          "best_iteration": 2998,
+          "stop_reason": "round_cap",
+          "path": "data/interim/v2/j-frozen/G/data/interim/v2/formal/g0-validation-f3-3000/G0a_entries_h1.txt",
+          "sha256": "9bd94887cfd6fb26279d662f73a5169f6ff339e53897b1818523ef9d82f53628",
+          "target": "scaled_direct",
+          "legacy_daytype": true
+        },
+        {
+          "horizon": 1,
+          "direction": "exits",
+          "feature_columns": [
+            "station_id",
+            "entry_lag_origin",
+            "entry_lag_1",
+            "entry_lag_2",
+            "entry_lag_day",
+            "entry_roll_24",
+            "entry_lag_origin_s",
+            "log_scale",
+            "entry_lag_week",
+            "entry_roll_168",
+            "hour",
+            "daytype",
+            "hist_dt",
+            "hist_dt_s",
+            "entry_anom_origin_s"
+          ],
+          "best_iteration": 2978,
+          "stop_reason": "round_cap",
+          "path": "data/interim/v2/j-frozen/G/data/interim/v2/formal/g0-validation-f3-3000/G0a_exits_h1.txt",
+          "sha256": "6e79cb3713f717e8a30c1b32b55a813b3c3e2cda550557321eb3894498dd05a3",
+          "target": "scaled_direct",
+          "legacy_daytype": true
+        },
+        {
+          "horizon": 2,
+          "direction": "entries",
+          "feature_columns": [
+            "station_id",
+            "entry_lag_origin",
+            "entry_lag_1",
+            "entry_lag_2",
+            "entry_lag_day",
+            "entry_roll_24",
+            "entry_lag_origin_s",
+            "log_scale",
+            "entry_lag_week",
+            "entry_roll_168",
+            "hour",
+            "daytype",
+            "hist_dt",
+            "hist_dt_s",
+            "entry_anom_origin_s"
+          ],
+          "best_iteration": 2994,
+          "stop_reason": "round_cap",
+          "path": "data/interim/v2/j-frozen/G/data/interim/v2/formal/g0-validation-f3-3000/G0a_entries_h2.txt",
+          "sha256": "8ab849291d4de416ab1f44dc43478bc3799cadc3fea844d73ff23397afde305e",
+          "target": "scaled_direct",
+          "legacy_daytype": true
+        },
+        {
+          "horizon": 2,
+          "direction": "exits",
+          "feature_columns": [
+            "station_id",
+            "entry_lag_origin",
+            "entry_lag_1",
+            "entry_lag_2",
+            "entry_lag_day",
+            "entry_roll_24",
+            "entry_lag_origin_s",
+            "log_scale",
+            "entry_lag_week",
+            "entry_roll_168",
+            "hour",
+            "daytype",
+            "hist_dt",
+            "hist_dt_s",
+            "entry_anom_origin_s"
+          ],
+          "best_iteration": 2940,
+          "stop_reason": "round_cap",
+          "path": "data/interim/v2/j-frozen/G/data/interim/v2/formal/g0-validation-f3-3000/G0a_exits_h2.txt",
+          "sha256": "b2a454eafd12ad222ab218264949832e4a516546684c51a7c1e4b124fe1be724",
+          "target": "scaled_direct",
+          "legacy_daytype": true
+        }
+      ]
+    },
+    {
+      "workflow": "G",
+      "model_id": "G0b",
+      "seed": 42,
+      "artifact_path": "data/interim/v2/j-frozen/G/data/interim/v2/formal/g0-validation-f3-3000/G0b_entries_h1.txt",
+      "artifact_sha256": "b83e0a43423a04d25b98865908471d5f5ec434ba960694fd4134d22c01c3d902",
+      "config_path": "data/interim/v2/j-frozen/G/configs/v2/g_lightgbm.json",
+      "config_sha256": "d29121139a4d131cb45b5ce54d5e665b0e9ce3b42af0193c47219f311e7cd762",
+      "graph_hashes": {},
+      "max_budget": 3000,
+      "stop_reason": "per_task",
+      "tasks": [
+        {
+          "horizon": 1,
+          "direction": "entries",
+          "feature_columns": [
+            "station_id",
+            "entry_lag_origin",
+            "entry_lag_1",
+            "entry_lag_2",
+            "entry_lag_day",
+            "entry_roll_24",
+            "entry_lag_origin_s",
+            "log_scale",
+            "entry_lag_week",
+            "entry_roll_168",
+            "hour",
+            "daytype",
+            "hist_dt",
+            "hist_dt_s",
+            "entry_anom_origin_s"
+          ],
+          "best_iteration": 3000,
+          "stop_reason": "round_cap",
+          "path": "data/interim/v2/j-frozen/G/data/interim/v2/formal/g0-validation-f3-3000/G0b_entries_h1.txt",
+          "sha256": "b83e0a43423a04d25b98865908471d5f5ec434ba960694fd4134d22c01c3d902",
+          "target": "scaled_direct",
+          "legacy_daytype": false
+        },
+        {
+          "horizon": 1,
+          "direction": "exits",
+          "feature_columns": [
+            "station_id",
+            "entry_lag_origin",
+            "entry_lag_1",
+            "entry_lag_2",
+            "entry_lag_day",
+            "entry_roll_24",
+            "entry_lag_origin_s",
+            "log_scale",
+            "entry_lag_week",
+            "entry_roll_168",
+            "hour",
+            "daytype",
+            "hist_dt",
+            "hist_dt_s",
+            "entry_anom_origin_s"
+          ],
+          "best_iteration": 3000,
+          "stop_reason": "round_cap",
+          "path": "data/interim/v2/j-frozen/G/data/interim/v2/formal/g0-validation-f3-3000/G0b_exits_h1.txt",
+          "sha256": "e6dcdb9b174216981565f99dfa45bc209359dc5c0fa1a8debfb2a7a2ae680ef5",
+          "target": "scaled_direct",
+          "legacy_daytype": false
+        },
+        {
+          "horizon": 2,
+          "direction": "entries",
+          "feature_columns": [
+            "station_id",
+            "entry_lag_origin",
+            "entry_lag_1",
+            "entry_lag_2",
+            "entry_lag_day",
+            "entry_roll_24",
+            "entry_lag_origin_s",
+            "log_scale",
+            "entry_lag_week",
+            "entry_roll_168",
+            "hour",
+            "daytype",
+            "hist_dt",
+            "hist_dt_s",
+            "entry_anom_origin_s"
+          ],
+          "best_iteration": 2994,
+          "stop_reason": "round_cap",
+          "path": "data/interim/v2/j-frozen/G/data/interim/v2/formal/g0-validation-f3-3000/G0b_entries_h2.txt",
+          "sha256": "871779632689cfc7bde77c2339a4c299c100d5c579fb6202f529fd88e9e9f006",
+          "target": "scaled_direct",
+          "legacy_daytype": false
+        },
+        {
+          "horizon": 2,
+          "direction": "exits",
+          "feature_columns": [
+            "station_id",
+            "entry_lag_origin",
+            "entry_lag_1",
+            "entry_lag_2",
+            "entry_lag_day",
+            "entry_roll_24",
+            "entry_lag_origin_s",
+            "log_scale",
+            "entry_lag_week",
+            "entry_roll_168",
+            "hour",
+            "daytype",
+            "hist_dt",
+            "hist_dt_s",
+            "entry_anom_origin_s"
+          ],
+          "best_iteration": 2517,
+          "stop_reason": "patience",
+          "path": "data/interim/v2/j-frozen/G/data/interim/v2/formal/g0-validation-f3-3000/G0b_exits_h2.txt",
+          "sha256": "62bf46452f503b79b470c5b8a16cea56b4fdb4ec5a671f87514a4979dc219de3",
+          "target": "scaled_direct",
+          "legacy_daytype": false
+        }
+      ]
+    },
+    {
+      "workflow": "G",
+      "model_id": "history-only",
+      "seed": 42,
+      "artifact_path": "data/interim/v2/j-frozen/G/data/interim/v2/formal/g0-validation-f3-3000/history-only_entries_h1.txt",
+      "artifact_sha256": "3d1cc64d22ba065aa10e268848c665020f0304ac120d36479ab96cfb544e3e64",
+      "config_path": "data/interim/v2/j-frozen/G/configs/v2/g_lightgbm.json",
+      "config_sha256": "d29121139a4d131cb45b5ce54d5e665b0e9ce3b42af0193c47219f311e7cd762",
+      "graph_hashes": {},
+      "max_budget": 3000,
+      "stop_reason": "per_task",
+      "tasks": [
+        {
+          "horizon": 1,
+          "direction": "entries",
+          "feature_columns": [
+            "station_id",
+            "entry_lag_origin",
+            "entry_lag_1",
+            "entry_lag_2",
+            "entry_lag_day",
+            "entry_roll_24",
+            "entry_lag_origin_s",
+            "log_scale"
+          ],
+          "best_iteration": 3000,
+          "stop_reason": "round_cap",
+          "path": "data/interim/v2/j-frozen/G/data/interim/v2/formal/g0-validation-f3-3000/history-only_entries_h1.txt",
+          "sha256": "3d1cc64d22ba065aa10e268848c665020f0304ac120d36479ab96cfb544e3e64",
+          "target": "scaled_direct",
+          "legacy_daytype": false
+        },
+        {
+          "horizon": 1,
+          "direction": "exits",
+          "feature_columns": [
+            "station_id",
+            "entry_lag_origin",
+            "entry_lag_1",
+            "entry_lag_2",
+            "entry_lag_day",
+            "entry_roll_24",
+            "entry_lag_origin_s",
+            "log_scale"
+          ],
+          "best_iteration": 3000,
+          "stop_reason": "round_cap",
+          "path": "data/interim/v2/j-frozen/G/data/interim/v2/formal/g0-validation-f3-3000/history-only_exits_h1.txt",
+          "sha256": "99bb6c48c5b2179b3df929d358f4a476c7dbe6ba8837d838c1e110b08c30df08",
+          "target": "scaled_direct",
+          "legacy_daytype": false
+        },
+        {
+          "horizon": 2,
+          "direction": "entries",
+          "feature_columns": [
+            "station_id",
+            "entry_lag_origin",
+            "entry_lag_1",
+            "entry_lag_2",
+            "entry_lag_day",
+            "entry_roll_24",
+            "entry_lag_origin_s",
+            "log_scale"
+          ],
+          "best_iteration": 2994,
+          "stop_reason": "round_cap",
+          "path": "data/interim/v2/j-frozen/G/data/interim/v2/formal/g0-validation-f3-3000/history-only_entries_h2.txt",
+          "sha256": "acc68c305a68b19a97ff06bde13f13c2ddb7003db69ba8b7637e86bbc50624da",
+          "target": "scaled_direct",
+          "legacy_daytype": false
+        },
+        {
+          "horizon": 2,
+          "direction": "exits",
+          "feature_columns": [
+            "station_id",
+            "entry_lag_origin",
+            "entry_lag_1",
+            "entry_lag_2",
+            "entry_lag_day",
+            "entry_roll_24",
+            "entry_lag_origin_s",
+            "log_scale"
+          ],
+          "best_iteration": 2995,
+          "stop_reason": "round_cap",
+          "path": "data/interim/v2/j-frozen/G/data/interim/v2/formal/g0-validation-f3-3000/history-only_exits_h2.txt",
+          "sha256": "ad3ec38c225273f6ee7e5bd9416088c13c1b6acaf214bcc97bc7c56f14e10a5d",
+          "target": "scaled_direct",
+          "legacy_daytype": false
+        }
+      ]
+    },
+    {
+      "workflow": "G",
+      "model_id": "G1",
+      "seed": 42,
+      "artifact_path": "data/interim/v2/j-frozen/G/data/interim/v2/formal/g-ablation-validation-f3/G1_entries_h1.txt",
+      "artifact_sha256": "b8a9099f4712a9d4ba8241cca72850c399134e980c374f273f23706dfd52e59e",
+      "config_path": "data/interim/v2/j-frozen/G/configs/v2/g_ablation.json",
+      "config_sha256": "d3bd25ceaa8cc50aabdd554556731dc8755709fc0a0261b3b33e8a6058d5bf12",
+      "graph_hashes": {
+        "data/interim/v2/j-frozen/G/data/interim/v2/formal/g-ablation-validation-f3/spatial_fit.npz": "840f0c690cbb64fbdef72ffc321552d7a71e72e2c3c877047b7e0d3f853c21ee"
+      },
+      "max_budget": 3000,
+      "stop_reason": "per_task",
+      "tasks": [
+        {
+          "horizon": 1,
+          "direction": "entries",
+          "feature_columns": [
+            "station_id",
+            "entry_lag_origin",
+            "entry_lag_1",
+            "entry_lag_2",
+            "entry_lag_day",
+            "entry_roll_24",
+            "entry_lag_origin_s",
+            "log_scale",
+            "entry_lag_week",
+            "entry_roll_168",
+            "hour",
+            "daytype",
+            "hist_dt",
+            "hist_dt_s",
+            "entry_anom_origin_s",
+            "sp_neighbor_entries_t",
+            "sp_line_entries_t",
+            "sp_network_entries_t"
+          ],
+          "best_iteration": 3000,
+          "stop_reason": "round_cap",
+          "path": "data/interim/v2/j-frozen/G/data/interim/v2/formal/g-ablation-validation-f3/G1_entries_h1.txt",
+          "sha256": "b8a9099f4712a9d4ba8241cca72850c399134e980c374f273f23706dfd52e59e",
+          "target": "scaled_direct",
+          "legacy_daytype": false
+        },
+        {
+          "horizon": 1,
+          "direction": "exits",
+          "feature_columns": [
+            "station_id",
+            "entry_lag_origin",
+            "entry_lag_1",
+            "entry_lag_2",
+            "entry_lag_day",
+            "entry_roll_24",
+            "entry_lag_origin_s",
+            "log_scale",
+            "entry_lag_week",
+            "entry_roll_168",
+            "hour",
+            "daytype",
+            "hist_dt",
+            "hist_dt_s",
+            "entry_anom_origin_s",
+            "sp_neighbor_entries_t",
+            "sp_line_entries_t",
+            "sp_network_entries_t"
+          ],
+          "best_iteration": 2995,
+          "stop_reason": "round_cap",
+          "path": "data/interim/v2/j-frozen/G/data/interim/v2/formal/g-ablation-validation-f3/G1_exits_h1.txt",
+          "sha256": "4ccfc23fc58e9768b47ce04438e7c30821e2abdcdda8db55517c67807139fa25",
+          "target": "scaled_direct",
+          "legacy_daytype": false
+        },
+        {
+          "horizon": 2,
+          "direction": "entries",
+          "feature_columns": [
+            "station_id",
+            "entry_lag_origin",
+            "entry_lag_1",
+            "entry_lag_2",
+            "entry_lag_day",
+            "entry_roll_24",
+            "entry_lag_origin_s",
+            "log_scale",
+            "entry_lag_week",
+            "entry_roll_168",
+            "hour",
+            "daytype",
+            "hist_dt",
+            "hist_dt_s",
+            "entry_anom_origin_s",
+            "sp_neighbor_entries_t",
+            "sp_line_entries_t",
+            "sp_network_entries_t"
+          ],
+          "best_iteration": 3000,
+          "stop_reason": "round_cap",
+          "path": "data/interim/v2/j-frozen/G/data/interim/v2/formal/g-ablation-validation-f3/G1_entries_h2.txt",
+          "sha256": "c6e611f99068584ff8b70c33f3198e4870664762260d216d341f8ec179794216",
+          "target": "scaled_direct",
+          "legacy_daytype": false
+        },
+        {
+          "horizon": 2,
+          "direction": "exits",
+          "feature_columns": [
+            "station_id",
+            "entry_lag_origin",
+            "entry_lag_1",
+            "entry_lag_2",
+            "entry_lag_day",
+            "entry_roll_24",
+            "entry_lag_origin_s",
+            "log_scale",
+            "entry_lag_week",
+            "entry_roll_168",
+            "hour",
+            "daytype",
+            "hist_dt",
+            "hist_dt_s",
+            "entry_anom_origin_s",
+            "sp_neighbor_entries_t",
+            "sp_line_entries_t",
+            "sp_network_entries_t"
+          ],
+          "best_iteration": 2999,
+          "stop_reason": "round_cap",
+          "path": "data/interim/v2/j-frozen/G/data/interim/v2/formal/g-ablation-validation-f3/G1_exits_h2.txt",
+          "sha256": "35ec1dafc624795cf4fcacda1587811648a020d1fd373dcb5ecf157335f36dbf",
+          "target": "scaled_direct",
+          "legacy_daytype": false
+        }
+      ]
+    },
+    {
+      "workflow": "G",
+      "model_id": "G2",
+      "seed": 42,
+      "artifact_path": "data/interim/v2/j-frozen/G/data/interim/v2/formal/g-ablation-validation-f3/G2_entries_h1.txt",
+      "artifact_sha256": "c13df37cb2a33ac94bb587471637f260209260e14b13e4ee2420accc853cf5ae",
+      "config_path": "data/interim/v2/j-frozen/G/configs/v2/g_ablation.json",
+      "config_sha256": "d3bd25ceaa8cc50aabdd554556731dc8755709fc0a0261b3b33e8a6058d5bf12",
+      "graph_hashes": {
+        "data/interim/v2/j-frozen/G/data/interim/v2/formal/g-ablation-validation-f3/spatial_fit.npz": "840f0c690cbb64fbdef72ffc321552d7a71e72e2c3c877047b7e0d3f853c21ee"
+      },
+      "max_budget": 3000,
+      "stop_reason": "per_task",
+      "tasks": [
+        {
+          "horizon": 1,
+          "direction": "entries",
+          "feature_columns": [
+            "station_id",
+            "entry_lag_origin",
+            "entry_lag_1",
+            "entry_lag_2",
+            "entry_lag_day",
+            "entry_roll_24",
+            "entry_lag_origin_s",
+            "log_scale",
+            "entry_lag_week",
+            "entry_roll_168",
+            "hour",
+            "daytype",
+            "hist_dt",
+            "hist_dt_s",
+            "entry_anom_origin_s",
+            "sp_od_expected_t",
+            "sp_od_expected_target",
+            "sp_od_expected_t_rel",
+            "sp_od_expected_target_rel"
+          ],
+          "best_iteration": 2999,
+          "stop_reason": "round_cap",
+          "path": "data/interim/v2/j-frozen/G/data/interim/v2/formal/g-ablation-validation-f3/G2_entries_h1.txt",
+          "sha256": "c13df37cb2a33ac94bb587471637f260209260e14b13e4ee2420accc853cf5ae",
+          "target": "scaled_direct",
+          "legacy_daytype": false
+        },
+        {
+          "horizon": 1,
+          "direction": "exits",
+          "feature_columns": [
+            "station_id",
+            "entry_lag_origin",
+            "entry_lag_1",
+            "entry_lag_2",
+            "entry_lag_day",
+            "entry_roll_24",
+            "entry_lag_origin_s",
+            "log_scale",
+            "entry_lag_week",
+            "entry_roll_168",
+            "hour",
+            "daytype",
+            "hist_dt",
+            "hist_dt_s",
+            "entry_anom_origin_s",
+            "sp_od_expected_t",
+            "sp_od_expected_target",
+            "sp_od_expected_t_rel",
+            "sp_od_expected_target_rel"
+          ],
+          "best_iteration": 2982,
+          "stop_reason": "round_cap",
+          "path": "data/interim/v2/j-frozen/G/data/interim/v2/formal/g-ablation-validation-f3/G2_exits_h1.txt",
+          "sha256": "c675f6351e93b9e7dfbe033c603ec5da870da1c70d7cd5aa23f8acfeaa2b2c4b",
+          "target": "scaled_direct",
+          "legacy_daytype": false
+        },
+        {
+          "horizon": 2,
+          "direction": "entries",
+          "feature_columns": [
+            "station_id",
+            "entry_lag_origin",
+            "entry_lag_1",
+            "entry_lag_2",
+            "entry_lag_day",
+            "entry_roll_24",
+            "entry_lag_origin_s",
+            "log_scale",
+            "entry_lag_week",
+            "entry_roll_168",
+            "hour",
+            "daytype",
+            "hist_dt",
+            "hist_dt_s",
+            "entry_anom_origin_s",
+            "sp_od_expected_t",
+            "sp_od_expected_target",
+            "sp_od_expected_t_rel",
+            "sp_od_expected_target_rel"
+          ],
+          "best_iteration": 2986,
+          "stop_reason": "round_cap",
+          "path": "data/interim/v2/j-frozen/G/data/interim/v2/formal/g-ablation-validation-f3/G2_entries_h2.txt",
+          "sha256": "9688af8dc211351b4741c3dbce71e1b9065d8f01aca69397e0af025c66def590",
+          "target": "scaled_direct",
+          "legacy_daytype": false
+        },
+        {
+          "horizon": 2,
+          "direction": "exits",
+          "feature_columns": [
+            "station_id",
+            "entry_lag_origin",
+            "entry_lag_1",
+            "entry_lag_2",
+            "entry_lag_day",
+            "entry_roll_24",
+            "entry_lag_origin_s",
+            "log_scale",
+            "entry_lag_week",
+            "entry_roll_168",
+            "hour",
+            "daytype",
+            "hist_dt",
+            "hist_dt_s",
+            "entry_anom_origin_s",
+            "sp_od_expected_t",
+            "sp_od_expected_target",
+            "sp_od_expected_t_rel",
+            "sp_od_expected_target_rel"
+          ],
+          "best_iteration": 2999,
+          "stop_reason": "round_cap",
+          "path": "data/interim/v2/j-frozen/G/data/interim/v2/formal/g-ablation-validation-f3/G2_exits_h2.txt",
+          "sha256": "b015d8ce92441f7ac9f878fb1ba18118110b4d05f1e9ada29cfb5387ae576218",
+          "target": "scaled_direct",
+          "legacy_daytype": false
+        }
+      ]
+    },
+    {
+      "workflow": "G",
+      "model_id": "G3",
+      "seed": 42,
+      "artifact_path": "data/interim/v2/j-frozen/G/data/interim/v2/formal/g-ablation-validation-f3/G3_entries_h1.txt",
+      "artifact_sha256": "9bd1e92595ee581bcfecb7ff95176087b2818bfe6af41803dee292781765fe83",
+      "config_path": "data/interim/v2/j-frozen/G/configs/v2/g_ablation.json",
+      "config_sha256": "d3bd25ceaa8cc50aabdd554556731dc8755709fc0a0261b3b33e8a6058d5bf12",
+      "graph_hashes": {
+        "data/interim/v2/j-frozen/G/data/interim/v2/formal/g-ablation-validation-f3/spatial_fit.npz": "840f0c690cbb64fbdef72ffc321552d7a71e72e2c3c877047b7e0d3f853c21ee"
+      },
+      "max_budget": 3000,
+      "stop_reason": "per_task",
+      "tasks": [
+        {
+          "horizon": 1,
+          "direction": "entries",
+          "feature_columns": [
+            "station_id",
+            "entry_lag_origin",
+            "entry_lag_1",
+            "entry_lag_2",
+            "entry_lag_day",
+            "entry_roll_24",
+            "entry_lag_origin_s",
+            "log_scale",
+            "entry_lag_week",
+            "entry_roll_168",
+            "hour",
+            "daytype",
+            "hist_dt",
+            "hist_dt_s",
+            "entry_anom_origin_s",
+            "sp_neighbor_entries_t",
+            "sp_line_entries_t",
+            "sp_network_entries_t",
+            "sp_od_expected_t",
+            "sp_od_expected_target",
+            "sp_od_expected_t_rel",
+            "sp_od_expected_target_rel"
+          ],
+          "best_iteration": 2999,
+          "stop_reason": "round_cap",
+          "path": "data/interim/v2/j-frozen/G/data/interim/v2/formal/g-ablation-validation-f3/G3_entries_h1.txt",
+          "sha256": "9bd1e92595ee581bcfecb7ff95176087b2818bfe6af41803dee292781765fe83",
+          "target": "scaled_direct",
+          "legacy_daytype": false
+        },
+        {
+          "horizon": 1,
+          "direction": "exits",
+          "feature_columns": [
+            "station_id",
+            "entry_lag_origin",
+            "entry_lag_1",
+            "entry_lag_2",
+            "entry_lag_day",
+            "entry_roll_24",
+            "entry_lag_origin_s",
+            "log_scale",
+            "entry_lag_week",
+            "entry_roll_168",
+            "hour",
+            "daytype",
+            "hist_dt",
+            "hist_dt_s",
+            "entry_anom_origin_s",
+            "sp_neighbor_entries_t",
+            "sp_line_entries_t",
+            "sp_network_entries_t",
+            "sp_od_expected_t",
+            "sp_od_expected_target",
+            "sp_od_expected_t_rel",
+            "sp_od_expected_target_rel"
+          ],
+          "best_iteration": 2999,
+          "stop_reason": "round_cap",
+          "path": "data/interim/v2/j-frozen/G/data/interim/v2/formal/g-ablation-validation-f3/G3_exits_h1.txt",
+          "sha256": "b7ccea768b211338b63e1f7ae2dce9f74ddf9a9ccad9b6919f79874aedf8e732",
+          "target": "scaled_direct",
+          "legacy_daytype": false
+        },
+        {
+          "horizon": 2,
+          "direction": "entries",
+          "feature_columns": [
+            "station_id",
+            "entry_lag_origin",
+            "entry_lag_1",
+            "entry_lag_2",
+            "entry_lag_day",
+            "entry_roll_24",
+            "entry_lag_origin_s",
+            "log_scale",
+            "entry_lag_week",
+            "entry_roll_168",
+            "hour",
+            "daytype",
+            "hist_dt",
+            "hist_dt_s",
+            "entry_anom_origin_s",
+            "sp_neighbor_entries_t",
+            "sp_line_entries_t",
+            "sp_network_entries_t",
+            "sp_od_expected_t",
+            "sp_od_expected_target",
+            "sp_od_expected_t_rel",
+            "sp_od_expected_target_rel"
+          ],
+          "best_iteration": 3000,
+          "stop_reason": "round_cap",
+          "path": "data/interim/v2/j-frozen/G/data/interim/v2/formal/g-ablation-validation-f3/G3_entries_h2.txt",
+          "sha256": "9e8b6938c927b3b0c3f9da645facf0d8acf1b6ff5984c1b652bf784c0226ed35",
+          "target": "scaled_direct",
+          "legacy_daytype": false
+        },
+        {
+          "horizon": 2,
+          "direction": "exits",
+          "feature_columns": [
+            "station_id",
+            "entry_lag_origin",
+            "entry_lag_1",
+            "entry_lag_2",
+            "entry_lag_day",
+            "entry_roll_24",
+            "entry_lag_origin_s",
+            "log_scale",
+            "entry_lag_week",
+            "entry_roll_168",
+            "hour",
+            "daytype",
+            "hist_dt",
+            "hist_dt_s",
+            "entry_anom_origin_s",
+            "sp_neighbor_entries_t",
+            "sp_line_entries_t",
+            "sp_network_entries_t",
+            "sp_od_expected_t",
+            "sp_od_expected_target",
+            "sp_od_expected_t_rel",
+            "sp_od_expected_target_rel"
+          ],
+          "best_iteration": 2997,
+          "stop_reason": "round_cap",
+          "path": "data/interim/v2/j-frozen/G/data/interim/v2/formal/g-ablation-validation-f3/G3_exits_h2.txt",
+          "sha256": "78acc5e179a60b8bcef4606bd24748e5289d8073a01ef7d6320a52498d383a50",
+          "target": "scaled_direct",
+          "legacy_daytype": false
+        }
+      ]
+    },
+    {
+      "workflow": "G",
+      "model_id": "G4_8_id",
+      "seed": 42,
+      "artifact_path": "data/interim/v2/j-frozen/G/data/interim/v2/formal/g-ablation-validation-f3/G4_8_id_entries_h1.txt",
+      "artifact_sha256": "e391d8b63b24a0b33008c1adf90ff351db1423b5d3baaa8f3436954a1bcea5fe",
+      "config_path": "data/interim/v2/j-frozen/G/configs/v2/g_ablation.json",
+      "config_sha256": "d3bd25ceaa8cc50aabdd554556731dc8755709fc0a0261b3b33e8a6058d5bf12",
+      "graph_hashes": {
+        "data/interim/v2/j-frozen/G/data/interim/v2/formal/g-ablation-validation-f3/spatial_fit.npz": "840f0c690cbb64fbdef72ffc321552d7a71e72e2c3c877047b7e0d3f853c21ee"
+      },
+      "max_budget": 3000,
+      "stop_reason": "per_task",
+      "tasks": [
+        {
+          "horizon": 1,
+          "direction": "entries",
+          "feature_columns": [
+            "station_id",
+            "entry_lag_origin",
+            "entry_lag_1",
+            "entry_lag_2",
+            "entry_lag_day",
+            "entry_roll_24",
+            "entry_lag_origin_s",
+            "log_scale",
+            "entry_lag_week",
+            "entry_roll_168",
+            "hour",
+            "daytype",
+            "hist_dt",
+            "hist_dt_s",
+            "entry_anom_origin_s",
+            "svd_out_01",
+            "svd_out_02",
+            "svd_out_03",
+            "svd_out_04",
+            "svd_in_01",
+            "svd_in_02",
+            "svd_in_03",
+            "svd_in_04"
+          ],
+          "best_iteration": 2979,
+          "stop_reason": "round_cap",
+          "path": "data/interim/v2/j-frozen/G/data/interim/v2/formal/g-ablation-validation-f3/G4_8_id_entries_h1.txt",
+          "sha256": "e391d8b63b24a0b33008c1adf90ff351db1423b5d3baaa8f3436954a1bcea5fe",
+          "target": "scaled_direct",
+          "legacy_daytype": false
+        },
+        {
+          "horizon": 1,
+          "direction": "exits",
+          "feature_columns": [
+            "station_id",
+            "entry_lag_origin",
+            "entry_lag_1",
+            "entry_lag_2",
+            "entry_lag_day",
+            "entry_roll_24",
+            "entry_lag_origin_s",
+            "log_scale",
+            "entry_lag_week",
+            "entry_roll_168",
+            "hour",
+            "daytype",
+            "hist_dt",
+            "hist_dt_s",
+            "entry_anom_origin_s",
+            "svd_out_01",
+            "svd_out_02",
+            "svd_out_03",
+            "svd_out_04",
+            "svd_in_01",
+            "svd_in_02",
+            "svd_in_03",
+            "svd_in_04"
+          ],
+          "best_iteration": 2993,
+          "stop_reason": "round_cap",
+          "path": "data/interim/v2/j-frozen/G/data/interim/v2/formal/g-ablation-validation-f3/G4_8_id_exits_h1.txt",
+          "sha256": "1635d52b2bbdd1e86a8863033ccb18e964e4d05c3cf4e27819c7384c9e52ede8",
+          "target": "scaled_direct",
+          "legacy_daytype": false
+        },
+        {
+          "horizon": 2,
+          "direction": "entries",
+          "feature_columns": [
+            "station_id",
+            "entry_lag_origin",
+            "entry_lag_1",
+            "entry_lag_2",
+            "entry_lag_day",
+            "entry_roll_24",
+            "entry_lag_origin_s",
+            "log_scale",
+            "entry_lag_week",
+            "entry_roll_168",
+            "hour",
+            "daytype",
+            "hist_dt",
+            "hist_dt_s",
+            "entry_anom_origin_s",
+            "svd_out_01",
+            "svd_out_02",
+            "svd_out_03",
+            "svd_out_04",
+            "svd_in_01",
+            "svd_in_02",
+            "svd_in_03",
+            "svd_in_04"
+          ],
+          "best_iteration": 2985,
+          "stop_reason": "round_cap",
+          "path": "data/interim/v2/j-frozen/G/data/interim/v2/formal/g-ablation-validation-f3/G4_8_id_entries_h2.txt",
+          "sha256": "7d785af82295488e810fd61505bf1a3443c66c2caeeb86ccb6b1ac2c0ffae133",
+          "target": "scaled_direct",
+          "legacy_daytype": false
+        },
+        {
+          "horizon": 2,
+          "direction": "exits",
+          "feature_columns": [
+            "station_id",
+            "entry_lag_origin",
+            "entry_lag_1",
+            "entry_lag_2",
+            "entry_lag_day",
+            "entry_roll_24",
+            "entry_lag_origin_s",
+            "log_scale",
+            "entry_lag_week",
+            "entry_roll_168",
+            "hour",
+            "daytype",
+            "hist_dt",
+            "hist_dt_s",
+            "entry_anom_origin_s",
+            "svd_out_01",
+            "svd_out_02",
+            "svd_out_03",
+            "svd_out_04",
+            "svd_in_01",
+            "svd_in_02",
+            "svd_in_03",
+            "svd_in_04"
+          ],
+          "best_iteration": 2920,
+          "stop_reason": "round_cap",
+          "path": "data/interim/v2/j-frozen/G/data/interim/v2/formal/g-ablation-validation-f3/G4_8_id_exits_h2.txt",
+          "sha256": "559ad0650e09299d65dc9c8a07e15186af8f5a24b2e8d71dbfb51d3a6010b6fa",
+          "target": "scaled_direct",
+          "legacy_daytype": false
+        }
+      ]
+    },
+    {
+      "workflow": "G",
+      "model_id": "G4_8_noid",
+      "seed": 42,
+      "artifact_path": "data/interim/v2/j-frozen/G/data/interim/v2/formal/g-ablation-validation-f3/G4_8_noid_entries_h1.txt",
+      "artifact_sha256": "25677cbc389c39c8091c61cbe13faef981eb00d454857dd621f7d5437b6bea41",
+      "config_path": "data/interim/v2/j-frozen/G/configs/v2/g_ablation.json",
+      "config_sha256": "d3bd25ceaa8cc50aabdd554556731dc8755709fc0a0261b3b33e8a6058d5bf12",
+      "graph_hashes": {
+        "data/interim/v2/j-frozen/G/data/interim/v2/formal/g-ablation-validation-f3/spatial_fit.npz": "840f0c690cbb64fbdef72ffc321552d7a71e72e2c3c877047b7e0d3f853c21ee"
+      },
+      "max_budget": 3000,
+      "stop_reason": "per_task",
+      "tasks": [
+        {
+          "horizon": 1,
+          "direction": "entries",
+          "feature_columns": [
+            "entry_lag_origin",
+            "entry_lag_1",
+            "entry_lag_2",
+            "entry_lag_day",
+            "entry_roll_24",
+            "entry_lag_origin_s",
+            "log_scale",
+            "entry_lag_week",
+            "entry_roll_168",
+            "hour",
+            "daytype",
+            "hist_dt",
+            "hist_dt_s",
+            "entry_anom_origin_s",
+            "svd_out_01",
+            "svd_out_02",
+            "svd_out_03",
+            "svd_out_04",
+            "svd_in_01",
+            "svd_in_02",
+            "svd_in_03",
+            "svd_in_04"
+          ],
+          "best_iteration": 3000,
+          "stop_reason": "round_cap",
+          "path": "data/interim/v2/j-frozen/G/data/interim/v2/formal/g-ablation-validation-f3/G4_8_noid_entries_h1.txt",
+          "sha256": "25677cbc389c39c8091c61cbe13faef981eb00d454857dd621f7d5437b6bea41",
+          "target": "scaled_direct",
+          "legacy_daytype": false
+        },
+        {
+          "horizon": 1,
+          "direction": "exits",
+          "feature_columns": [
+            "entry_lag_origin",
+            "entry_lag_1",
+            "entry_lag_2",
+            "entry_lag_day",
+            "entry_roll_24",
+            "entry_lag_origin_s",
+            "log_scale",
+            "entry_lag_week",
+            "entry_roll_168",
+            "hour",
+            "daytype",
+            "hist_dt",
+            "hist_dt_s",
+            "entry_anom_origin_s",
+            "svd_out_01",
+            "svd_out_02",
+            "svd_out_03",
+            "svd_out_04",
+            "svd_in_01",
+            "svd_in_02",
+            "svd_in_03",
+            "svd_in_04"
+          ],
+          "best_iteration": 3000,
+          "stop_reason": "round_cap",
+          "path": "data/interim/v2/j-frozen/G/data/interim/v2/formal/g-ablation-validation-f3/G4_8_noid_exits_h1.txt",
+          "sha256": "3a79e25710a159d5ecdb6add69ddb844c1e00cdb647cde9e9d9ac2feb83737ea",
+          "target": "scaled_direct",
+          "legacy_daytype": false
+        },
+        {
+          "horizon": 2,
+          "direction": "entries",
+          "feature_columns": [
+            "entry_lag_origin",
+            "entry_lag_1",
+            "entry_lag_2",
+            "entry_lag_day",
+            "entry_roll_24",
+            "entry_lag_origin_s",
+            "log_scale",
+            "entry_lag_week",
+            "entry_roll_168",
+            "hour",
+            "daytype",
+            "hist_dt",
+            "hist_dt_s",
+            "entry_anom_origin_s",
+            "svd_out_01",
+            "svd_out_02",
+            "svd_out_03",
+            "svd_out_04",
+            "svd_in_01",
+            "svd_in_02",
+            "svd_in_03",
+            "svd_in_04"
+          ],
+          "best_iteration": 2957,
+          "stop_reason": "round_cap",
+          "path": "data/interim/v2/j-frozen/G/data/interim/v2/formal/g-ablation-validation-f3/G4_8_noid_entries_h2.txt",
+          "sha256": "23f72b62768d87dc0438766e95b9da3825b68ae0b578e11ad05af8653b28bb59",
+          "target": "scaled_direct",
+          "legacy_daytype": false
+        },
+        {
+          "horizon": 2,
+          "direction": "exits",
+          "feature_columns": [
+            "entry_lag_origin",
+            "entry_lag_1",
+            "entry_lag_2",
+            "entry_lag_day",
+            "entry_roll_24",
+            "entry_lag_origin_s",
+            "log_scale",
+            "entry_lag_week",
+            "entry_roll_168",
+            "hour",
+            "daytype",
+            "hist_dt",
+            "hist_dt_s",
+            "entry_anom_origin_s",
+            "svd_out_01",
+            "svd_out_02",
+            "svd_out_03",
+            "svd_out_04",
+            "svd_in_01",
+            "svd_in_02",
+            "svd_in_03",
+            "svd_in_04"
+          ],
+          "best_iteration": 2999,
+          "stop_reason": "round_cap",
+          "path": "data/interim/v2/j-frozen/G/data/interim/v2/formal/g-ablation-validation-f3/G4_8_noid_exits_h2.txt",
+          "sha256": "71ce229ea4c845c7dc82d471f5bde1e3de433d2afb412a6f961e6c872bbc5134",
+          "target": "scaled_direct",
+          "legacy_daytype": false
+        }
+      ]
+    },
+    {
+      "workflow": "G",
+      "model_id": "G4_16_id",
+      "seed": 42,
+      "artifact_path": "data/interim/v2/j-frozen/G/data/interim/v2/formal/g-ablation-validation-f3/G4_16_id_entries_h1.txt",
+      "artifact_sha256": "4994b52eb05153d545c99d0a6579ecfd965001c61c29acb6a01edc376f6de01a",
+      "config_path": "data/interim/v2/j-frozen/G/configs/v2/g_ablation.json",
+      "config_sha256": "d3bd25ceaa8cc50aabdd554556731dc8755709fc0a0261b3b33e8a6058d5bf12",
+      "graph_hashes": {
+        "data/interim/v2/j-frozen/G/data/interim/v2/formal/g-ablation-validation-f3/spatial_fit.npz": "840f0c690cbb64fbdef72ffc321552d7a71e72e2c3c877047b7e0d3f853c21ee"
+      },
+      "max_budget": 3000,
+      "stop_reason": "per_task",
+      "tasks": [
+        {
+          "horizon": 1,
+          "direction": "entries",
+          "feature_columns": [
+            "station_id",
+            "entry_lag_origin",
+            "entry_lag_1",
+            "entry_lag_2",
+            "entry_lag_day",
+            "entry_roll_24",
+            "entry_lag_origin_s",
+            "log_scale",
+            "entry_lag_week",
+            "entry_roll_168",
+            "hour",
+            "daytype",
+            "hist_dt",
+            "hist_dt_s",
+            "entry_anom_origin_s",
+            "svd_out_01",
+            "svd_out_02",
+            "svd_out_03",
+            "svd_out_04",
+            "svd_out_05",
+            "svd_out_06",
+            "svd_out_07",
+            "svd_out_08",
+            "svd_in_01",
+            "svd_in_02",
+            "svd_in_03",
+            "svd_in_04",
+            "svd_in_05",
+            "svd_in_06",
+            "svd_in_07",
+            "svd_in_08"
+          ],
+          "best_iteration": 2954,
+          "stop_reason": "round_cap",
+          "path": "data/interim/v2/j-frozen/G/data/interim/v2/formal/g-ablation-validation-f3/G4_16_id_entries_h1.txt",
+          "sha256": "4994b52eb05153d545c99d0a6579ecfd965001c61c29acb6a01edc376f6de01a",
+          "target": "scaled_direct",
+          "legacy_daytype": false
+        },
+        {
+          "horizon": 1,
+          "direction": "exits",
+          "feature_columns": [
+            "station_id",
+            "entry_lag_origin",
+            "entry_lag_1",
+            "entry_lag_2",
+            "entry_lag_day",
+            "entry_roll_24",
+            "entry_lag_origin_s",
+            "log_scale",
+            "entry_lag_week",
+            "entry_roll_168",
+            "hour",
+            "daytype",
+            "hist_dt",
+            "hist_dt_s",
+            "entry_anom_origin_s",
+            "svd_out_01",
+            "svd_out_02",
+            "svd_out_03",
+            "svd_out_04",
+            "svd_out_05",
+            "svd_out_06",
+            "svd_out_07",
+            "svd_out_08",
+            "svd_in_01",
+            "svd_in_02",
+            "svd_in_03",
+            "svd_in_04",
+            "svd_in_05",
+            "svd_in_06",
+            "svd_in_07",
+            "svd_in_08"
+          ],
+          "best_iteration": 2994,
+          "stop_reason": "round_cap",
+          "path": "data/interim/v2/j-frozen/G/data/interim/v2/formal/g-ablation-validation-f3/G4_16_id_exits_h1.txt",
+          "sha256": "cf70286356f9628bfd5ee9bfe7e90303b5df79eb7066f6457d0d532b5d0dc4c8",
+          "target": "scaled_direct",
+          "legacy_daytype": false
+        },
+        {
+          "horizon": 2,
+          "direction": "entries",
+          "feature_columns": [
+            "station_id",
+            "entry_lag_origin",
+            "entry_lag_1",
+            "entry_lag_2",
+            "entry_lag_day",
+            "entry_roll_24",
+            "entry_lag_origin_s",
+            "log_scale",
+            "entry_lag_week",
+            "entry_roll_168",
+            "hour",
+            "daytype",
+            "hist_dt",
+            "hist_dt_s",
+            "entry_anom_origin_s",
+            "svd_out_01",
+            "svd_out_02",
+            "svd_out_03",
+            "svd_out_04",
+            "svd_out_05",
+            "svd_out_06",
+            "svd_out_07",
+            "svd_out_08",
+            "svd_in_01",
+            "svd_in_02",
+            "svd_in_03",
+            "svd_in_04",
+            "svd_in_05",
+            "svd_in_06",
+            "svd_in_07",
+            "svd_in_08"
+          ],
+          "best_iteration": 3000,
+          "stop_reason": "round_cap",
+          "path": "data/interim/v2/j-frozen/G/data/interim/v2/formal/g-ablation-validation-f3/G4_16_id_entries_h2.txt",
+          "sha256": "26eea01e3bd6d4094754ba2e106e7f588d04e5a9d2e4df5602566880b9b770e2",
+          "target": "scaled_direct",
+          "legacy_daytype": false
+        },
+        {
+          "horizon": 2,
+          "direction": "exits",
+          "feature_columns": [
+            "station_id",
+            "entry_lag_origin",
+            "entry_lag_1",
+            "entry_lag_2",
+            "entry_lag_day",
+            "entry_roll_24",
+            "entry_lag_origin_s",
+            "log_scale",
+            "entry_lag_week",
+            "entry_roll_168",
+            "hour",
+            "daytype",
+            "hist_dt",
+            "hist_dt_s",
+            "entry_anom_origin_s",
+            "svd_out_01",
+            "svd_out_02",
+            "svd_out_03",
+            "svd_out_04",
+            "svd_out_05",
+            "svd_out_06",
+            "svd_out_07",
+            "svd_out_08",
+            "svd_in_01",
+            "svd_in_02",
+            "svd_in_03",
+            "svd_in_04",
+            "svd_in_05",
+            "svd_in_06",
+            "svd_in_07",
+            "svd_in_08"
+          ],
+          "best_iteration": 2629,
+          "stop_reason": "patience",
+          "path": "data/interim/v2/j-frozen/G/data/interim/v2/formal/g-ablation-validation-f3/G4_16_id_exits_h2.txt",
+          "sha256": "a0fedc1ebdd99f84dbfbef4658845943fdb9ff9352eecce07afecbc431306804",
+          "target": "scaled_direct",
+          "legacy_daytype": false
+        }
+      ]
+    },
+    {
+      "workflow": "G",
+      "model_id": "G4_16_noid",
+      "seed": 42,
+      "artifact_path": "data/interim/v2/j-frozen/G/data/interim/v2/formal/g-ablation-validation-f3/G4_16_noid_entries_h1.txt",
+      "artifact_sha256": "4a1962033ec19023bed151516f0a0cf1678a6176a2349dd5d8ed98d548295dcb",
+      "config_path": "data/interim/v2/j-frozen/G/configs/v2/g_ablation.json",
+      "config_sha256": "d3bd25ceaa8cc50aabdd554556731dc8755709fc0a0261b3b33e8a6058d5bf12",
+      "graph_hashes": {
+        "data/interim/v2/j-frozen/G/data/interim/v2/formal/g-ablation-validation-f3/spatial_fit.npz": "840f0c690cbb64fbdef72ffc321552d7a71e72e2c3c877047b7e0d3f853c21ee"
+      },
+      "max_budget": 3000,
+      "stop_reason": "per_task",
+      "tasks": [
+        {
+          "horizon": 1,
+          "direction": "entries",
+          "feature_columns": [
+            "entry_lag_origin",
+            "entry_lag_1",
+            "entry_lag_2",
+            "entry_lag_day",
+            "entry_roll_24",
+            "entry_lag_origin_s",
+            "log_scale",
+            "entry_lag_week",
+            "entry_roll_168",
+            "hour",
+            "daytype",
+            "hist_dt",
+            "hist_dt_s",
+            "entry_anom_origin_s",
+            "svd_out_01",
+            "svd_out_02",
+            "svd_out_03",
+            "svd_out_04",
+            "svd_out_05",
+            "svd_out_06",
+            "svd_out_07",
+            "svd_out_08",
+            "svd_in_01",
+            "svd_in_02",
+            "svd_in_03",
+            "svd_in_04",
+            "svd_in_05",
+            "svd_in_06",
+            "svd_in_07",
+            "svd_in_08"
+          ],
+          "best_iteration": 2998,
+          "stop_reason": "round_cap",
+          "path": "data/interim/v2/j-frozen/G/data/interim/v2/formal/g-ablation-validation-f3/G4_16_noid_entries_h1.txt",
+          "sha256": "4a1962033ec19023bed151516f0a0cf1678a6176a2349dd5d8ed98d548295dcb",
+          "target": "scaled_direct",
+          "legacy_daytype": false
+        },
+        {
+          "horizon": 1,
+          "direction": "exits",
+          "feature_columns": [
+            "entry_lag_origin",
+            "entry_lag_1",
+            "entry_lag_2",
+            "entry_lag_day",
+            "entry_roll_24",
+            "entry_lag_origin_s",
+            "log_scale",
+            "entry_lag_week",
+            "entry_roll_168",
+            "hour",
+            "daytype",
+            "hist_dt",
+            "hist_dt_s",
+            "entry_anom_origin_s",
+            "svd_out_01",
+            "svd_out_02",
+            "svd_out_03",
+            "svd_out_04",
+            "svd_out_05",
+            "svd_out_06",
+            "svd_out_07",
+            "svd_out_08",
+            "svd_in_01",
+            "svd_in_02",
+            "svd_in_03",
+            "svd_in_04",
+            "svd_in_05",
+            "svd_in_06",
+            "svd_in_07",
+            "svd_in_08"
+          ],
+          "best_iteration": 2999,
+          "stop_reason": "round_cap",
+          "path": "data/interim/v2/j-frozen/G/data/interim/v2/formal/g-ablation-validation-f3/G4_16_noid_exits_h1.txt",
+          "sha256": "c3fe6e6bc0960c9fa657ac7e329857f4d9535717bdfc0ba1129439632f97bdcf",
+          "target": "scaled_direct",
+          "legacy_daytype": false
+        },
+        {
+          "horizon": 2,
+          "direction": "entries",
+          "feature_columns": [
+            "entry_lag_origin",
+            "entry_lag_1",
+            "entry_lag_2",
+            "entry_lag_day",
+            "entry_roll_24",
+            "entry_lag_origin_s",
+            "log_scale",
+            "entry_lag_week",
+            "entry_roll_168",
+            "hour",
+            "daytype",
+            "hist_dt",
+            "hist_dt_s",
+            "entry_anom_origin_s",
+            "svd_out_01",
+            "svd_out_02",
+            "svd_out_03",
+            "svd_out_04",
+            "svd_out_05",
+            "svd_out_06",
+            "svd_out_07",
+            "svd_out_08",
+            "svd_in_01",
+            "svd_in_02",
+            "svd_in_03",
+            "svd_in_04",
+            "svd_in_05",
+            "svd_in_06",
+            "svd_in_07",
+            "svd_in_08"
+          ],
+          "best_iteration": 2985,
+          "stop_reason": "round_cap",
+          "path": "data/interim/v2/j-frozen/G/data/interim/v2/formal/g-ablation-validation-f3/G4_16_noid_entries_h2.txt",
+          "sha256": "71780f8205b6650a4f46844630686638b4d4895723d283cf31a151995c9c1e96",
+          "target": "scaled_direct",
+          "legacy_daytype": false
+        },
+        {
+          "horizon": 2,
+          "direction": "exits",
+          "feature_columns": [
+            "entry_lag_origin",
+            "entry_lag_1",
+            "entry_lag_2",
+            "entry_lag_day",
+            "entry_roll_24",
+            "entry_lag_origin_s",
+            "log_scale",
+            "entry_lag_week",
+            "entry_roll_168",
+            "hour",
+            "daytype",
+            "hist_dt",
+            "hist_dt_s",
+            "entry_anom_origin_s",
+            "svd_out_01",
+            "svd_out_02",
+            "svd_out_03",
+            "svd_out_04",
+            "svd_out_05",
+            "svd_out_06",
+            "svd_out_07",
+            "svd_out_08",
+            "svd_in_01",
+            "svd_in_02",
+            "svd_in_03",
+            "svd_in_04",
+            "svd_in_05",
+            "svd_in_06",
+            "svd_in_07",
+            "svd_in_08"
+          ],
+          "best_iteration": 2998,
+          "stop_reason": "round_cap",
+          "path": "data/interim/v2/j-frozen/G/data/interim/v2/formal/g-ablation-validation-f3/G4_16_noid_exits_h2.txt",
+          "sha256": "8ca2fcd00ff25138828e8dfe80d1e6987ca4c6c1f5ec49c2419e8bee2186d931",
+          "target": "scaled_direct",
+          "legacy_daytype": false
+        }
+      ]
+    },
+    {
+      "workflow": "G",
+      "model_id": "G5",
+      "seed": 42,
+      "artifact_path": "data/interim/v2/j-frozen/G/data/interim/v2/formal/g-ablation-validation-f3/G5_entries_h1.txt",
+      "artifact_sha256": "31eb9766c9484c2a0e70edf2c267486ab04c5e4ca9c414948f1c303a4a4e419c",
+      "config_path": "data/interim/v2/j-frozen/G/configs/v2/g_ablation.json",
+      "config_sha256": "d3bd25ceaa8cc50aabdd554556731dc8755709fc0a0261b3b33e8a6058d5bf12",
+      "graph_hashes": {
+        "data/interim/v2/j-frozen/G/data/interim/v2/formal/g-ablation-validation-f3/spatial_fit.npz": "840f0c690cbb64fbdef72ffc321552d7a71e72e2c3c877047b7e0d3f853c21ee"
+      },
+      "max_budget": 3000,
+      "stop_reason": "per_task",
+      "tasks": [
+        {
+          "horizon": 1,
+          "direction": "entries",
+          "feature_columns": [
+            "station_id",
+            "entry_lag_origin",
+            "entry_lag_1",
+            "entry_lag_2",
+            "entry_lag_day",
+            "entry_roll_24",
+            "entry_lag_origin_s",
+            "log_scale",
+            "entry_lag_week",
+            "entry_roll_168",
+            "hour",
+            "daytype",
+            "hist_dt",
+            "hist_dt_s",
+            "entry_anom_origin_s",
+            "sp_neighbor_entries_t",
+            "sp_line_entries_t",
+            "sp_network_entries_t",
+            "sp_od_expected_t",
+            "sp_od_expected_target",
+            "sp_od_expected_t_rel",
+            "sp_od_expected_target_rel"
+          ],
+          "best_iteration": 3000,
+          "stop_reason": "round_cap",
+          "path": "data/interim/v2/j-frozen/G/data/interim/v2/formal/g-ablation-validation-f3/G5_entries_h1.txt",
+          "sha256": "31eb9766c9484c2a0e70edf2c267486ab04c5e4ca9c414948f1c303a4a4e419c",
+          "target": "scaled_residual",
+          "legacy_daytype": false
+        },
+        {
+          "horizon": 1,
+          "direction": "exits",
+          "feature_columns": [
+            "station_id",
+            "entry_lag_origin",
+            "entry_lag_1",
+            "entry_lag_2",
+            "entry_lag_day",
+            "entry_roll_24",
+            "entry_lag_origin_s",
+            "log_scale",
+            "entry_lag_week",
+            "entry_roll_168",
+            "hour",
+            "daytype",
+            "hist_dt",
+            "hist_dt_s",
+            "entry_anom_origin_s",
+            "sp_neighbor_entries_t",
+            "sp_line_entries_t",
+            "sp_network_entries_t",
+            "sp_od_expected_t",
+            "sp_od_expected_target",
+            "sp_od_expected_t_rel",
+            "sp_od_expected_target_rel"
+          ],
+          "best_iteration": 2984,
+          "stop_reason": "round_cap",
+          "path": "data/interim/v2/j-frozen/G/data/interim/v2/formal/g-ablation-validation-f3/G5_exits_h1.txt",
+          "sha256": "3549ade5cc18fbf162edc2a5e16e38d5b3060bb754801c0fb30b428b665fd8a0",
+          "target": "scaled_residual",
+          "legacy_daytype": false
+        },
+        {
+          "horizon": 2,
+          "direction": "entries",
+          "feature_columns": [
+            "station_id",
+            "entry_lag_origin",
+            "entry_lag_1",
+            "entry_lag_2",
+            "entry_lag_day",
+            "entry_roll_24",
+            "entry_lag_origin_s",
+            "log_scale",
+            "entry_lag_week",
+            "entry_roll_168",
+            "hour",
+            "daytype",
+            "hist_dt",
+            "hist_dt_s",
+            "entry_anom_origin_s",
+            "sp_neighbor_entries_t",
+            "sp_line_entries_t",
+            "sp_network_entries_t",
+            "sp_od_expected_t",
+            "sp_od_expected_target",
+            "sp_od_expected_t_rel",
+            "sp_od_expected_target_rel"
+          ],
+          "best_iteration": 2760,
+          "stop_reason": "patience",
+          "path": "data/interim/v2/j-frozen/G/data/interim/v2/formal/g-ablation-validation-f3/G5_entries_h2.txt",
+          "sha256": "5e0f54622e1cd767634467f35b3d2f8e5bb1bcca4277bc3605060d152870bdc7",
+          "target": "scaled_residual",
+          "legacy_daytype": false
+        },
+        {
+          "horizon": 2,
+          "direction": "exits",
+          "feature_columns": [
+            "station_id",
+            "entry_lag_origin",
+            "entry_lag_1",
+            "entry_lag_2",
+            "entry_lag_day",
+            "entry_roll_24",
+            "entry_lag_origin_s",
+            "log_scale",
+            "entry_lag_week",
+            "entry_roll_168",
+            "hour",
+            "daytype",
+            "hist_dt",
+            "hist_dt_s",
+            "entry_anom_origin_s",
+            "sp_neighbor_entries_t",
+            "sp_line_entries_t",
+            "sp_network_entries_t",
+            "sp_od_expected_t",
+            "sp_od_expected_target",
+            "sp_od_expected_t_rel",
+            "sp_od_expected_target_rel"
+          ],
+          "best_iteration": 2935,
+          "stop_reason": "round_cap",
+          "path": "data/interim/v2/j-frozen/G/data/interim/v2/formal/g-ablation-validation-f3/G5_exits_h2.txt",
+          "sha256": "39256a6183a8b890330e607fad856862e166b21c848b9e8f4e22456e8a160553",
+          "target": "scaled_residual",
+          "legacy_daytype": false
+        }
+      ]
+    },
+    {
+      "workflow": "H1",
+      "model_id": "H0",
+      "seed": 42,
+      "artifact_path": "results/v2/validation/h1-temporal-aug-r2-H0-s42/best.pt",
+      "artifact_sha256": "919abe99d396d816df4bd4707b07c000b7e7cccfbb367f8c87d8c3243d6d7537",
+      "config_path": "data/interim/v2/j-frozen/H1/configs/v2/h1.json",
+      "config_sha256": "a738e1d668503bfca215f26da7fa237ac28c46e903e9852e069ed6e7417a87e7",
+      "graph_hashes": {},
+      "graph_files": {},
+      "run_record_path": "results/v2/validation/h1-temporal-aug-r2-H0-s42/run.json",
+      "run_record_sha256": "0f1dafc676c7b4b551638830b5b7fcdc75947181172d9c5a90c8402a67e37062",
+      "max_budget": 60,
+      "stop_reason": "patience_exhausted"
+    },
+    {
+      "workflow": "H1",
+      "model_id": "H0",
+      "seed": 123,
+      "artifact_path": "results/v2/validation/h1-temporal-aug-r2-H0-s123/best.pt",
+      "artifact_sha256": "967e0a1133e66175f9ab0ca8709023e0e063921ba8aaf477f2c9b81141ec5b7a",
+      "config_path": "data/interim/v2/j-frozen/H1/configs/v2/h1.json",
+      "config_sha256": "a738e1d668503bfca215f26da7fa237ac28c46e903e9852e069ed6e7417a87e7",
+      "graph_hashes": {},
+      "graph_files": {},
+      "run_record_path": "results/v2/validation/h1-temporal-aug-r2-H0-s123/run.json",
+      "run_record_sha256": "5be1a2d41a42cf715b35e62aa5465e13125eb4b266c64b20883a031903d151aa",
+      "max_budget": 60,
+      "stop_reason": "patience_exhausted"
+    },
+    {
+      "workflow": "H1",
+      "model_id": "H0",
+      "seed": 2026,
+      "artifact_path": "results/v2/validation/h1-temporal-aug-r2-H0-s2026/best.pt",
+      "artifact_sha256": "74bbba8ce62267a79fa19793c0958e9f1811e943d163f9803551fb38d1b66dd2",
+      "config_path": "data/interim/v2/j-frozen/H1/configs/v2/h1.json",
+      "config_sha256": "a738e1d668503bfca215f26da7fa237ac28c46e903e9852e069ed6e7417a87e7",
+      "graph_hashes": {},
+      "graph_files": {},
+      "run_record_path": "results/v2/validation/h1-temporal-aug-r2-H0-s2026/run.json",
+      "run_record_sha256": "aa8cec321bed64bf5c3e948f9bfb0f7197ccaeafdb397eb0e07566198fd0829f",
+      "max_budget": 60,
+      "stop_reason": "patience_exhausted"
+    },
+    {
+      "workflow": "H1",
+      "model_id": "H1",
+      "seed": 42,
+      "artifact_path": "results/v2/validation/h1-temporal-aug-r2-H1-s42/best.pt",
+      "artifact_sha256": "220b726bf47491981ae3b3cf9222528466096077c69d8e316873762f83fba8dc",
+      "config_path": "data/interim/v2/j-frozen/H1/configs/v2/h1.json",
+      "config_sha256": "a738e1d668503bfca215f26da7fa237ac28c46e903e9852e069ed6e7417a87e7",
+      "graph_hashes": {},
+      "graph_files": {},
+      "run_record_path": "results/v2/validation/h1-temporal-aug-r2-H1-s42/run.json",
+      "run_record_sha256": "99ea58e5f37562576c5357241a17c6f7ed9840272e8850e62f99a1718b65bb95",
+      "max_budget": 60,
+      "stop_reason": "patience_exhausted"
+    },
+    {
+      "workflow": "H1",
+      "model_id": "H1",
+      "seed": 123,
+      "artifact_path": "results/v2/validation/h1-temporal-aug-r2-H1-s123/best.pt",
+      "artifact_sha256": "edb4a9e4ba578132b2093d5f2fc5c98aa19212c2fa48f05581e7cec1dd621419",
+      "config_path": "data/interim/v2/j-frozen/H1/configs/v2/h1.json",
+      "config_sha256": "a738e1d668503bfca215f26da7fa237ac28c46e903e9852e069ed6e7417a87e7",
+      "graph_hashes": {},
+      "graph_files": {},
+      "run_record_path": "results/v2/validation/h1-temporal-aug-r2-H1-s123/run.json",
+      "run_record_sha256": "592a0a16b8d59b5412ae7320e9378593a65814ef7d13bc76a3d901dad98f6fa7",
+      "max_budget": 60,
+      "stop_reason": "patience_exhausted"
+    },
+    {
+      "workflow": "H1",
+      "model_id": "H1",
+      "seed": 2026,
+      "artifact_path": "results/v2/validation/h1-temporal-aug-r2-H1-s2026/best.pt",
+      "artifact_sha256": "3814212115ba2c979ca909a7f549cf1bc77d4f6a4ad91a2f6d3cff82cf7cffb3",
+      "config_path": "data/interim/v2/j-frozen/H1/configs/v2/h1.json",
+      "config_sha256": "a738e1d668503bfca215f26da7fa237ac28c46e903e9852e069ed6e7417a87e7",
+      "graph_hashes": {},
+      "graph_files": {},
+      "run_record_path": "results/v2/validation/h1-temporal-aug-r2-H1-s2026/run.json",
+      "run_record_sha256": "e663eab26cd67e142c0fd60e7216bbd8d559ac13dd1e02f516f353e9636e8306",
+      "max_budget": 60,
+      "stop_reason": "patience_exhausted"
+    },
+    {
+      "workflow": "H1",
+      "model_id": "H2",
+      "seed": 42,
+      "artifact_path": "results/v2/validation/h1-stgcn-aug-r2-H2-s42/best.pt",
+      "artifact_sha256": "6ccdc03f52226f24bd039d07fb75f9baae724d7ba8f9d3ecce6ddd2c20ed3f1b",
+      "config_path": "data/interim/v2/j-frozen/H1/configs/v2/h1.json",
+      "config_sha256": "a738e1d668503bfca215f26da7fa237ac28c46e903e9852e069ed6e7417a87e7",
+      "graph_hashes": {
+        "results/v2/graphs/h1-stgcn-aug-r2/H2.npy": "426c2038df83c618b519f3d29478bed5e60f042dc1cbb7dfdc9a88f10fc35b63",
+        "results/v2/graphs/h1-stgcn-aug-r2/H2.json": "2e35405ca92761a6fc6cb907969f68e1fbc2d94ec948edf360254774f03586d9"
+      },
+      "graph_files": {
+        "matrix": "results/v2/graphs/h1-stgcn-aug-r2/H2.npy",
+        "metadata": "results/v2/graphs/h1-stgcn-aug-r2/H2.json"
+      },
+      "run_record_path": "results/v2/validation/h1-stgcn-aug-r2-H2-s42/run.json",
+      "run_record_sha256": "8bff1da13d8147c799c21311655d9e6f7c1ce4a6054773396d0ef4910295849b",
+      "max_budget": 60,
+      "stop_reason": "patience_exhausted"
+    },
+    {
+      "workflow": "H1",
+      "model_id": "H2",
+      "seed": 123,
+      "artifact_path": "results/v2/validation/h1-stgcn-aug-r2-H2-s123/best.pt",
+      "artifact_sha256": "c6163765ae6bc7ce26240959bf9ae6c7eea0cdf84c206fad0e436b6a9eee2ddf",
+      "config_path": "data/interim/v2/j-frozen/H1/configs/v2/h1.json",
+      "config_sha256": "a738e1d668503bfca215f26da7fa237ac28c46e903e9852e069ed6e7417a87e7",
+      "graph_hashes": {
+        "results/v2/graphs/h1-stgcn-aug-r2/H2.npy": "426c2038df83c618b519f3d29478bed5e60f042dc1cbb7dfdc9a88f10fc35b63",
+        "results/v2/graphs/h1-stgcn-aug-r2/H2.json": "2e35405ca92761a6fc6cb907969f68e1fbc2d94ec948edf360254774f03586d9"
+      },
+      "graph_files": {
+        "matrix": "results/v2/graphs/h1-stgcn-aug-r2/H2.npy",
+        "metadata": "results/v2/graphs/h1-stgcn-aug-r2/H2.json"
+      },
+      "run_record_path": "results/v2/validation/h1-stgcn-aug-r2-H2-s123/run.json",
+      "run_record_sha256": "e6f3d2ce06abd4afce2fb4f73a4b3f129848a7fcc12456c2ab5cc0e7fb87b5e9",
+      "max_budget": 60,
+      "stop_reason": "patience_exhausted"
+    },
+    {
+      "workflow": "H1",
+      "model_id": "H2",
+      "seed": 2026,
+      "artifact_path": "results/v2/validation/h1-stgcn-aug-r2-H2-s2026/best.pt",
+      "artifact_sha256": "f8cd9355d47d74ea6f7e87b247e1494488cc5c1e65e270d6f1f02da50ca86236",
+      "config_path": "data/interim/v2/j-frozen/H1/configs/v2/h1.json",
+      "config_sha256": "a738e1d668503bfca215f26da7fa237ac28c46e903e9852e069ed6e7417a87e7",
+      "graph_hashes": {
+        "results/v2/graphs/h1-stgcn-aug-r2/H2.npy": "426c2038df83c618b519f3d29478bed5e60f042dc1cbb7dfdc9a88f10fc35b63",
+        "results/v2/graphs/h1-stgcn-aug-r2/H2.json": "2e35405ca92761a6fc6cb907969f68e1fbc2d94ec948edf360254774f03586d9"
+      },
+      "graph_files": {
+        "matrix": "results/v2/graphs/h1-stgcn-aug-r2/H2.npy",
+        "metadata": "results/v2/graphs/h1-stgcn-aug-r2/H2.json"
+      },
+      "run_record_path": "results/v2/validation/h1-stgcn-aug-r2-H2-s2026/run.json",
+      "run_record_sha256": "d451353427dc1070c34ac33bebbf7e82c0097c8dc23f8af16e8e1aba9eaa34a7",
+      "max_budget": 60,
+      "stop_reason": "patience_exhausted"
+    },
+    {
+      "workflow": "H1",
+      "model_id": "H3",
+      "seed": 42,
+      "artifact_path": "results/v2/validation/h1-stgcn-aug-r2-H3-s42/best.pt",
+      "artifact_sha256": "198b752b8d21b81339710dc495fe939a99e63abf6426ee92a2051f9c4df77157",
+      "config_path": "data/interim/v2/j-frozen/H1/configs/v2/h1.json",
+      "config_sha256": "a738e1d668503bfca215f26da7fa237ac28c46e903e9852e069ed6e7417a87e7",
+      "graph_hashes": {
+        "results/v2/graphs/h1-stgcn-aug-r2/H3.npy": "e498f235c928b1f25ad319e885a79fcb174d2d7f8bd869cd2f1a1df0551f94de",
+        "results/v2/graphs/h1-stgcn-aug-r2/H3.json": "678717a9cea941da5b7bf9e8414e224a50b5870e8f1404b95640ab107b9635a1"
+      },
+      "graph_files": {
+        "matrix": "results/v2/graphs/h1-stgcn-aug-r2/H3.npy",
+        "metadata": "results/v2/graphs/h1-stgcn-aug-r2/H3.json"
+      },
+      "run_record_path": "results/v2/validation/h1-stgcn-aug-r2-H3-s42/run.json",
+      "run_record_sha256": "84b5509be87100edbab2f684f30c6fe5e1a07585ff08d1d5dd8af6b2297cbd9d",
+      "max_budget": 60,
+      "stop_reason": "patience_exhausted"
+    },
+    {
+      "workflow": "H1",
+      "model_id": "H3",
+      "seed": 123,
+      "artifact_path": "results/v2/validation/h1-stgcn-aug-r2-H3-s123/best.pt",
+      "artifact_sha256": "1f371ddb801534a8015c9223eb15bbec6452229a2dcc2d16d9438d76e01e17da",
+      "config_path": "data/interim/v2/j-frozen/H1/configs/v2/h1.json",
+      "config_sha256": "a738e1d668503bfca215f26da7fa237ac28c46e903e9852e069ed6e7417a87e7",
+      "graph_hashes": {
+        "results/v2/graphs/h1-stgcn-aug-r2/H3.npy": "e498f235c928b1f25ad319e885a79fcb174d2d7f8bd869cd2f1a1df0551f94de",
+        "results/v2/graphs/h1-stgcn-aug-r2/H3.json": "678717a9cea941da5b7bf9e8414e224a50b5870e8f1404b95640ab107b9635a1"
+      },
+      "graph_files": {
+        "matrix": "results/v2/graphs/h1-stgcn-aug-r2/H3.npy",
+        "metadata": "results/v2/graphs/h1-stgcn-aug-r2/H3.json"
+      },
+      "run_record_path": "results/v2/validation/h1-stgcn-aug-r2-H3-s123/run.json",
+      "run_record_sha256": "2d1c40654acca9e2980b02d8fea8b81773a06823afa6082c1d1d6464af669f85",
+      "max_budget": 60,
+      "stop_reason": "patience_exhausted"
+    },
+    {
+      "workflow": "H1",
+      "model_id": "H3",
+      "seed": 2026,
+      "artifact_path": "results/v2/validation/h1-stgcn-aug-r2-H3-s2026/best.pt",
+      "artifact_sha256": "87fb66b7bde392781cb1f460c7d23f6df60b7b5440ab00c5505fe028399816e1",
+      "config_path": "data/interim/v2/j-frozen/H1/configs/v2/h1.json",
+      "config_sha256": "a738e1d668503bfca215f26da7fa237ac28c46e903e9852e069ed6e7417a87e7",
+      "graph_hashes": {
+        "results/v2/graphs/h1-stgcn-aug-r2/H3.npy": "e498f235c928b1f25ad319e885a79fcb174d2d7f8bd869cd2f1a1df0551f94de",
+        "results/v2/graphs/h1-stgcn-aug-r2/H3.json": "678717a9cea941da5b7bf9e8414e224a50b5870e8f1404b95640ab107b9635a1"
+      },
+      "graph_files": {
+        "matrix": "results/v2/graphs/h1-stgcn-aug-r2/H3.npy",
+        "metadata": "results/v2/graphs/h1-stgcn-aug-r2/H3.json"
+      },
+      "run_record_path": "results/v2/validation/h1-stgcn-aug-r2-H3-s2026/run.json",
+      "run_record_sha256": "f6d4b095aeb58bb3fb6c8294d4a92a66a61dd1791db016ef83343eb6d5aa3c31",
+      "max_budget": 60,
+      "stop_reason": "patience_exhausted"
+    },
+    {
+      "workflow": "H1",
+      "model_id": "H4",
+      "seed": 42,
+      "artifact_path": "results/v2/validation/h1-stgcn-aug-r2-H4-s42/best.pt",
+      "artifact_sha256": "878c3f64e56bc6c95a05a3894ce0e528063f13b7132f44f37d0fc51b436d3619",
+      "config_path": "data/interim/v2/j-frozen/H1/configs/v2/h1.json",
+      "config_sha256": "a738e1d668503bfca215f26da7fa237ac28c46e903e9852e069ed6e7417a87e7",
+      "graph_hashes": {
+        "results/v2/graphs/h1-stgcn-aug-r2/H4.npy": "0c53b6e9cf2d223fa9be55ad0005cefa86752c37a0469020356d294dc4ee7f12",
+        "results/v2/graphs/h1-stgcn-aug-r2/H4.json": "5ab013ca5feda822acf3f962abf2410cb30131ca0969fcc2bbeac1a51df78e21"
+      },
+      "graph_files": {
+        "matrix": "results/v2/graphs/h1-stgcn-aug-r2/H4.npy",
+        "metadata": "results/v2/graphs/h1-stgcn-aug-r2/H4.json"
+      },
+      "run_record_path": "results/v2/validation/h1-stgcn-aug-r2-H4-s42/run.json",
+      "run_record_sha256": "908621e001936522ab89ffee7ae8064604a6556bee63a0ac9fcce2dfc3f8b42c",
+      "max_budget": 60,
+      "stop_reason": "patience_exhausted"
+    },
+    {
+      "workflow": "H1",
+      "model_id": "H4",
+      "seed": 123,
+      "artifact_path": "results/v2/validation/h1-stgcn-aug-r2-H4-s123/best.pt",
+      "artifact_sha256": "6f00f7e60f1eaef941b99894f76be1ddf5c5f25a5a4d4dba8c9c54fe616db1f1",
+      "config_path": "data/interim/v2/j-frozen/H1/configs/v2/h1.json",
+      "config_sha256": "a738e1d668503bfca215f26da7fa237ac28c46e903e9852e069ed6e7417a87e7",
+      "graph_hashes": {
+        "results/v2/graphs/h1-stgcn-aug-r2/H4.npy": "0c53b6e9cf2d223fa9be55ad0005cefa86752c37a0469020356d294dc4ee7f12",
+        "results/v2/graphs/h1-stgcn-aug-r2/H4.json": "5ab013ca5feda822acf3f962abf2410cb30131ca0969fcc2bbeac1a51df78e21"
+      },
+      "graph_files": {
+        "matrix": "results/v2/graphs/h1-stgcn-aug-r2/H4.npy",
+        "metadata": "results/v2/graphs/h1-stgcn-aug-r2/H4.json"
+      },
+      "run_record_path": "results/v2/validation/h1-stgcn-aug-r2-H4-s123/run.json",
+      "run_record_sha256": "ab1f42332b06d96e8f4ae7ce5387f1baff1988e7b6f3b7f083cc710f3952cf6a",
+      "max_budget": 60,
+      "stop_reason": "patience_exhausted"
+    },
+    {
+      "workflow": "H1",
+      "model_id": "H4",
+      "seed": 2026,
+      "artifact_path": "results/v2/validation/h1-stgcn-aug-r2-H4-s2026/best.pt",
+      "artifact_sha256": "b3cb73fe0880f6b45977c5e8254c0a733750fb13ccedf0587be329e70c2250da",
+      "config_path": "data/interim/v2/j-frozen/H1/configs/v2/h1.json",
+      "config_sha256": "a738e1d668503bfca215f26da7fa237ac28c46e903e9852e069ed6e7417a87e7",
+      "graph_hashes": {
+        "results/v2/graphs/h1-stgcn-aug-r2/H4.npy": "0c53b6e9cf2d223fa9be55ad0005cefa86752c37a0469020356d294dc4ee7f12",
+        "results/v2/graphs/h1-stgcn-aug-r2/H4.json": "5ab013ca5feda822acf3f962abf2410cb30131ca0969fcc2bbeac1a51df78e21"
+      },
+      "graph_files": {
+        "matrix": "results/v2/graphs/h1-stgcn-aug-r2/H4.npy",
+        "metadata": "results/v2/graphs/h1-stgcn-aug-r2/H4.json"
+      },
+      "run_record_path": "results/v2/validation/h1-stgcn-aug-r2-H4-s2026/run.json",
+      "run_record_sha256": "173075b868562028908a39b1adf878bc0e0c2d973c1a34da2997eb34e16e6427",
+      "max_budget": 60,
+      "stop_reason": "patience_exhausted"
+    },
+    {
+      "workflow": "H2",
+      "model_id": "H6",
+      "seed": 42,
+      "artifact_path": "results/v2/validation/h2-validation-r2-H6-s42/best.pt",
+      "artifact_sha256": "a83e8e86188ba9c06f44e587db37f4ff3dec248446604c4fff1a2ffbaebd632a",
+      "config_path": "data/interim/v2/j-frozen/H2/configs/v2/h2.json",
+      "config_sha256": "70ba4253de31cda0e8d7ce8e6b8c6061d6b1f244d5e55fefaa6bc33c4a026494",
+      "graph_hashes": {
+        "results/v2/validation/h2-validation-r2-H6-s42/seed_adjacency.npy": "9d4f2b53fe0d57fe614043ec203ef98618ad11223d6b163ef3e5c20700115f02",
+        "results/v2/validation/h2-validation-r2-H6-s42/diffusion_supports.npy": "4610ac742414fea9577c576656ddfa4ab80e541ed12b96d20646cd029cebaec2"
+      },
+      "graph_files": {
+        "adjacency": "results/v2/validation/h2-validation-r2-H6-s42/seed_adjacency.npy",
+        "supports": "results/v2/validation/h2-validation-r2-H6-s42/diffusion_supports.npy"
+      },
+      "run_record_path": "results/v2/validation/h2-validation-r2-H6-s42/run.json",
+      "run_record_sha256": "35354fd3deb861b9672618a85073f391efd097d532a6833505a725984dd8db52",
+      "max_budget": 60,
+      "stop_reason": "patience_exhausted"
+    },
+    {
+      "workflow": "H2",
+      "model_id": "H6",
+      "seed": 123,
+      "artifact_path": "results/v2/validation/h2-validation-r2-H6-s123/best.pt",
+      "artifact_sha256": "72054657b8c927fcc6d7c9b7740857e584fef7bc97f6e7493b1a4d1aef18dc18",
+      "config_path": "data/interim/v2/j-frozen/H2/configs/v2/h2.json",
+      "config_sha256": "70ba4253de31cda0e8d7ce8e6b8c6061d6b1f244d5e55fefaa6bc33c4a026494",
+      "graph_hashes": {
+        "results/v2/validation/h2-validation-r2-H6-s123/seed_adjacency.npy": "9d4f2b53fe0d57fe614043ec203ef98618ad11223d6b163ef3e5c20700115f02",
+        "results/v2/validation/h2-validation-r2-H6-s123/diffusion_supports.npy": "4610ac742414fea9577c576656ddfa4ab80e541ed12b96d20646cd029cebaec2"
+      },
+      "graph_files": {
+        "adjacency": "results/v2/validation/h2-validation-r2-H6-s123/seed_adjacency.npy",
+        "supports": "results/v2/validation/h2-validation-r2-H6-s123/diffusion_supports.npy"
+      },
+      "run_record_path": "results/v2/validation/h2-validation-r2-H6-s123/run.json",
+      "run_record_sha256": "da76b639c2306091bb5eb5dd192c590be414775b2975af3e06856b94bc42ea77",
+      "max_budget": 60,
+      "stop_reason": "patience_exhausted"
+    },
+    {
+      "workflow": "H2",
+      "model_id": "H6",
+      "seed": 2026,
+      "artifact_path": "results/v2/validation/h2-validation-r2-H6-s2026/best.pt",
+      "artifact_sha256": "aa53770227d4b8f2a9400663184d431b6a5dbfd23d4168fc63c9e7d430d0bc06",
+      "config_path": "data/interim/v2/j-frozen/H2/configs/v2/h2.json",
+      "config_sha256": "70ba4253de31cda0e8d7ce8e6b8c6061d6b1f244d5e55fefaa6bc33c4a026494",
+      "graph_hashes": {
+        "results/v2/validation/h2-validation-r2-H6-s2026/seed_adjacency.npy": "9d4f2b53fe0d57fe614043ec203ef98618ad11223d6b163ef3e5c20700115f02",
+        "results/v2/validation/h2-validation-r2-H6-s2026/diffusion_supports.npy": "4610ac742414fea9577c576656ddfa4ab80e541ed12b96d20646cd029cebaec2"
+      },
+      "graph_files": {
+        "adjacency": "results/v2/validation/h2-validation-r2-H6-s2026/seed_adjacency.npy",
+        "supports": "results/v2/validation/h2-validation-r2-H6-s2026/diffusion_supports.npy"
+      },
+      "run_record_path": "results/v2/validation/h2-validation-r2-H6-s2026/run.json",
+      "run_record_sha256": "52149e44dff2aac39456050dccb72c55d178237b4823e01a5b8ab57e86e2ef26",
+      "max_budget": 60,
+      "stop_reason": "patience_exhausted"
+    },
+    {
+      "workflow": "H2",
+      "model_id": "H7",
+      "seed": 42,
+      "artifact_path": "results/v2/validation/h2-validation-r2-H7-s42/best.pt",
+      "artifact_sha256": "571403e800fb1ce2957340519b7acb64f3c1ad3cc8d2cbaaf667a2f5762cf136",
+      "config_path": "data/interim/v2/j-frozen/H2/configs/v2/h2.json",
+      "config_sha256": "70ba4253de31cda0e8d7ce8e6b8c6061d6b1f244d5e55fefaa6bc33c4a026494",
+      "graph_hashes": {
+        "results/v2/validation/h2-validation-r2-H7-s42/seed_adjacency.npy": "3faaac6df13752c10e23bb24d75ce90ddb0e9146845ba2f488f6f8427dc89e9b",
+        "results/v2/validation/h2-validation-r2-H7-s42/diffusion_supports.npy": "9640113eaaac75bab4fa44240c9e7ba6a764700a22d2d6d8decc3862953f14f2"
+      },
+      "graph_files": {
+        "adjacency": "results/v2/validation/h2-validation-r2-H7-s42/seed_adjacency.npy",
+        "supports": "results/v2/validation/h2-validation-r2-H7-s42/diffusion_supports.npy"
+      },
+      "run_record_path": "results/v2/validation/h2-validation-r2-H7-s42/run.json",
+      "run_record_sha256": "10b4de35debe50191506bf245733bf464484e5bf08ac6c739e708af8cdbeed03",
+      "max_budget": 60,
+      "stop_reason": "patience_exhausted"
+    },
+    {
+      "workflow": "H2",
+      "model_id": "H7",
+      "seed": 123,
+      "artifact_path": "results/v2/validation/h2-validation-r2-H7-s123/best.pt",
+      "artifact_sha256": "e3f968d16f785733220b27f43f694b306f8586d8cd3f62168c488ceccb01f6ec",
+      "config_path": "data/interim/v2/j-frozen/H2/configs/v2/h2.json",
+      "config_sha256": "70ba4253de31cda0e8d7ce8e6b8c6061d6b1f244d5e55fefaa6bc33c4a026494",
+      "graph_hashes": {
+        "results/v2/validation/h2-validation-r2-H7-s123/seed_adjacency.npy": "3a2988103d5a1404dc4f9ad2f0185fa99f319466698f6fbf30869336178efad3",
+        "results/v2/validation/h2-validation-r2-H7-s123/diffusion_supports.npy": "d40808ba7d9e5b14e5fcf908c8836f339116f33e80eb740c01af1bc0fbfc2d9a"
+      },
+      "graph_files": {
+        "adjacency": "results/v2/validation/h2-validation-r2-H7-s123/seed_adjacency.npy",
+        "supports": "results/v2/validation/h2-validation-r2-H7-s123/diffusion_supports.npy"
+      },
+      "run_record_path": "results/v2/validation/h2-validation-r2-H7-s123/run.json",
+      "run_record_sha256": "d5754041708e20a0fa05e42135308913bbd487c89cdff06fbe1a329bdd75a717",
+      "max_budget": 60,
+      "stop_reason": "patience_exhausted"
+    },
+    {
+      "workflow": "H2",
+      "model_id": "H7",
+      "seed": 2026,
+      "artifact_path": "results/v2/validation/h2-validation-r2-H7-s2026/best.pt",
+      "artifact_sha256": "1c8a2db88e79b31800fe68c5bdf6c15307758dc4676af04ecca6bf06d10ff0ef",
+      "config_path": "data/interim/v2/j-frozen/H2/configs/v2/h2.json",
+      "config_sha256": "70ba4253de31cda0e8d7ce8e6b8c6061d6b1f244d5e55fefaa6bc33c4a026494",
+      "graph_hashes": {
+        "results/v2/validation/h2-validation-r2-H7-s2026/seed_adjacency.npy": "a6b9979b9a4cea18910aa36f16ba5df019e3a7027fa69c2a4f6a7d9a39bd8810",
+        "results/v2/validation/h2-validation-r2-H7-s2026/diffusion_supports.npy": "b0651bf8bf51b1b21deacb4ae3fb27abe5de6fd31e319466994e2be292c1e01b"
+      },
+      "graph_files": {
+        "adjacency": "results/v2/validation/h2-validation-r2-H7-s2026/seed_adjacency.npy",
+        "supports": "results/v2/validation/h2-validation-r2-H7-s2026/diffusion_supports.npy"
+      },
+      "run_record_path": "results/v2/validation/h2-validation-r2-H7-s2026/run.json",
+      "run_record_sha256": "ad03d2958da752e336d0f30db1441f86669083ac73b25bfc2f07a1209f43deb2",
+      "max_budget": 60,
+      "stop_reason": "patience_exhausted"
+    }
+  ],
+  "alert_thresholds": {
+    "G5_regression_ratio/dual/h1": {
+      "threshold": 1.0267697317281812,
+      "validation_recall": 0.7001972386587771,
+      "minimum_recall": 0.7,
+      "validation_rows": 61740,
+      "positives": 1014,
+      "quantile_scan_threshold": 1.0250937513367213,
+      "nonroutine_rows": 60661,
+      "nonroutine_alerts": 87,
+      "rule": "highest observed score threshold satisfying Recall >= 0.7 on August labels"
+    },
+    "G5_regression_ratio/dual/h2": {
+      "threshold": 1.027562352414993,
+      "validation_recall": 0.7001972386587771,
+      "minimum_recall": 0.7,
+      "validation_rows": 61740,
+      "positives": 1014,
+      "quantile_scan_threshold": 1.0262796325720573,
+      "nonroutine_rows": 60661,
+      "nonroutine_alerts": 84,
+      "rule": "highest observed score threshold satisfying Recall >= 0.7 on August labels"
+    },
+    "G5_regression_ratio/relative/h1": {
+      "threshold": 1.02669205169475,
+      "validation_recall": 0.700031776294884,
+      "minimum_recall": 0.7,
+      "validation_rows": 61740,
+      "positives": 3147,
+      "quantile_scan_threshold": 1.026402894601639,
+      "nonroutine_rows": 57845,
+      "nonroutine_alerts": 143,
+      "rule": "highest observed score threshold satisfying Recall >= 0.7 on August labels"
+    },
+    "G5_regression_ratio/relative/h2": {
+      "threshold": 1.0248572902414113,
+      "validation_recall": 0.700031776294884,
+      "minimum_recall": 0.7,
+      "validation_rows": 61740,
+      "positives": 3147,
+      "quantile_scan_threshold": 1.024194395415367,
+      "nonroutine_rows": 57845,
+      "nonroutine_alerts": 133,
+      "rule": "highest observed score threshold satisfying Recall >= 0.7 on August labels"
+    }
+  },
+  "required_comparisons": [
+    {
+      "workflow": "G",
+      "model_id": "history-only"
+    },
+    {
+      "workflow": "G",
+      "model_id": "G0a"
+    },
+    {
+      "workflow": "G",
+      "model_id": "G0b"
+    },
+    {
+      "workflow": "G",
+      "model_id": "G1"
+    },
+    {
+      "workflow": "G",
+      "model_id": "G2"
+    },
+    {
+      "workflow": "G",
+      "model_id": "G3"
+    },
+    {
+      "workflow": "G",
+      "model_id": "G4_8_id"
+    },
+    {
+      "workflow": "G",
+      "model_id": "G4_8_noid"
+    },
+    {
+      "workflow": "G",
+      "model_id": "G4_16_id"
+    },
+    {
+      "workflow": "G",
+      "model_id": "G4_16_noid"
+    },
+    {
+      "workflow": "G",
+      "model_id": "G5"
+    },
+    {
+      "workflow": "H1",
+      "model_id": "H0"
+    },
+    {
+      "workflow": "H1",
+      "model_id": "H1"
+    },
+    {
+      "workflow": "H1",
+      "model_id": "H2"
+    },
+    {
+      "workflow": "H1",
+      "model_id": "H3"
+    },
+    {
+      "workflow": "H1",
+      "model_id": "H4"
+    },
+    {
+      "workflow": "H2",
+      "model_id": "H6"
+    },
+    {
+      "workflow": "H2",
+      "model_id": "H7"
+    }
+  ],
+  "information_scope": {
+    "main_information_mode": "past_only",
+    "main_od_information_mode": "entries_only",
+    "service_hour_rule": "target hour excludes 01-05 and retains 00 (PR #27)",
+    "prediction_time_note": "origin_ts is the completed observation hour; target_ts = origin_ts + horizon",
+    "entries_note": "entry-hour gate volume",
+    "exits_note": "destination trips indexed by entry hour, not physical exit-time flow"
+  },
+  "final_output_directory": "results/v2/final"
+}
