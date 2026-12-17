@@ -47,6 +47,7 @@ python -m v2.j_report --root .                 # 主表、配對區間、DM 檢�
 python -m v2.j_supplement --root .             # 直接分類器比較與事件層級回放（鎖定後補充）
 python -m v2.j_link_load --root .              # 斷面與轉乘負荷誤差傳遞
 python src/v2_g5_rolling.py                    # 6–8 月滾動回測（不讀 9 月，需時較長）
+python -m v2.j_figures --root .               # 重畫論文圖 1–4（report/figures/）
 python -m v2.check_manuscript_numbers --root . # 核對論文數字與結果檔
 python -m v2.build_manuscript_pdf --root .     # 重出論文 PDF（需 pandoc 與 Chrome）
 ```
