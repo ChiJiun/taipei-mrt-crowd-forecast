@@ -64,14 +64,14 @@ def prepare_markdown(text: str) -> str:
         rest = rest[match.end():]
     meta = ("---\n"
             f"title: \"{title.lstrip('# ').strip()}\"\n" + author +
-            "subtitle: \"資料科學導論 期末專題報告（v2）\"\n"
+            "subtitle: \"資料科學導論 期末專題報告\"\n"
             "date: \"2026 年 12 月\"\n"
             "lang: zh-Hant\n"
             "---\n")
     # Reference list paragraphs get a hanging indent.
     head, refs = rest.split("## 參考文獻", 1)
-    refs, tail = refs.split("## 重現來源", 1)
-    return meta + head + "## 參考文獻\n\n::: refs\n" + refs.strip() + "\n:::\n\n## 重現來源" + tail
+    refs, tail = refs.split("\n## ", 1)
+    return meta + head + "## 參考文獻\n\n::: refs\n" + refs.strip() + "\n:::\n\n## " + tail
 
 
 def main() -> int:
