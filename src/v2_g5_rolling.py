@@ -188,12 +188,12 @@ def main() -> int:
     rows = []
     for ym in args.folds:
         rows += run_fold(ym, panel, calendar, mapping, plan, base, params, cache)
-        pd.DataFrame(rows).to_csv(out / "scores.csv", index=False, lineterminator="\n", float_format="%.6g")
+        pd.DataFrame(rows).to_csv(out / "scores.csv", index=False, lineterminator="\n", float_format="%.10g")
     scores = pd.DataFrame(rows)
     macro = scores.groupby(["fold", "model_id"]).agg(mae=("mae", "mean"), wape=("wape", "mean"),
                                                       mase=("mase", "mean"), n=("n", "sum")).reset_index()
-    macro.to_csv(out / "macro.csv", index=False, lineterminator="\n", float_format="%.6g")
-    paired(cache, args.folds).to_csv(out / "paired_ci.csv", index=False, lineterminator="\n", float_format="%.6g")
+    macro.to_csv(out / "macro.csv", index=False, lineterminator="\n", float_format="%.10g")
+    paired(cache, args.folds).to_csv(out / "paired_ci.csv", index=False, lineterminator="\n", float_format="%.10g")
     (out / "run.json").write_text(json.dumps({
         "folds": args.folds, "design": "refit on <= M-2, early stop on M-1, score M once; September unread",
         "models": {"HA": "training-period daytype x hour profile (hist_dt)", "G3": "direct, G3 features",

@@ -325,4 +325,4 @@ WAPE 與 MASE 為四任務平均；深度模型先在各種子內平均，再報
 
 ## 重現來源
 
-數字皆可追溯至 GitHub 分支 `ws/v2-J-final` 的鎖定與輸出產物：[r2 鎖定清單](../results/v2/locked_manifest.json)、[9 月輸出](../results/v2/final/j-v2-september-2026-r2/result.json)、[整理表](../results/v2/final-analysis/j-v2-september-2026-r2/run.json)、[修正紀錄](../docs/v2_j_correction_r2.md)。完整文獻回顧見 [文獻回顧](../docs/literature_review.md)，v1 歷史比較保留於 [v1 原稿](final_report.md)。資料授權：臺北捷運 OD 資料依政府資料開放授權條款；Open-Meteo 依 CC BY 4.0。
+數字皆可追溯至 GitHub `main` 分支上的鎖定與輸出產物：[r2 鎖定清單](../results/v2/locked_manifest.json)、[9 月輸出](../results/v2/final/j-v2-september-2026-r2/result.json)、[整理表](../results/v2/final-analysis/j-v2-september-2026-r2/run.json)、[修正紀錄](../docs/v2_j_correction_r2.md)。完整文獻回顧見 [文獻回顧](../docs/literature_review.md)，v1 歷史比較保留於 [v1 原稿](final_report.md)。資料授權：臺北捷運 OD 資料依政府資料開放授權條款；Open-Meteo 依 CC BY 4.0。
