@@ -20,7 +20,11 @@ from .j_results import (LOCK_PATH, ResultContractError, _git, load_result_contra
                         validate_final_entry_gate)
 
 
-RUN_ID = "j-v2-september-2026"
+# r2 correction (docs/v2_j_correction_r2.md): attempt "j-v2-september-2026" stopped in check_test_read before
+# the panel was hashed or opened, because the -m entry minted its permit from a duplicate module. Its journal,
+# reservation branch and record are kept; the corrected run uses a new id, journal and reservation branch.
+SUPERSEDED_RUN_IDS = ("j-v2-september-2026",)
+RUN_ID = "j-v2-september-2026-r2"
 STAGE_DIR = f"data/interim/v2/{RUN_ID}-staging"
 REMOTE = "origin"
 RESERVATION_REF = f"refs/heads/{RUN_ID}"
@@ -385,4 +389,9 @@ def main() -> int:
 
 
 if __name__ == "__main__":
-    raise SystemExit(main())
+    # `python -m v2.j_final` executes this file as __main__, while io.py imports v2.j_final. Running main()
+    # here would mint _ReadPermit from the __main__ copy, which the canonical check_test_read rejects
+    # (attempt j-v2-september-2026 failed on exactly this). Delegate so a single module owns the permit.
+    from v2.j_final import main as _canonical_main
+
+    raise SystemExit(_canonical_main())
