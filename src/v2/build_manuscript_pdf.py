@@ -11,7 +11,7 @@ import subprocess
 import tempfile
 from pathlib import Path
 
-REPO = "https://github.com/ChiJiun/taipei-mrt-crowd-forecast/blob/ws/v2-J-final/"
+REPO = "https://github.com/ChiJiun/taipei-mrt-crowd-forecast/blob/main/"
 BROWSERS = [r"C:\Program Files\Google\Chrome\Application\chrome.exe",
             r"C:\Program Files (x86)\Microsoft\Edge\Application\msedge.exe",
             "google-chrome", "chromium", "msedge"]

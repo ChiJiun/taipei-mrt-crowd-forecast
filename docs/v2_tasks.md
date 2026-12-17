@@ -20,7 +20,7 @@
 | H1 STGCN | #17 | `ws/v2-H1-stgcn` | r2 共五模型、15 次正式 8 月驗證完成 |
 | H2 Graph WaveNet | #18 | `ws/v2-H2-graph-wavenet` | 等 H1.1–H1.4 介面穩定 |
 | I 儀表板 | #19 | `ws/v2-I-dashboard` | v1 demo 在 `origin/claude/sharp-lamport-ua33r8`，待選取提交並接上 F 資料介面 |
-| J 整合與報告 | #20 | `ws/v2-J-report` | 未開始；等 F/G/H/I |
+| J 整合與報告 | #20 | `ws/v2-J-final` | 9 月鎖定評估 r2 完成（PR #48、#49 已合併）；v2 論文 PDF 完成，簡報由隊友另行處理 |
 | 交件 | #21 | — | 未開始；等 J |
 | 隊友 | #10（PR #14）、#11（PR #23）、#12、#13（PR #25） | 各自分支 | PR #14、#23、#25、#27 已合併；#12 維持原工作流 |
 
@@ -220,7 +220,7 @@ python -B -m v2.h2.review --round r2
 - [ ] I10 〔選做〕情境模擬（預先計算的有限情境）
 - [ ] I11 〔選做〕擁擠機率校準（未做則一律稱「預警分數」）
 - [ ] I12 〔選做〕預警原因說明（前三大 SHAP）
-- [ ] I13 J 鎖定後換成 v2 正式逐時資料，移除 demo 標示
+- [x] I13 J 鎖定後換成 v2 正式逐時資料（G5 9 月正式預測，`--locked-manifest` 驗證通過）；v1 情境仍標 v1 demo，因其資料確為 v1（`ws/v2-J-wrapup`）
 - [ ] I14 測試：離線開啟、無網路請求、站點選取、兩種 horizon、時間對齊、缺失表示、不同螢幕尺寸；抽查數值與 prediction parquet 一致；檢查 HTML 大小
 
 ### I 驗收
@@ -233,17 +233,17 @@ python -B -m v2.h2.review --round r2
 > 依賴：F✓、G✓、H1✓、H2✓、I 可用版本、隊友評估成果。
 
 ### 6.1 鎖定與測試（規劃 §4.1、§8 第 1–4 步）
-- [ ] J1 合併 F/G/H/I 與隊友評估工作，確認報告數字來源
-- [ ] J2 寫入 `results/v2/locked_manifest.json`（Git SHA、面板與共同評分鍵 hash、入選與指定比較組、checkpoint／擬合物與設定 hash、seed、評估設定 hash、驗證集門檻、輸出 schema），核對實際資料、模型與設定後才啟動測試
-- [ ] J3 統一執行 9 月測試（含所有預先指定的消融、基準與三 seed；不只報勝者）
-- [ ] J4 多月滾動起點回測（只用每折過去資料；成本不足時依規劃 §4.1 的優先順序）
-- [ ] J5 更新擁擠分類與事件回測；比較直接分類 vs. 最佳迴歸加門檻
-- [ ] J5a 〔條件式，接 F2.4〕若產出實體站補充版，用該版訓練資料重新估計擁擠門檻並保留 v1 標籤對照。若省略補充版，記錄此項不適用
-- [ ] J6 〔建議做〕DM 檢定：事先指定的主要比較，HAC 變異數；報 p 值與多重比較處理（規劃 §4.2，文獻 [88]）
-- [ ] J7 產出主表、圖結構消融、GNN 多 seed、站型／特殊事件、成本敏感度、圖穩定性圖表；匯出 v2 正式逐時結果給 I13
+- [x] J1 合併 F/G/H/I 與隊友評估工作，確認報告數字來源（`results/v2/final/j-v2-september-2026-r2/result.json`）
+- [x] J2 寫入 `results/v2/locked_manifest.json`（Git SHA、面板與共同評分鍵 hash、入選與指定比較組、checkpoint／擬合物與設定 hash、seed、評估設定 hash、驗證集門檻、輸出 schema），核對實際資料、模型與設定後才啟動測試（r2 lock，preflight 46/46；r1 失敗與修正見 `docs/v2_j_correction_r2.md`）
+- [x] J3 統一執行 9 月測試（含所有預先指定的消融、基準與三 seed；不只報勝者）（`j-v2-september-2026-r2`，PR #48）
+- [x] J4 多月滾動起點回測（只用每折過去資料；成本不足時依規劃 §4.1 的優先順序）（鎖定後補充：G5／G3／HA，6–8 月三折，深度模型未重擬合；`results/v2/backtest/g5-rolling/`）
+- [x] J5 更新擁擠分類與事件回測；比較直接分類 vs. 最佳迴歸加門檻（直接分類器與事件回放為鎖定後補充，`supplement/`）
+- [x] J5a 〔條件式，接 F2.4〕若產出實體站補充版，用該版訓練資料重新估計擁擠門檻並保留 v1 標籤對照。若省略補充版，記錄此項不適用（不適用：未產出實體站補充版，門檻以原始站名估計）
+- [x] J6 〔建議做〕DM 檢定：事先指定的主要比較，HAC 變異數；報 p 值與多重比較處理（規劃 §4.2，文獻 [88]）（Newey–West lag 5、Holm，`dm_tests.csv`）
+- [ ] J7 產出主表、圖結構消融、GNN 多 seed、站型／特殊事件、成本敏感度、圖穩定性圖表；匯出 v2 正式逐時結果給 I13（已完成：主表、圖結構消融、GNN 三 seed、日別子集、成本敏感度、匯出給 I13；未做：圖穩定性圖表）
 
 ### 6.2 報告內容（規劃 §8 第 5–8 步）
-- [ ] J8 更新 `report/final_report.md`；保留 v1 對照，不同口徑不混在同一張無說明的表
+- [x] J8 更新 `report/final_report.md`；保留 v1 對照，不同口徑不混在同一張無說明的表（v2 另寫 `report/v2_manuscript.md`；v1 報告保留原狀並在開頭註明以 v2 為準）
 - [ ] J9 v1 方法勘誤：`hist_dt` 實際只有兩類日別（規劃 §1.1）
 - [ ] J10 Related Work 依文獻回顧第 1–8、14–15 節組織，至少含 [70][80]；天氣段落加 [92][93]
 - [ ] J11 方法章：天氣寫成「Open-Meteo 提供的 ECMWF IFS 高解析度分析值」[62]（不寫 ERA5）；OD 特徵 [73]；全域模型 [85]；資訊可用性 [89]；站型分群 [91]；direct 策略 [90]（選用）
@@ -251,13 +251,13 @@ python -B -m v2.h2.review --round r2
 - [ ] J13 Discussion：「若 GNN 未勝過 LightGBM」論述（依實際結果取捨）[49][50][52][53][26][74][75]；時間序列基礎模型列為未來方向 [82][83][84]；未用 SMOTE 的理由 [35][36][38]
 - [ ] J14 限制章：擁擠為閘門流量代理 [41]、轉乘 [60]、Link Load 未校準 [58][59]、`exits` 即時可得性 [72]、累積降雨未建模 [93]、未知發布時間、未完成實驗與負面結果
 - [ ] J15 References 只保留正文實際引用的條目；「待查證」與預印本引用前再確認（`docs/references.bib`）
-- [ ] J16 與 PR #14 作者確認 Link Load 描述與口徑一致
+- [ ] J16 與 PR #14 作者確認 Link Load 描述與口徑一致（論文已沿用 PR #14 指派程式未修改，`src/v2/j_link_load.py`；尚待作者確認描述）
 
 ### 6.3 產出與一致性（規劃 §8 第 5–6 步）
-- [ ] J17 `requirements.txt` 補 statsmodels、prophet、shap、torch 並確認版本；更新 README 重現步驟
-- [ ] J18 更新 `src/50_check_report_numbers.py`，執行 strict 數字一致性檢查
-- [ ] J19 產生 Word／PPTX／PDF（`src/50_build_docx.py`、`src/50_build_slides.py`），檢查版面
-- [ ] J20 確認報告、簡報、README、儀表板數字一致
+- [x] J17 `requirements.txt` 補 statsmodels、prophet、shap、torch 並確認版本；更新 README 重現步驟（另補 scipy、python-docx、python-pptx）
+- [x] J18 更新 `src/50_check_report_numbers.py`，執行 strict 數字一致性檢查（v2 另寫 `src/v2/check_manuscript_numbers.py`，論文數字 0 失敗；v1 檢查程式保留給 v1 報告）
+- [ ] J19 產生 Word／PPTX／PDF（`src/50_build_docx.py`、`src/50_build_slides.py`），檢查版面（論文 PDF 已完成，`src/v2/build_manuscript_pdf.py`；簡報由隊友處理）
+- [ ] J20 確認報告、簡報、README、儀表板數字一致（論文、README、儀表板已一致；簡報待隊友完成後核對）
 
 ### J 驗收
 - [ ] J✓ 關鍵數字可追溯至鎖定結果；表格含口徑與期間；各產出一致；v1 未被覆蓋；可按文件重現（規劃 §8）
