@@ -1,0 +1,29 @@
+{
+  "run_id": "G-G4_16_noid-s42",
+  "stage": "final",
+  "model_id": "G4_16_noid",
+  "workflow": "G",
+  "graph": "od-svd",
+  "seed": 42,
+  "horizon": [
+    1,
+    2
+  ],
+  "direction": [
+    "entries",
+    "exits"
+  ],
+  "split": "test",
+  "data_version": "panel_station_hour@main-afd5c74",
+  "contract_version": "v2-F-3",
+  "information_mode": "past_only",
+  "od_information_mode": "entries_only",
+  "fit_cutoff": "2026-07-31 23:00:00",
+  "git_sha": "5c74f30cb827423ddc9ad65c37be0a5527ff833c",
+  "config_hash": "d3bd25ceaa8cc50aabdd554556731dc8755709fc0a0261b3b33e8a6058d5bf12",
+  "runtime_seconds": 62.14780040000005,
+  "artifact_path": "data/interim/v2/j-frozen/G/data/interim/v2/formal/g-ablation-validation-f3/G4_16_noid_entries_h1.txt",
+  "checkpoint_sha256": "4a1962033ec19023bed151516f0a0cf1678a6176a2349dd5d8ed98d548295dcb",
+  "prediction_sha256": "82c374e396d346e331d568e85712c4e752145e6f82ae751e29398243adc670b4",
+  "locked_manifest_sha256": "33c76e24da77886534e7b6a5dc4dd5996c170793843f343d1892a19e50672447"
+}

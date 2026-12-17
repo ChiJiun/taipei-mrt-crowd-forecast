@@ -1,0 +1,31 @@
+{
+  "run_id": "j-v2-september-2026",
+  "git_sha": "2653182dda231de1c9c3605c492a904c61c7b70f",
+  "program_git_sha": "d8fbe4cd4a6dc2f7e50675c5c1187f4efab7cb00",
+  "origin_url": "https://github.com/ChiJiun/taipei-mrt-crowd-forecast.git",
+  "lock_commit": "062d970ab5a87ed309349aa59c324d4ede643c2e",
+  "events": [
+    {
+      "phase": "reserved",
+      "utc": "2026-12-17T06:24:30.925550+00:00"
+    },
+    {
+      "phase": "reserved_remote",
+      "utc": "2026-12-17T06:24:35.695120+00:00"
+    },
+    {
+      "phase": "reading",
+      "utc": "2026-12-17T06:24:35.703121+00:00"
+    },
+    {
+      "phase": "failed_after_read",
+      "utc": "2026-12-17T06:24:35.730121+00:00"
+    }
+  ],
+  "phase": "failed_after_read",
+  "panel_read_may_have_occurred": true,
+  "remote": "origin",
+  "reservation_ref": "refs/heads/j-v2-september-2026",
+  "reservation_commit": "d78654ef272ae253b9fbb3e47ce3e62975997d7c",
+  "error_type": "ResultContractError"
+}

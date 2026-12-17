@@ -1,0 +1,29 @@
+{
+  "run_id": "G-G1-s42",
+  "stage": "final",
+  "model_id": "G1",
+  "workflow": "G",
+  "graph": "physical",
+  "seed": 42,
+  "horizon": [
+    1,
+    2
+  ],
+  "direction": [
+    "entries",
+    "exits"
+  ],
+  "split": "test",
+  "data_version": "panel_station_hour@main-afd5c74",
+  "contract_version": "v2-F-3",
+  "information_mode": "past_only",
+  "od_information_mode": "entries_only",
+  "fit_cutoff": "2026-07-31 23:00:00",
+  "git_sha": "5c74f30cb827423ddc9ad65c37be0a5527ff833c",
+  "config_hash": "d3bd25ceaa8cc50aabdd554556731dc8755709fc0a0261b3b33e8a6058d5bf12",
+  "runtime_seconds": 64.28456049999977,
+  "artifact_path": "data/interim/v2/j-frozen/G/data/interim/v2/formal/g-ablation-validation-f3/G1_entries_h1.txt",
+  "checkpoint_sha256": "b8a9099f4712a9d4ba8241cca72850c399134e980c374f273f23706dfd52e59e",
+  "prediction_sha256": "af518b93d8145da8901f5760ee5df94855fd84a9d933edccc6d7caec2da4bf1a",
+  "locked_manifest_sha256": "33c76e24da77886534e7b6a5dc4dd5996c170793843f343d1892a19e50672447"
+}
