@@ -26,6 +26,7 @@ h1, h2, h3, header .subtitle, header .date, table, figcaption { font-family: "No
 header { text-align: center; margin-bottom: 1.6em; }
 h1.title { font-size: 19pt; margin: 0 0 .3em; line-height: 1.4; }
 header .subtitle { font-size: 11pt; color: #444; margin: 0; }
+header .author { font-family: "Noto Sans TC", "Microsoft JhengHei", sans-serif; font-size: 10.5pt; margin: .4em 0 0; }
 header .date { font-size: 10pt; color: #666; margin-top: .3em; }
 h2 { font-size: 13.5pt; margin: 1.5em 0 .5em; border-bottom: 1px solid #bbb; padding-bottom: .15em;
   page-break-after: avoid; }
@@ -56,8 +57,13 @@ def prepare_markdown(text: str) -> str:
     text = re.sub(r"\]\(\.\./([^)]+)\)", lambda m: f"]({REPO}{m.group(1)})", text)
     text = re.sub(r"\]\((final_report\.md)\)", lambda m: f"]({REPO}report/{m.group(1)})", text)
     title, rest = text.split("\n", 1)
+    author = ""
+    match = re.match(r"\s*作者：(.+)\n", rest)
+    if match:
+        author = f"author: \"{match.group(1).strip()}\"\n"
+        rest = rest[match.end():]
     meta = ("---\n"
-            f"title: \"{title.lstrip('# ').strip()}\"\n"
+            f"title: \"{title.lstrip('# ').strip()}\"\n" + author +
             "subtitle: \"資料科學導論 期末專題報告（v2）\"\n"
             "date: \"2026 年 12 月\"\n"
             "lang: zh-Hant\n"

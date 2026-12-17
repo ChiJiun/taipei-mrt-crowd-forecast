@@ -1,0 +1,11 @@
+{
+  "source_run": "j-v2-september-2026-r2",
+  "assignment": "src/60_link_load.py (PR #14), time_logit, slack 4.4 min, theta 0.5",
+  "od_probabilities": "months <= 202607",
+  "physical_nodes": 118,
+  "directed_links": 258,
+  "transfer_stations": 17,
+  "multi_path_od_share": 0.39519049688541213,
+  "deep_models": "three-seed mean entry prediction",
+  "note": "assigned loads are model-based estimates; no measured section-load counter exists"
+}
