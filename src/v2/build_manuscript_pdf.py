@@ -22,7 +22,7 @@ CSS = """
 html { font-size: 10.5pt; }
 body { font-family: "Noto Serif TC", "PMingLiU", "MingLiU", serif; line-height: 1.75; color: #111;
   text-align: justify; max-width: none; margin: 0; padding: 0; }
-h1, h2, h3, header .subtitle, header .date, table, figcaption { font-family: "Noto Sans TC", "Microsoft JhengHei", sans-serif; }
+h1, h2, h3, h4, header .subtitle, header .date, table, figcaption { font-family: "Noto Sans TC", "Microsoft JhengHei", sans-serif; }
 header { text-align: center; margin-bottom: 1.6em; }
 h1.title { font-size: 19pt; margin: 0 0 .3em; line-height: 1.4; }
 header .subtitle { font-size: 11pt; color: #444; margin: 0; }
@@ -31,6 +31,12 @@ header .date { font-size: 10pt; color: #666; margin-top: .3em; }
 h2 { font-size: 13.5pt; margin: 1.5em 0 .5em; border-bottom: 1px solid #bbb; padding-bottom: .15em;
   page-break-after: avoid; }
 h3 { font-size: 11.5pt; margin: 1.2em 0 .4em; page-break-after: avoid; }
+h4 { font-size: 10.5pt; margin: 1em 0 .3em; page-break-after: avoid; }
+figure { margin: 1em auto; text-align: center; page-break-inside: avoid; }
+figure img { width: 100%; max-width: 15.5cm; }
+figcaption, table caption { font-size: 9pt; color: #333; line-height: 1.5; text-align: center; }
+figcaption { margin-top: .3em; }
+table caption { caption-side: top; margin-bottom: .3em; font-family: "Noto Sans TC", "Microsoft JhengHei", sans-serif; }
 p { margin: .45em 0; }
 a { color: #1a4f8b; text-decoration: none; }
 table { border-collapse: collapse; margin: .8em auto; font-size: 8.6pt; line-height: 1.4;
@@ -83,7 +89,9 @@ def main() -> int:
     target = root / "report/v2_manuscript.pdf"
     with tempfile.TemporaryDirectory() as work:
         work = Path(work)
-        (work / "paper.md").write_text(prepare_markdown(source.read_text(encoding="utf-8")), encoding="utf-8")
+        figures = (root / "report" / "figures").as_uri() + "/"
+        text = prepare_markdown(source.read_text(encoding="utf-8")).replace("](figures/", f"]({figures}")
+        (work / "paper.md").write_text(text, encoding="utf-8")
         (work / "paper.css").write_text(CSS, encoding="utf-8")
         subprocess.run(["pandoc", "paper.md", "-f", "markdown+tex_math_dollars+pipe_tables+fenced_divs",
                         "-t", "html5", "--standalone", "--mathml", "--css", "paper.css",
