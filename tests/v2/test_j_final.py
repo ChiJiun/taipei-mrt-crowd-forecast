@@ -446,6 +446,32 @@ class RemoteUrlTests(unittest.TestCase):
         self.assertEqual(public_remote_url(same[3]), same[0])
 
 
+class ModuleEntryTests(unittest.TestCase):
+    """Attempt j-v2-september-2026 ran `python -m v2.j_final`; its permit came from the __main__ copy."""
+
+    def test_dash_m_entry_delegates_to_the_module_that_io_imports(self):
+        import runpy
+        import sys
+        import v2.j_final as canonical
+
+        with patch.object(canonical, "run_once", return_value={"ok": True}) as called, \
+                patch.object(sys, "argv", ["v2.j_final", "--root", str(ROOT), "--run-final"]), \
+                patch("sys.stdout"):
+            with self.assertRaises(SystemExit) as stop:
+                runpy.run_module("v2.j_final", run_name="__main__")
+        self.assertEqual(stop.exception.code, 0)
+        called.assert_called_once()
+
+    def test_io_reader_accepts_only_the_canonical_permit_class(self):
+        import runpy
+        from v2.j_final import _ReadPermit, check_test_read
+
+        duplicate = runpy.run_module("v2.j_final", run_name="__duplicate__", alter_sys=True)["_ReadPermit"]
+        self.assertIsNot(duplicate, _ReadPermit)
+        with self.assertRaisesRegex(ResultContractError, "use v2.j_final"):
+            check_test_read(Path("panel_station_hour.parquet"), None, {}, duplicate(None, None, None))
+
+
 class CommittedEvidenceTests(unittest.TestCase):
     def test_i_receipt_is_committed_byte_exact_without_local_paths(self):
         receipt = ROOT / I_RECEIPT

@@ -1,0 +1,30 @@
+{
+  "source_run": "j-v2-september-2026-r2",
+  "source_result_sha256": "b716bf11dd61eee77d824ad2fd2b3cd6670091914612842042fad77bad4f5d3b",
+  "locked_manifest_sha256": "33c76e24da77886534e7b6a5dc4dd5996c170793843f343d1892a19e50672447",
+  "bootstrap": {
+    "block": "target calendar date",
+    "draws": 2000,
+    "seed": 42,
+    "days": 30
+  },
+  "alerts": {
+    "eligible_stations": 105,
+    "network_days": 30,
+    "training_absolute_station_hour_p95": 6260.04999999993
+  },
+  "daytype_days": {
+    "workday": 20,
+    "saturday": 4,
+    "sunday_or_special_holiday": 6
+  },
+  "tables": [
+    "alerts.csv",
+    "daytype_macro.csv",
+    "dm_tests.csv",
+    "g_paired_ci.csv",
+    "graph_same_seed.csv",
+    "main_macro.csv",
+    "main_task.csv"
+  ]
+}

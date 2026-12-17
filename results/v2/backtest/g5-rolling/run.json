@@ -1,0 +1,38 @@
+{
+  "folds": [
+    "2026-06",
+    "2026-07",
+    "2026-08"
+  ],
+  "design": "refit on <= M-2, early stop on M-1, score M once; September unread",
+  "models": {
+    "HA": "training-period daytype x hour profile (hist_dt)",
+    "G3": "direct, G3 features",
+    "G5": "residual (y - hist_dt)/scale, G3 features"
+  },
+  "lgb_params": {
+    "learning_rate": 0.05,
+    "num_leaves": 127,
+    "min_data_in_leaf": 100,
+    "feature_fraction": 0.8,
+    "bagging_fraction": 0.8,
+    "bagging_freq": 1,
+    "lambda_l2": 1.0,
+    "verbose": -1,
+    "num_threads": 8,
+    "seed": 42,
+    "objective": "regression",
+    "metric": "None",
+    "max_bin": 63,
+    "force_col_wise": true,
+    "deterministic": true
+  },
+  "rounds": 3000,
+  "patience": 100,
+  "num_threads_note": "threads raised from 2 for runtime; LightGBM deterministic mode kept",
+  "bootstrap": {
+    "block": "target date",
+    "draws": 2000,
+    "seed": 42
+  }
+}

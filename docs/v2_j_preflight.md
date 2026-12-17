@@ -1,5 +1,7 @@
 # J preflight and result-contract handoff
 
+> **Correction r2 (2026-12-17).** Attempt `j-v2-september-2026` stopped before the panel was opened because the `-m` entry minted its read permit from a duplicate module. The run id, journal, staging directory and reservation branch below are now `j-v2-september-2026-r2`; the r1 branch and journal are kept. See [docs/v2_j_correction_r2.md](v2_j_correction_r2.md).
+
 This is an unlocked technical draft for Issue #20. It reads only August validation handoffs and synthetic fixtures. It neither authorizes September access nor substitutes for `results/v2/locked_manifest.json`.
 
 ## Current handoff status

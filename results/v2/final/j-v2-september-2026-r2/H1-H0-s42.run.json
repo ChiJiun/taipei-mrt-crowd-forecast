@@ -1,0 +1,29 @@
+{
+  "run_id": "H1-H0-s42",
+  "stage": "final",
+  "model_id": "H0",
+  "workflow": "H1",
+  "graph": "none",
+  "seed": 42,
+  "horizon": [
+    1,
+    2
+  ],
+  "direction": [
+    "entries",
+    "exits"
+  ],
+  "split": "test",
+  "data_version": "panel_station_hour@main-afd5c74",
+  "contract_version": "v2-F-3",
+  "information_mode": "past_only",
+  "od_information_mode": "entries_only",
+  "fit_cutoff": "2026-07-31 23:00:00",
+  "git_sha": "5c74f30cb827423ddc9ad65c37be0a5527ff833c",
+  "config_hash": "a738e1d668503bfca215f26da7fa237ac28c46e903e9852e069ed6e7417a87e7",
+  "runtime_seconds": 21.5235846999999,
+  "artifact_path": "results/v2/validation/h1-temporal-aug-r2-H0-s42/best.pt",
+  "checkpoint_sha256": "919abe99d396d816df4bd4707b07c000b7e7cccfbb367f8c87d8c3243d6d7537",
+  "prediction_sha256": "b2c87f43dab06466a9e32bc47f7e0c3de60a96887b26567a13d14a8030b3334f",
+  "locked_manifest_sha256": "33c76e24da77886534e7b6a5dc4dd5996c170793843f343d1892a19e50672447"
+}

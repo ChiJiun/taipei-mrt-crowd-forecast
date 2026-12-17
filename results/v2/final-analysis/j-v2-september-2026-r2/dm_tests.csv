@@ -1,0 +1,4 @@
+predeclared_comparison,loss,aggregation,n_hours,mean_loss_difference,hac_lag,statistic,p_value,p_holm,multiple_comparison_method
+G5 vs H4,"absolute error, operating target hours",hourly mean over stations and four tasks; deep models three-seed mean prediction,570,-12.5998,5,-11.5481,0,0,Holm over the three predeclared pairs
+G5 vs H7,"absolute error, operating target hours",hourly mean over stations and four tasks; deep models three-seed mean prediction,570,-6.14023,5,-10.4143,0,0,Holm over the three predeclared pairs
+G0b vs G5,"absolute error, operating target hours",hourly mean over stations and four tasks; deep models three-seed mean prediction,570,3.90801,5,10.9375,0,0,Holm over the three predeclared pairs
