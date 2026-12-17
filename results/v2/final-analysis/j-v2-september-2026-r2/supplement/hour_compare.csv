@@ -1,0 +1,17 @@
+label_type,method,threshold_source,horizon,subset,n,positives,ap,precision,recall,f1,alerts
+relative,G5_regression_ratio,locked August,1,all,59745,4265,0.953738,0.944665,0.780539,0.854795,3524
+relative,G5_regression_ratio,locked August,1,nonroutine,56045,865,0.710998,0.802857,0.324855,0.462551,350
+relative,G5_regression_ratio,locked August,2,all,59745,4265,0.959914,0.956229,0.732474,0.829527,3267
+relative,G5_regression_ratio,locked August,2,nonroutine,56045,865,0.691779,0.824645,0.201156,0.32342,211
+relative,v2_direct_classifier,August Recall≥0.7,1,all,59745,4265,0.960556,0.948756,0.750996,0.838372,3376
+relative,v2_direct_classifier,August Recall≥0.7,1,nonroutine,56045,865,0.676325,0.80303,0.183815,0.299153,198
+relative,v2_direct_classifier,August Recall≥0.7,2,all,59745,4265,0.961515,0.956007,0.738804,0.833488,3296
+relative,v2_direct_classifier,August Recall≥0.7,2,nonroutine,56045,865,0.642801,0.82069,0.137572,0.235644,145
+dual,G5_regression_ratio,locked August,1,all,59745,1312,0.953223,0.946237,0.804878,0.869852,1116
+dual,G5_regression_ratio,locked August,1,nonroutine,58725,349,0.708921,0.793814,0.441261,0.567219,194
+dual,G5_regression_ratio,locked August,2,all,59745,1312,0.953288,0.967876,0.71189,0.820378,965
+dual,G5_regression_ratio,locked August,2,nonroutine,58725,349,0.698412,0.84466,0.249284,0.384956,103
+dual,v2_direct_classifier,August Recall≥0.7,1,all,59745,1312,0.962928,0.953618,0.783537,0.860251,1078
+dual,v2_direct_classifier,August Recall≥0.7,1,nonroutine,58725,349,0.716562,0.784615,0.292264,0.425887,130
+dual,v2_direct_classifier,August Recall≥0.7,2,all,59745,1312,0.962092,0.982961,0.703506,0.82008,939
+dual,v2_direct_classifier,August Recall≥0.7,2,nonroutine,58725,349,0.720318,0.943396,0.143266,0.248756,53

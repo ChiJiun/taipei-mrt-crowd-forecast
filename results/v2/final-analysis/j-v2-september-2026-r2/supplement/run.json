@@ -1,0 +1,70 @@
+{
+  "status": "supplementary, designed after the locked September run",
+  "source_result_sha256": "b716bf11dd61eee77d824ad2fd2b3cd6670091914612842042fad77bad4f5d3b",
+  "common_rows": {
+    "august": 123480,
+    "september": 119490
+  },
+  "stations": 105,
+  "classifier": {
+    "features": [
+      "station_id",
+      "entry_lag_origin",
+      "entry_lag_1",
+      "entry_lag_2",
+      "entry_lag_day",
+      "entry_roll_24",
+      "entry_lag_origin_s",
+      "log_scale",
+      "entry_lag_week",
+      "entry_roll_168",
+      "hour",
+      "daytype",
+      "hist_dt",
+      "hist_dt_s",
+      "entry_anom_origin_s",
+      "sp_neighbor_entries_t",
+      "sp_line_entries_t",
+      "sp_network_entries_t",
+      "sp_od_expected_t",
+      "sp_od_expected_target",
+      "sp_od_expected_t_rel",
+      "sp_od_expected_target_rel",
+      "hist_dt_exits",
+      "hist_total",
+      "hist_total_rel"
+    ],
+    "models": [
+      {
+        "horizon": 1,
+        "label_type": "relative",
+        "best_iteration": 341,
+        "train_rows": 765975,
+        "train_positives": 38362
+      },
+      {
+        "horizon": 1,
+        "label_type": "dual",
+        "best_iteration": 143,
+        "train_rows": 765975,
+        "train_positives": 11915
+      },
+      {
+        "horizon": 2,
+        "label_type": "relative",
+        "best_iteration": 519,
+        "train_rows": 765870,
+        "train_positives": 38362
+      },
+      {
+        "horizon": 2,
+        "label_type": "dual",
+        "best_iteration": 216,
+        "train_rows": 765870,
+        "train_positives": 11915
+      }
+    ],
+    "params": "40_crowd_lib.LGB_CLF, binary, seed 42, 2000 rounds, early stop 100 on August AP"
+  },
+  "event_definition": "src/43_alert_backtest.py events_of / evaluate; load from 44_nonroutine_eval"
+}
