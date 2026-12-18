@@ -1,125 +1,157 @@
-# 台北捷運站點人流預測與擁擠預警
+# 台北捷運全網短期站點人流預測與擁擠預警
 
-第 10 組資料科學導論期末專題（陳聖勳、簡筠方、翁祺鈞）。本專案預測台北捷運各站未來 1–2 小時的進站量與目的地旅次，並以預測結果判斷擁擠。所有指令均在 repo 根目錄執行。
+第 10 組資料科學導論期末專題（陳聖勳、簡筠方、翁祺鈞）。
 
-**正式成果是 v2**，請以 v2 論文為準：
+本專案預測台北捷運 122 個站名未來 1–2 小時的進站量與目的地旅次，比較 LightGBM、GRU、TCN、STGCN 與 Graph WaveNet，並把預測結果轉成擁擠預警。
 
-- 論文：[report/v2_manuscript.pdf](report/v2_manuscript.pdf)（原始檔 [report/v2_manuscript.md](report/v2_manuscript.md)）
-- 互動儀表板：[dashboard/index.html](dashboard/index.html)，可離線開啟；情境選單中的「[v2-F-3 test] G5」為 9 月正式預測
-- 研究規劃與執行紀錄：[docs/v2_research_plan.md](docs/v2_research_plan.md)、[docs/v2_tasks.md](docs/v2_tasks.md)
+- 論文：[report/v2_manuscript.pdf](report/v2_manuscript.pdf)
+- 互動儀表板：[線上版](https://chijiun.github.io/taipei-mrt-crowd-forecast/)，或用瀏覽器開啟 [dashboard/index.html](dashboard/index.html)
 
-下方「v1 前期版本」保留 2026 年 11 月的結果作為對照。v1 與 v2 的資訊可用規則、站點集合和評分列都不同，兩版數字不能直接比較。
+## 主要結果
 
-## v2 主要結果（2026 年 9 月測試月，一次性鎖定評估）
-
-訓練期至 2026-07、驗證期為 2026-08，模型、門檻與比較組在 8 月鎖定後，只對 9 月評估一次（執行 `j-v2-september-2026-r2`，修正紀錄見 [docs/v2_j_correction_r2.md](docs/v2_j_correction_r2.md)）。數值為進站與目的地旅次、t+1 與 t+2 四任務的等權 MAE（人次／小時）。
+訓練期為 2025-10 至 2026-07，8 月用於驗證與選模，9 月為測試月，只評估一次。數值為進站與目的地旅次、t+1 與 t+2 四個任務的等權 MAE（人次／小時，越低越好）。
 
 | 模型 | 9 月 MAE |
 |---|---:|
-| G5 LightGBM，空間特徵＋殘差目標 | **65.82** |
-| G3 LightGBM，空間特徵 | 67.61 |
-| G0b LightGBM，僅單站特徵 | 69.78 |
-| H7 Graph WaveNet，自適應圖（3 seeds） | 76.46 ± 2.41 |
-| H4 STGCN，OD 圖（3 seeds） | 86.32 ± 3.50 |
-| 歷史剖面 | 128.62 |
+| G5：LightGBM，空間特徵＋殘差目標 | **65.82** |
+| G3：LightGBM，空間特徵 | 67.61 |
+| G0b：LightGBM，僅單站特徵 | 69.78 |
+| Graph WaveNet，自適應圖（3 個種子） | 76.46 ± 2.41 |
+| STGCN，OD 圖（3 個種子） | 86.32 ± 3.50 |
+| history-only：LightGBM，僅用近期進站歷史 | 128.62 |
 
-- G5 相對 G3 的配對差為 −1.79 人次（95% 區間 [−2.40, −1.26]）；6、7、8 月滾動回測三折也都同方向。
-- 以 8 月門檻回放 9 月擁擠預警，全部站時 Recall 0.71–0.81、Precision 0.94–0.97；歷史剖面預料不到的非例行擁擠 Recall 只有 0.20–0.44。
-- 完整表格、信賴區間、DM 檢定、事件回放與斷面負荷見論文第 7 章。
+完整結果與討論見論文 3.4 節與第 4 章。
 
-## 重現 v2
+## 1. 安裝環境
 
-使用 Python 3.11，安裝套件（torch 為 CPU 版即可）：
+需要 Python 3.11。所有指令都在專案根目錄（本檔所在的資料夾）執行。
+
+**Windows PowerShell**
+
+```powershell
+py -3.11 -m venv .venv
+.venv\Scripts\Activate.ps1
+python -m pip install --upgrade pip
+python -m pip install -r requirements.txt
+$env:PYTHONPATH = "src"
+```
+
+**macOS／Linux**
 
 ```bash
-python -m venv .venv
+python3.11 -m venv .venv
 source .venv/bin/activate
 python -m pip install --upgrade pip
 python -m pip install -r requirements.txt
+export PYTHONPATH=src
 ```
 
-Windows PowerShell 啟用虛擬環境改用 `.venv\Scripts\Activate.ps1`。v2 程式放在 `src/v2/`，執行前設定 `PYTHONPATH=src`（PowerShell：`$env:PYTHONPATH = "src"`）。
+安裝約需 10 分鐘，視網路速度而定。`PYTHONPATH` 只在目前的終端機有效，重開終端機後要再設定一次。
 
-9 月評估只能執行一次，已完成並鎖定；正式輸出在 `results/v2/final/j-v2-september-2026-r2/`。以下指令只讀取這些輸出，可重複執行：
+補充說明：
+
+- **GPU（選用）：** 只有重新訓練深度模型時需要。有 NVIDIA 顯示卡的電腦，在上述步驟後改裝 CUDA 版 PyTorch：
+
+  ```bash
+  python -m pip install --force-reinstall --no-deps torch==2.9.0 --index-url https://download.pytorch.org/whl/cu128
+  ```
+
+- **重出論文 PDF（選用）：** 另需安裝 [pandoc](https://pandoc.org/installing.html) 與 Google Chrome。
+- **本研究使用的環境：** Windows 11、Ryzen 5 7535HS、16 GB 記憶體、RTX 2050（4 GB）、Python 3.11.5。`requirements.txt` 會安裝較新的相容版本；若要使用與本研究相同的主要套件版本，再執行：
+
+  ```bash
+  python -m pip install pandas==2.2.3 numpy==2.1.3 scikit-learn==1.6.1 statsmodels==0.14.4 lightgbm==4.5.0 torch==2.9.0
+  ```
+
+  使用 GPU 時，請先執行這一行，再安裝上面的 CUDA 版 PyTorch。
+
+## 2. 資料
+
+執行所需的資料已附在專案中，不必另外下載。
+
+| 檔案 | 內容 |
+|---|---|
+| `data/processed/panel_station_hour.parquet` | 各站每小時進站量與目的地旅次 |
+| `data/processed/od_hourprofile_monthly.parquet` | 各月分時起訖站旅次 |
+| `data/processed/v2/station_mapping.csv` | 站名對應與有效方向 |
+| `data/external/` | 日曆、路線站序、天氣、活動與颱風資料 |
+
+原始資料為臺北大眾捷運公司的「[臺北捷運各站分時進出量統計](https://data.gov.tw/dataset/128506)」。若要從原始檔重建面板，依序執行 `src/01_download_od.py` 與 `src/02_build_panel.py`；每個月的原始檔約 300 MB。重建會覆寫附上的面板，一般不需要執行。
+
+## 3. 執行程式
+
+先用這兩個指令確認環境正常，合計不到一分鐘：
 
 ```bash
-python -m v2.j_report --root .                 # 主表、配對區間、DM 檢定、預警回放
-python -m v2.j_supplement --root .             # 直接分類器比較與事件層級回放（鎖定後補充）
-python -m v2.j_link_load --root .              # 斷面與轉乘負荷誤差傳遞
-python src/v2_g5_rolling.py                    # 6–8 月滾動回測（不讀 9 月，需時較長）
-python -m v2.j_figures --root .               # 重畫論文圖 1–4（report/figures/）
-python -m v2.check_manuscript_numbers --root . # 核對論文數字與結果檔
-python -m v2.build_manuscript_pdf --root .     # 重出論文 PDF（需 pandoc 與 Chrome）
+python -m v2.check_manuscript_numbers --root .
+python -m v2.j_figures --root .
 ```
 
-儀表板以 `python dashboard/build_dashboard.py` 產生，加上 `--v2-predictions`、`--v2-run-json`、`--locked-manifest` 匯入 v2 正式預測。
+第一個指令核對論文的關鍵數字與結果檔，最後一行應為 `0 failed`。第二個指令重畫論文的 4 張圖，輸出到 `report/figures/`。
 
-資料面板不在 Git 中，可由原始資料重建：`src/01_download_od.py` 下載政府資料開放平臺的「臺北捷運各站分時進出量統計」（資料集 128506），`src/02_build_panel.py` 建立站點小時面板，`src/03_calendar.py` 建立日曆；v2 的站點映射與資料契約見 [docs/v2_data_contract.md](docs/v2_data_contract.md)。
-
----
-
-## v1 前期版本（2026 年 11 月）
-
-第10組資料科學導論期末專題。本專案預測各站未來 1–2 小時進／出站量，並判斷下一小時是否擁擠。資料期間為 2025-10 至 2026-09（122 站 × 8760 小時）；訓練期至 2026-07，驗證期為 2026-08，測試期為 2026-09。所有指令均在 repo 根目錄執行。
-
-### 重現 v1 主結果
-
-使用 Python 3.11，安裝套件：
+模型訓練也有快速測試模式，只用少量資料跑一輪，用來確認程式可執行，分數沒有參考意義。每個約需 1–2 分鐘：
 
 ```bash
-python -m venv .venv
-source .venv/bin/activate
-python -m pip install --upgrade pip
-python -m pip install -r requirements.txt
+python -m v2.h1.run --device cpu --models H4 --seeds 42 --quick --max-train-batches 3 --run-id h1-quick-test
+python -m v2.h2.run --device cpu --models H7 --seeds 42 --quick --max-train-batches 3 --run-id h2-quick-test
 ```
 
-Windows PowerShell 啟用虛擬環境改用 `.venv\Scripts\Activate.ps1`。
+輸出在 `results/v2/quick/`。
 
-主模型需要以下資料檔：
+## 4. 重現結果
 
-- `data/processed/panel_station_hour.parquet`
-- `data/external/calendar.csv`
-- `data/external/weather_hourly.csv`
-- `data/external/events_station_hour.csv`
-- `data/external/typhoon_days.csv`
+### 4.1 從已儲存的預測重算論文表格
 
-執行：
+9 月各模型的逐筆預測都附在 `results/v2/final/j-v2-september-2026-r2/`，不必重新訓練即可重算：
+
+| 指令 | 重現內容 |
+|---|---|
+| `python -m v2.j_report --root .` | 主結果、配對消融、圖結構對照、DM 檢定、日別與預警（表 3–8） |
+| `python -m v2.j_supplement --root .` | 直接分類器比較與事件層級回放（表 9–10）；會重新訓練分類器，約 4 分鐘 |
+| `python -m v2.j_link_load --root .` | 斷面與轉乘負荷（表 11） |
+| `python src/v2_g_evidence.py` | 核對 LightGBM 的 8 月驗證分數與信賴區間 |
+| `python -m v2.build_manuscript_pdf --root .` | 重出論文 PDF |
+
+前三個指令會把結果寫回 `results/v2/final-analysis/j-v2-september-2026-r2/`，覆寫同名檔案；數值應與原檔相同，最多只有末位的捨入差異。
+
+### 4.2 重新訓練模型
+
+| 指令 | 內容 | 本研究的耗時 |
+|---|---|---|
+| `python src/v2_g5_rolling.py` | 重新訓練 G3 與 G5，在 6、7、8 月測試（表 12） | 約 20 分鐘（CPU，僅訓練） |
+| `python src/v2_g_lightgbm.py --run-id g0-rerun` | LightGBM 基準：G0a、G0b、history-only | 約 50 分鐘（CPU） |
+| `python -m v2.h1.run --device cuda --models H2 H3 H4 --run-id h1-stgcn-rerun` | STGCN 三種圖 × 3 個種子 | 約 1.7 小時（GPU） |
+| `python -m v2.h1.run --device cuda --models H0 H1 --run-id h1-temporal-rerun` | GRU、TCN × 3 個種子 | 約 50 分鐘（GPU） |
+| `python -m v2.h2.run --device cuda --run-id h2-rerun` | Graph WaveNet 固定 OD 圖、自適應圖 × 3 個種子 | 約 5.5 小時（GPU） |
+
+- 滾動回測的結果寫到 `results/v2/backtest/g5-rolling/`，會覆寫同名檔案；其餘訓練結果寫到 `results/v2/validation/`，以 `--run-id` 命名，8 月驗證分數在各資料夾的 `scores.csv`。
+- 深度模型的正式訓練要求以 `git clone` 取得專案，且沒有未提交的變更。每跑完一個指令，請先提交它產生的檔案，再執行下一個。
+- 指令中的模型代號：H0＝GRU、H1＝TCN、H2／H3／H4＝STGCN 單位矩陣／實體路網／OD 圖；`v2.h2.run` 的 H6／H7＝Graph WaveNet 固定 OD／自適應圖。
+- 不同顯示卡或套件版本可能讓深度模型的分數有小幅差異。
+
+### 4.3 無法直接重跑的部分
+
+- **9 月正式評估**（`src/v2/j_final.py`）設計為只能執行一次，且需要未放入 Git 的模型打包檔，因此不提供重跑。請用 4.1 節的方式核對已儲存的預測。
+- **LightGBM 的完整 G1–G5 消融**（`src/v2_g_ablation.py`）需要未放入 Git 的基準預測檔，在新下載的專案中無法執行。可用 `src/v2_g_evidence.py` 核對其 8 月結果，並用 `src/v2_g5_rolling.py` 重新訓練其中的 G3 與 G5。
+
+## 5. 專案結構
+
+| 路徑 | 內容 |
+|---|---|
+| `src/v2/`、`src/v2_g*.py` | 論文使用的資料處理、模型、評估與繪圖程式 |
+| `src/` 其他檔案 | 資料下載與前期版本的程式 |
+| `configs/v2/` | 模型與實驗設定 |
+| `data/`、`results/v2/` | 資料與結果 |
+| `report/`、`dashboard/` | 論文與儀表板 |
+| `tests/v2/` | 測試 |
+| `docs/` | 研究規劃、資料規格與執行紀錄 |
+
+## 附錄：前期版本
+
+2026 年 11 月的前期版本保留在 [report/final_report.md](report/final_report.md)。它使用不同的輸入資訊與評分樣本，數字不能與上方結果直接比較。主要指令如下，第一個指令的訓練時間較長，且都會覆寫 `results/` 中的同名檔案：
 
 ```bash
 python src/20_regression.py
 python src/42_crowd_main.py
 python src/43_alert_backtest.py --quick
 ```
-
-主要輸出：`results/reg_main.csv`、`results/clf_main.csv`、`results/clf_backtest.csv`。執行會覆寫這些結果檔。
-
-### 方法
-
-- 每列資料為預測起點 `(station, t)`，目標為 `y(t+h)`，`h = 1, 2`。延遲特徵只使用 `t` 以前資料；日曆、天氣、活動特徵對應目標小時 `t+h`。
-- 特徵包含近期與週期延遲、站點過去 168 小時平均量級 `scale`、訓練期歷史剖面、起點異常、天氣衍生特徵、活動與颱風旗標；擁擠模型另用鄰站、同線、全網異常與 OD 流向特徵。
-- 迴歸模型為 LightGBM-B，進站／出站與 t+1／t+2 分別訓練；目標為 `y / scale` 並以 `scale` 加權，預測後乘回 `scale`。
-- 擁擠標籤以 `entries + exits` 定義：相對門檻為各站訓練期 P95，絕對門檻為全網站時訓練期 P95，雙門檻為兩者同時成立。分類門檻在驗證集以 Recall ≥ 0.7 選定。
-- 開放 OD 資料只有進站時段，`exits(t)` 表示「t 時進站、目的地為該站」的人次，不是實際出站時間。
-
-### 結果
-
-迴歸結果（測試集 2026-09，單位為人次／小時）：
-
-| 任務 | HA MAE | LightGBM-B MAE | 改善 | RMSE | 尖峰 MAE | 雨天 MAE |
-|---|---:|---:|---:|---:|---:|---:|
-| 進站 t+1 | 75.91 | 38.48 | 49.3% | 106.32 | 68.93 | 60.71 |
-| 出站 t+1 | 76.47 | 36.95 | 51.7% | 90.94 | 72.46 | 53.56 |
-| 進站 t+2 | 75.91 | 41.62 | 45.2% | 119.33 | 73.60 | 67.26 |
-| 出站 t+2 | 76.47 | 41.08 | 46.3% | 109.19 | 77.71 | 60.31 |
-
-擁擠預警結果（t+1，LightGBM 分類）：
-
-| 標籤定義 | AP | Precision | Recall | F1 |
-|---|---:|---:|---:|---:|
-| 相對門檻 | 0.973 | 0.965 | 0.773 | 0.859 |
-| 絕對門檻 | 0.994 | 1.000 | 0.715 | 0.834 |
-| 雙門檻 | 0.974 | 0.965 | 0.827 | 0.890 |
-
-預警回放回測（成本比 10:1）：事件提前偵測率 97.7–99.4%，平均提前約 2 小時，誤報每站每日 0.21–0.36 次；非例行事件偵測率 62.9–93.9%。
-
-評估指標：迴歸使用 MAE、RMSE、平日尖峰 MAE（7、8、17、18 時）與雨天 MAE；分類使用 AP、Precision、Recall、F1。擁擠門檻為流量分位數代理，不是月台實際容量。
