@@ -1,0 +1,371 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<title>台北捷運全網短期站點人流預測與擁擠預警｜第 10 組</title>
+<style>
+  :root {
+    --paper: #FAFBFB;
+    --ink: #1C2630;
+    --muted: #66727E;
+    --rule: #D7DCE0;
+    --blue: #1F6FD1;
+    --orange: #EE7B30;
+    --blue-soft: #E6EFFA;
+    --orange-soft: #FDEEE3;
+    --num: "Bahnschrift", "Noto Sans TC", sans-serif;
+  }
+  @page { size: 1920px 1080px; margin: 0; }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body { background: #9aa3ab; }
+  body {
+    font-family: "Noto Sans TC", "Microsoft JhengHei", sans-serif;
+    color: var(--ink);
+    -webkit-print-color-adjust: exact; print-color-adjust: exact;
+  }
+  .slide {
+    position: relative; width: 1920px; height: 1080px; overflow: hidden;
+    background: var(--paper);
+    padding: 96px 120px 80px 300px;
+    page-break-after: always; break-after: page;
+    margin: 0 auto 24px;
+  }
+  @media print { .slide { margin: 0; } html, body { background: var(--paper); } }
+
+  /* Route-map progress line: the one bold element. */
+  .route { position: absolute; left: 96px; top: 150px; bottom: 150px; width: 160px; }
+  .route::before {
+    content: ""; position: absolute; left: 14px; top: 14px; bottom: 14px; width: 8px;
+    border-radius: 4px; background: var(--rule);
+  }
+  .route .done-line { position: absolute; left: 14px; top: 14px; width: 8px; border-radius: 4px; background: var(--blue); }
+  .route ol { list-style: none; position: relative; height: 100%; display: flex; flex-direction: column; justify-content: space-between; }
+  .route li { display: flex; align-items: center; gap: 22px; font-size: 26px; color: var(--muted); height: 36px; }
+  .route li::before {
+    content: ""; width: 36px; height: 36px; border-radius: 50%; flex: none;
+    background: var(--paper); border: 7px solid var(--rule);
+  }
+  .route li.past::before { border-color: var(--blue); }
+  .route li.here { color: var(--ink); font-weight: 700; }
+  .route li.here::before { border-color: var(--blue); background: var(--blue); box-shadow: 0 0 0 7px var(--blue-soft); }
+
+  h2 { font-size: 64px; font-weight: 700; line-height: 1.2; letter-spacing: 0.01em; }
+  .lede { font-size: 34px; line-height: 1.55; color: var(--muted); margin-top: 22px; max-width: 1380px; }
+  .num { font-family: var(--num); font-variant-numeric: tabular-nums; }
+  .src { position: absolute; left: 300px; bottom: 44px; font-size: 22px; color: var(--muted); }
+  .pageno { position: absolute; right: 120px; bottom: 44px; font: 24px var(--num); color: var(--muted); }
+
+  .cols { display: grid; gap: 72px; margin-top: 56px; }
+  .c2 { grid-template-columns: 1fr 1fr; }
+  .c-fig { grid-template-columns: 2.1fr 1fr; align-items: center; gap: 64px; }
+  figure img { width: 100%; display: block; }
+  figure figcaption { font-size: 22px; color: var(--muted); margin-top: 10px; }
+
+  .stat { padding: 22px 0 22px 28px; border-left: 8px solid var(--blue); }
+  .stat.o { border-left-color: var(--orange); }
+  .stat.g { border-left-color: var(--rule); }
+  .stat + .stat { margin-top: 30px; }
+  .stat b { display: block; font: 600 76px/1 var(--num); letter-spacing: -0.01em; }
+  .stat span { display: block; font-size: 28px; line-height: 1.45; margin-top: 12px; color: var(--ink); }
+  .stat small { display: block; font-size: 24px; color: var(--muted); margin-top: 6px; }
+
+  ul.plain { list-style: none; font-size: 34px; line-height: 1.5; }
+  ul.plain li { padding-left: 40px; position: relative; margin-bottom: 22px; }
+  ul.plain li::before { content: ""; position: absolute; left: 4px; top: 21px; width: 14px; height: 14px; border-radius: 50%; background: var(--blue); }
+  ol.q { list-style: none; counter-reset: q; font-size: 32px; line-height: 1.5; }
+  ol.q li { counter-increment: q; padding-left: 64px; position: relative; margin-bottom: 20px; }
+  ol.q li::before { content: counter(q); position: absolute; left: 0; top: 2px; width: 44px; height: 44px; border-radius: 50%; background: var(--ink); color: var(--paper); font: 600 28px/44px var(--num); text-align: center; }
+
+  table { border-collapse: collapse; width: 100%; font-size: 31px; }
+  th { text-align: left; font-weight: 500; color: var(--muted); font-size: 24px; padding: 0 16px 14px; border-bottom: 2px solid var(--ink); }
+  td { padding: 22px 16px; border-bottom: 1px solid var(--rule); vertical-align: baseline; }
+  td.r, th.r { text-align: right; }
+  td.r { font-family: var(--num); font-variant-numeric: tabular-nums; }
+  tr.hi td { font-weight: 700; }
+  .tag { display: inline-block; font-size: 22px; padding: 2px 12px; border-radius: 6px; margin-left: 8px; vertical-align: 4px; font-weight: 500; }
+  .tag.b { background: var(--blue-soft); color: var(--blue); }
+  .tag.o { background: var(--orange-soft); color: #B4541A; }
+  .note { font-size: 26px; line-height: 1.55; color: var(--muted); margin-top: 26px; }
+  .kicker { font-size: 26px; color: var(--muted); margin-bottom: 12px; }
+
+  /* Title slide */
+  .title { padding: 0; display: grid; grid-template-rows: 1fr auto; }
+  .title .top { padding: 150px 160px 0; }
+  .title h1 { font-size: 92px; line-height: 1.22; font-weight: 800; letter-spacing: 0.02em; max-width: 1500px; }
+  .title .sub { font-size: 36px; color: var(--muted); margin-top: 36px; line-height: 1.6; }
+  .title .sub strong { color: var(--ink); font-weight: 600; }
+  .hroute { position: relative; margin: 0 160px 150px; height: 120px; }
+  .hroute::before { content: ""; position: absolute; left: 18px; right: 18px; top: 18px; height: 10px; border-radius: 5px; background: var(--blue); }
+  .hroute ol { list-style: none; position: relative; display: flex; justify-content: space-between; }
+  .hroute li { display: flex; flex-direction: column; align-items: center; gap: 18px; font-size: 30px; width: 46px; white-space: nowrap; }
+  .hroute li::before { content: ""; width: 46px; height: 46px; border-radius: 50%; background: var(--paper); border: 9px solid var(--blue); }
+  .hroute li:first-child { align-items: flex-start; } .hroute li:last-child { align-items: flex-end; }
+
+  /* Task grid */
+  .tasks { display: grid; grid-template-columns: 230px 1fr 1fr; font-size: 34px; margin-top: 60px; max-width: 1300px; }
+  .tasks div { padding: 26px 28px; border-bottom: 1px solid var(--rule); }
+  .tasks .h { color: var(--muted); font-size: 26px; border-bottom: 2px solid var(--ink); padding-bottom: 14px; }
+  .tasks .rowh { font-weight: 700; }
+  .tasks .cell { font-family: var(--num); font-size: 38px; }
+  .avail { margin-top: 52px; max-width: 1380px; font-size: 32px; line-height: 1.6; padding: 26px 34px; background: var(--orange-soft); border-radius: 10px; }
+  .avail b { color: #B4541A; }
+
+  /* Split timeline */
+  .timeline { display: grid; grid-template-columns: 6fr 1.25fr 1.25fr; margin-top: 64px; font-size: 28px; }
+  .timeline .bar { height: 64px; display: flex; align-items: center; padding: 0 24px; color: #fff; font-weight: 600; }
+  .timeline .tr { background: var(--ink); border-radius: 10px 0 0 10px; }
+  .timeline .va { background: var(--blue); justify-content: center; padding: 0; }
+  .timeline .te { background: var(--orange); border-radius: 0 10px 10px 0; justify-content: center; padding: 0; }
+  .timeline .lab { font-size: 24px; color: var(--muted); margin-top: 12px; line-height: 1.4; }
+  .timeline .lab.c { text-align: center; }
+  .facts { display: flex; gap: 80px; margin-top: 60px; }
+  .facts div b { display: block; font: 600 68px/1 var(--num); }
+  .facts div span { font-size: 26px; color: var(--muted); }
+
+  /* LightGBM ladder */
+  .ladder { margin-top: 44px; }
+  .rung { display: grid; grid-template-columns: 150px 1fr 200px; align-items: center; gap: 28px; padding: 22px 0; border-bottom: 1px solid var(--rule); font-size: 30px; }
+  .rung .id { font: 600 34px var(--num); color: var(--blue); }
+  .rung .mae { font: 600 40px var(--num); text-align: right; }
+  .rung.base .id, .rung.base .mae { color: var(--muted); }
+  .rung.best { border-bottom: 3px solid var(--blue); }
+  .rung.best .mae { color: var(--blue); }
+  .formula { margin-top: 36px; font-size: 32px; display: flex; align-items: center; gap: 28px; }
+  .formula code { font: 500 40px var(--num); background: var(--blue-soft); color: var(--blue); padding: 10px 22px; border-radius: 8px; }
+
+  .end h2 { font-size: 60px; }
+  .end ol.q { font-size: 38px; margin-top: 60px; max-width: 1440px; }
+  .end ol.q li { margin-bottom: 40px; }
+</style>
+</head>
+<body>
+
+<!-- 1 Title -->
+<section class="slide title" data-slide="s01">
+  <div class="top">
+    <h1>台北捷運全網短期站點<br>人流預測與擁擠預警</h1>
+    <p class="sub">資料科學導論 期末專題　<strong>第 10 組</strong>　陳聖勳、簡筠方、翁祺鈞<br><span class="num">2026</span> 年 <span class="num">12</span> 月</p>
+  </div>
+  <div class="hroute"><ol><li>問題</li><li>資料</li><li>方法</li><li>結果</li><li>結論</li></ol></div>
+</section>
+
+<!-- 2 Problem -->
+<section class="slide" data-slide="s02" data-stop="0">
+  <h2>預測各站未來一到兩小時的人流</h2>
+  <p class="lede">提早知道人潮，站務可以先調度人力、發出擁擠預警。我們把問題拆成四個任務，每個任務各有一個模型。</p>
+  <div class="tasks">
+    <div class="h"></div><div class="h">下一小時 <span class="num">t+1</span></div><div class="h">兩小時後 <span class="num">t+2</span></div>
+    <div class="rowh">進站人次</div><div class="cell">entries(t+1)</div><div class="cell">entries(t+2)</div>
+    <div class="rowh">目的地旅次</div><div class="cell">exits(t+1)</div><div class="cell">exits(t+2)</div>
+  </div>
+  <p class="avail"><b>資訊可用性</b>：目的地旅次依進站小時歸戶，要等乘客出站才完整。預測時只用起點以前已完成的進站觀測、可預知的日曆，以及訓練期的歷史資訊。</p>
+</section>
+
+<!-- 3 Data & questions -->
+<section class="slide" data-slide="s03" data-stop="1">
+  <h2>資料、切分與研究問題</h2>
+  <p class="lede">北捷公開分時起訖站資料，<span class="num">122</span> 個面板站名；時間採 Asia/Taipei 小時索引。</p>
+  <div class="timeline">
+    <div class="bar tr">訓練　2025-10 至 2026-07-31</div><div class="bar va">8 月</div><div class="bar te">9 月</div>
+    <div class="lab">歷史剖面、尺度、門檻、OD 矩陣只用訓練期擬合</div><div class="lab c">驗證：選模型<br>與預警門檻</div><div class="lab c">封存測試<br>鎖定後只跑一次</div>
+  </div>
+  <div class="cols c2" style="margin-top:60px; gap:96px">
+    <div class="facts" style="margin-top:0; flex-direction:column; gap:34px">
+      <div><b>258,326</b><span>9 月評分樣本（站點 × 預測起點 × 任務）</span></div>
+      <div style="display:flex; gap:80px"><div><b>18</b><span>組比較</span></div><div><b>32</b><span>個模型與種子組合</span></div></div>
+    </div>
+    <ol class="q">
+      <li>日別、空間特徵與殘差目標，各讓樹模型進步多少？</li>
+      <li>同一深度架構內，實體路網、起訖流向與自適應圖有沒有幫助？</li>
+      <li>模型差異能否轉成更有效的擁擠預警？</li>
+    </ol>
+  </div>
+</section>
+
+<!-- 4 LightGBM -->
+<section class="slide" data-slide="s04" data-stop="2">
+  <h2>方法一：LightGBM 特徵消融</h2>
+  <p class="lede">跨站共用模型，每個任務一個模型；各設定只改一件事，以配對比較量出每一步的效益。</p>
+  <div class="cols c2" style="grid-template-columns: 1.6fr 1fr; gap:80px; margin-top:36px">
+    <div class="ladder">
+      <div class="rung base"><span class="id">HA</span><span>只用歷史進站</span><span class="mae">128.62</span></div>
+      <div class="rung"><span class="id">G0a</span><span>前期版本的二類日別</span><span class="mae">71.12</span></div>
+      <div class="rung"><span class="id">G0b</span><span>修正為三類日別</span><span class="mae">69.78</span></div>
+      <div class="rung"><span class="id">G1 / G2</span><span>加鄰站／同線，或 OD 流向</span><span class="mae">67.7–67.9</span></div>
+      <div class="rung"><span class="id">G3</span><span>兩組空間特徵合併，直接預測</span><span class="mae">67.61</span></div>
+      <div class="rung best"><span class="id">G5</span><span>同 G3 特徵，改用殘差目標</span><span class="mae">65.82</span></div>
+    </div>
+    <div>
+      <p class="kicker">右欄數字為 9 月四任務等權 MAE（人次／小時）</p>
+      <div class="formula" style="flex-direction:column; align-items:flex-start; gap:20px">
+        <span>G5 的學習目標</span>
+        <code>(y − HA) / scale</code>
+      </div>
+      <p class="note">HA 是訓練期「日別 × 小時」的歷史剖面。模型只學偏離剖面的部分，預測時還原成人次並設下限為零。<br>另比較 <span class="num">8／16</span> 維 OD-SVD 嵌入與是否保留站點 ID（G4）。</p>
+    </div>
+  </div>
+</section>
+
+<!-- 5 Deep models -->
+<section class="slide" data-slide="s05" data-stop="2">
+  <h2>方法二：深度時空模型</h2>
+  <p class="lede">共用 <span class="num">24</span> 小時觀測視窗、觀測與目標遮罩、日曆特徵；一次輸出兩個時距與兩個方向。</p>
+  <div class="cols c2" style="grid-template-columns: 1.3fr 1fr; gap:88px; margin-top:44px">
+    <table>
+      <thead><tr><th>模型</th><th>空間結構（support）</th></tr></thead>
+      <tbody>
+        <tr><td>GRU、TCN</td><td>無圖，逐站時間序列</td></tr>
+        <tr><td>STGCN</td><td>單位矩陣 <span class="tag b">對照</span></td></tr>
+        <tr><td>STGCN</td><td>實體路網（<span class="num">118</span> 個實體節點）</td></tr>
+        <tr><td>STGCN</td><td>訓練期 OD 流向圖</td></tr>
+        <tr><td>Graph WaveNet</td><td>固定 OD 圖，雙向</td></tr>
+        <tr><td>Graph WaveNet</td><td>自適應圖：站點嵌入學出鄰接，雙向</td></tr>
+      </tbody>
+    </table>
+    <div>
+      <div class="stat o"><b>3</b><span>種子：42、123、2026</span><small>先在種子內平均四任務，再報種子平均 ± SD</small></div>
+      <div class="stat o"><b>60</b><span>epoch 上限，patience 5</span><small>RTX 2050 筆電 GPU 訓練</small></div>
+      <p class="note">STGCN 的單位矩陣只看各站自己的序列，作為量測跨站傳播效益的基準。</p>
+    </div>
+  </div>
+</section>
+
+<!-- 6 Alerts -->
+<section class="slide" data-slide="s06" data-stop="2">
+  <h2>方法三：擁擠預警</h2>
+  <p class="lede">以站點總旅次（進站 + 目的地旅次）作為擁擠的代理標籤；車廂與月台擁擠需另以載重或密度驗證。</p>
+  <div class="cols c2" style="gap:96px; margin-top:52px">
+    <div>
+      <div class="stat"><b>P95</b><span>相對門檻：各站訓練期的第 95 百分位</span></div>
+      <div class="stat"><b>6,260</b><span>雙門檻：同時超過全網站時 P95（人次）</span></div>
+    </div>
+    <div>
+      <p class="kicker">分數與決策門檻</p>
+      <div class="formula" style="margin-top:0"><code>G5 總流量預測 ÷ 門檻</code></div>
+      <ul class="plain" style="margin-top:40px; font-size:31px">
+        <li>決策門檻取 8 月 Recall ≥ 0.7 的最高分數，寫入鎖定清單</li>
+        <li>原封不動套用到 9 月；評估 <span class="num">105</span> 個雙向有效站</li>
+        <li>另分出歷史剖面不會觸發的「非例行」站時</li>
+      </ul>
+    </div>
+  </div>
+</section>
+
+<!-- 7 Main results -->
+<section class="slide" data-slide="s07" data-stop="3">
+  <h2>9 月主結果：殘差目標的 LightGBM 最低</h2>
+  <div class="cols c-fig" style="margin-top:36px">
+    <figure><img src="../figures/fig1_september_mae.png" alt="9 月各模型四任務等權 MAE 橫條圖"><figcaption>9 月四任務等權 MAE；深度模型為三種子平均，誤差線為樣本 SD。</figcaption></figure>
+    <div>
+      <div class="stat"><b>65.82</b><span>G5 殘差目標，四個任務都最低</span></div>
+      <div class="stat"><b>−3.96</b><span>相對修正日別基準 G0b</span><small>日區塊 bootstrap 95% 區間 [−4.85, −3.10]</small></div>
+      <div class="stat o"><b>76.46</b><span>最佳深度模型：自適應圖 Graph WaveNet</span><small>± 2.41（三種子）</small></div>
+    </div>
+  </div>
+</section>
+
+<!-- 8 Ablation & graphs -->
+<section class="slide" data-slide="s08" data-stop="3">
+  <h2>每一步的效益：配對消融與圖結構</h2>
+  <div class="cols c2" style="gap:96px; margin-top:44px">
+    <div>
+      <p class="kicker">LightGBM 配對差值（9 月，負值代表誤差下降）</p>
+      <table>
+        <thead><tr><th>比較</th><th class="r">ΔMAE</th><th class="r">95% 區間</th></tr></thead>
+        <tbody>
+          <tr><td>G1 加鄰站／同線</td><td class="r">−2.07</td><td class="r">[−2.71, −1.45]</td></tr>
+          <tr><td>G2 加 OD 流向</td><td class="r">−1.89</td><td class="r">[−2.38, −1.41]</td></tr>
+          <tr><td>G3 兩者合併</td><td class="r">−2.17</td><td class="r">[−2.81, −1.52]</td></tr>
+          <tr class="hi"><td>G5 vs G3 只改殘差目標</td><td class="r">−1.79</td><td class="r">[−2.40, −1.26]</td></tr>
+        </tbody>
+      </table>
+      <p class="note">前三列相對 G0b。兩組空間特徵高度重疊：在 G3 中移除任一組，區間都跨零。</p>
+    </div>
+    <div>
+      <p class="kicker">深度模型同種子差值（三種子平均 ± SD）</p>
+      <table>
+        <thead><tr><th>比較</th><th class="r">ΔMAE</th><th class="r">方向一致</th></tr></thead>
+        <tbody>
+          <tr><td>STGCN OD − 單位矩陣</td><td class="r">−4.30 ± 2.02</td><td class="r">是</td></tr>
+          <tr><td>STGCN 實體 − 單位矩陣</td><td class="r">−3.20 ± 3.04</td><td class="r">是</td></tr>
+          <tr class="hi"><td>GWN 自適應 − 固定 OD</td><td class="r">−11.47 ± 4.72</td><td class="r">是</td></tr>
+        </tbody>
+      </table>
+      <p class="note">8 月分析中，自適應圖的 Top-8 邊跨種子只重疊 <span class="num">19.9%</span>，不宜解讀為穩定的站間關係。<br>事先指定的三組 Diebold–Mariano 檢定（HAC、Holm 校正）皆 p &lt; 0.001。</p>
+    </div>
+  </div>
+</section>
+
+<!-- 9 Alerts results -->
+<section class="slide" data-slide="s09" data-stop="3">
+  <h2>擁擠預警：例行尖峰可靠，非例行仍難</h2>
+  <div class="cols c-fig" style="margin-top:36px">
+    <figure><img src="../figures/fig3_alert_recall.png" alt="G5 擁擠預警在全部站時與非例行站時的 Recall"><figcaption>G5 擁擠預警 Recall（9 月，8 月鎖定門檻）。</figcaption></figure>
+    <div>
+      <div class="stat"><b>0.71–0.81</b><span>全部站時 Recall</span><small>Precision 0.94–0.97，全網每日誤報 1–6.5 次</small></div>
+      <div class="stat o"><b>0.20–0.44</b><span>非例行站時 Recall</span><small>歷史剖面預料不到的擁擠，多數沒有提前抓到</small></div>
+      <div class="stat g"><b>87%</b><span>擁擠事件可平均提前 1.8 小時預警</span><small>事件層級回放，屬鎖定後的補充分析</small></div>
+    </div>
+  </div>
+</section>
+
+<!-- 10 Rolling backtest -->
+<section class="slide" data-slide="s10" data-stop="3">
+  <h2>多月滾動回測：殘差目標每一折都較好</h2>
+  <div class="cols c-fig" style="margin-top:36px">
+    <figure><img src="../figures/fig4_rolling_backtest.png" alt="滾動回測各測試月的四任務等權 MAE"><figcaption>6–8 月滾動回測為鎖定後的補充分析，不讀取 9 月資料；9 月為正式評估。</figcaption></figure>
+    <div>
+      <table>
+        <thead><tr><th>測試月</th><th class="r">G5 − G3</th></tr></thead>
+        <tbody>
+          <tr><td>6 月</td><td class="r">−2.48</td></tr>
+          <tr><td>7 月</td><td class="r">−38.30</td></tr>
+          <tr><td>7 月（排除颱風 3 日）</td><td class="r">−1.42</td></tr>
+          <tr><td>8 月</td><td class="r">−7.14</td></tr>
+          <tr class="hi"><td>9 月（主結果）</td><td class="r">−1.79</td></tr>
+        </tbody>
+      </table>
+      <p class="note">7 月巴威颱風停班停課後，直接預測延續低落值；殘差目標以歷史剖面為基準，恢復較快。</p>
+    </div>
+  </div>
+</section>
+
+<!-- 11 Conclusion -->
+<section class="slide end" data-slide="s11" data-stop="4">
+  <h2>結論</h2>
+  <ol class="q">
+    <li>在此資料規模與算力下，強基準加殘差目標的樹模型（G5，<span class="num">65.82</span>）比圖模型更有效率；這不代表跨站資訊沒有價值。</li>
+    <li>跨站資訊有用但不需複雜形式：空間特徵約帶來 <span class="num">2</span> 人次改善，OD-SVD 嵌入幾乎沒有額外效益。</li>
+    <li>同一深度架構內，圖結構穩定降低誤差；自適應圖最好，但學到的邊跨種子不穩定。</li>
+    <li>預警對例行尖峰可靠；非例行擁擠需要活動、天氣與即時事件等外部資料。</li>
+  </ol>
+  <p class="note" style="margin-top:20px">程式、設定、鎖定紀錄與結果：github.com/ChiJiun/taipei-mrt-crowd-forecast</p>
+</section>
+
+<script>
+  // Build the left route line on every non-title slide and number the pages.
+  const stops = ["問題", "資料", "方法", "結果", "結論"];
+  const slides = [...document.querySelectorAll(".slide")];
+  slides.forEach((s, i) => {
+    if (s.dataset.stop !== undefined) {
+      const here = +s.dataset.stop;
+      const route = document.createElement("nav");
+      route.className = "route";
+      route.innerHTML = '<div class="done-line"></div><ol>' + stops.map((t, k) =>
+        `<li class="${k < here ? "past" : k === here ? "here" : ""}">${t}</li>`).join("") + "</ol>";
+      s.prepend(route);
+      requestAnimationFrame(() => {
+        const lis = route.querySelectorAll("li");
+        const top = lis[0].offsetTop + 18, cur = lis[here].offsetTop + 18;
+        route.querySelector(".done-line").style.height = (cur - top + 8) + "px";
+      });
+    }
+    if (i > 0) {
+      const p = document.createElement("div");
+      p.className = "pageno"; p.textContent = `${i + 1} / ${slides.length}`;
+      s.append(p);
+    }
+  });
+</script>
+</body>
+</html>
