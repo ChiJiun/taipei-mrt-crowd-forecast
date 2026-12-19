@@ -75,9 +75,9 @@ def prepare_markdown(text: str) -> str:
             "lang: zh-Hant\n"
             "---\n")
     # Reference list paragraphs get a hanging indent.
-    head, refs = rest.split("## 參考文獻", 1)
+    head, refs = rest.split("## 參考文獻 References", 1)
     refs, tail = refs.split("\n## ", 1)
-    return meta + head + "## 參考文獻\n\n::: refs\n" + refs.strip() + "\n:::\n\n## " + tail
+    return meta + head + "## 參考文獻 References\n\n::: refs\n" + refs.strip() + "\n:::\n\n## " + tail
 
 
 def main() -> int:
