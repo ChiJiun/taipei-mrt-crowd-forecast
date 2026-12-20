@@ -1,6 +1,6 @@
 # 期末簡報與錄影（v2）
 
-依 `report/v2_manuscript.pdf` 製作的期末簡報與旁白影片。
+簡報 PDF 與論文已更新發報時點。原錄影、旁白與字幕保留錄製時版本。影片的 87% 與 1.8 小時依小時索引計算，包含事件開始當下的告警。按觀測完成時間重算，G5 在相對與雙門檻事件開始前一小時的預警率分別為 71.59% 和 71.45%，詳見論文表 10。
 
 | 檔案 | 內容 |
 |---|---|
@@ -21,6 +21,6 @@ python render.py        # -> Group10_slides.pdf、png/slideNN.png（使用 Edge 
 python build_video.py   # audio/sNN_k.wav + png/ -> Group10_video.mp4（含字幕）、Group10_subtitles.srt、timing.csv
 ```
 
-旁白音檔以 GPT-SoVITS v2Pro 合成。每段用 4 個種子各合成一次，用 Paraformer 轉寫後以拼音相似度挑最接近旁白稿的一次。修改旁白稿後需重新合成 `audio/`，再執行 `build_video.py`。
+旁白音檔以 GPT-SoVITS v2Pro 合成。每段用 4 個種子各合成一次，用 Paraformer 轉寫後以拼音相似度挑最接近旁白稿的一次。若要重製影片，請先依新版簡報修訂旁白稿，再重新合成 `audio/`，再執行 `build_video.py`。
 
 簡報數字全部取自 v2 稿件的表 2–12 與圖 1、3、4；修改數字時請對照稿件。

@@ -70,6 +70,17 @@ def checks(root: Path):
         yield f"rolling {fold} G5−G3 CI", (
             f"{signed(r.macro_delta_mae)} [{signed(r.ci95_low)}, {signed(r.ci95_high)}]")
 
+    replay = pd.read_csv(root / ANALYSIS / "supplement" / "event_replay.csv")
+    for r in replay.itertuples():
+        if "Recall" not in r.policy and "10:1" not in r.policy:
+            continue
+        label = {"relative": "相對", "dual": "雙門檻"}[r.label_type]
+        method = {"G5_regression_ratio": "G5", "v2_direct_classifier": "直接分類器"}[r.method]
+        policy = "Recall ≥ 0.7" if "Recall" in r.policy else "成本 10:1"
+        yield f"event replay {label} {method} {policy}", (
+            f"| {label} | {method} | {policy} | {r.n_events:,} | {r.prewarn_rate:.4f} | "
+            f"{r.prewarn_nonroutine:.4f} | {r.fa_hours_per_day:.1f} |")
+
     link = pd.read_csv(root / ANALYSIS / "link_load" / "propagation.csv")
     yield "G5 t+1 link MAE", f"{pick(link, 'link_mae', model='G5', horizon=1, subset='all scored hours'):.1f}"
 

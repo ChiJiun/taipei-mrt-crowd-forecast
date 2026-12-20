@@ -2,7 +2,8 @@
 
 1. Event-level replay (teammate definition, src/43_alert_backtest.py): an event is a run of consecutive
    crowded target hours of a station; it is pre-warned when an alert issued before its first hour targets
-   one of its hours (t+2 issued at k-2, t+1 issued at k-1). Alert load as in src/44_nonroutine_eval.py.
+   its first hour k (t+2 issued at k-1, t+1 at k, after observing a full hour).
+   Alert load as in src/44_nonroutine_eval.py.
 2. A v2 direct LightGBM classifier on the same F-3 G3 inputs (entries-only information), trained on the
    training period, early-stopped and thresholded on August, scored once on the same September
    station-hours as the G5 regression-ratio alert.
@@ -189,7 +190,7 @@ def policies(aug_df: pd.DataFrame, aug_frame: pd.DataFrame, score: str, label: s
     pool = aug_frame[score].to_numpy()
     grid = np.unique(np.quantile(pool, np.linspace(0.80, 0.999, 120)))
     events = b43.events_of(aug_df)
-    sweep = {tau: b43.evaluate(aug_df, tau, ev=events) for tau in grid}
+    sweep = {tau: b43.evaluate(aug_df, tau, ev=events, completed_hour=True) for tau in grid}
     for ratio in RATIOS:
         costs = {tau: ratio * r["missed_events"] + r["false_alarm_hours"] for tau, r in sweep.items()}
         tau = min(costs, key=costs.get)
@@ -203,8 +204,8 @@ def replay(sep_df: pd.DataFrame, pols: list) -> list[dict]:
     events = b43.events_of(sep_df)
     rows = []
     for name, t1, t2 in pols:
-        r = b43.evaluate(sep_df, t1, t2, ev=events)
-        keep = {k: r[k] for k in ("n_events", "prewarn_rate", "mean_lead_h", "share_lead2", "missed_events",
+        r = b43.evaluate(sep_df, t1, t2, ev=events, completed_hour=True)
+        keep = {k: r[k] for k in ("n_events", "prewarn_rate", "mean_lead_h", "missed_events",
                                   "n_nonroutine", "prewarn_nonroutine", "false_alarm_hours",
                                   "hour_precision", "hour_recall")}
         load = c44.alert_load(sep_df, t1, t2)
@@ -268,7 +269,7 @@ def main() -> int:
         "stations": len(ctx.valid), "classifier": {"features": clf["features"], "models": clf["meta"],
                                                    "params": "40_crowd_lib.LGB_CLF, binary, seed 42, "
                                                              "2000 rounds, early stop 100 on August AP"},
-        "event_definition": "src/43_alert_backtest.py events_of / evaluate; load from 44_nonroutine_eval"})
+        "event_definition": "evaluate(completed_hour=True): issue at origin + 1h, strictly before onset; zero latency"})
     print(pd.DataFrame(hour_rows).round(3).to_string(index=False))
     print(pd.DataFrame(event_rows).round(3).to_string(index=False))
     return 0

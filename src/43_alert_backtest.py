@@ -95,7 +95,8 @@ def events_of(df: pd.DataFrame) -> pd.DataFrame:
 
 
 def evaluate(df: pd.DataFrame, tau1: float, tau2: float | None = None, ev: pd.DataFrame | None = None,
-             return_events: bool = False):
+             return_events: bool = False, *, completed_hour: bool = False):
+    """Use completed_hour=True for v2. Default preserves the v1 index-based replay."""
     tau2 = tau1 if tau2 is None else tau2
     ev = events_of(df) if ev is None else ev
     a1 = df["p1"].to_numpy() >= tau1        # issued at k-1 targeting k
@@ -113,6 +114,10 @@ def evaluate(df: pd.DataFrame, tau1: float, tau2: float | None = None, ev: pd.Da
     L0 = lead_k[ps] if len(ev) else np.array([], int)
     L1 = np.where(ev["length"].to_numpy() > 1, lead_k[np.minimum(ps + 1, len(df) - 1)], 0) if len(ev) else L0
     leads = np.maximum(L0, np.where(L1 == 2, 1, 0))
+    if completed_hour:
+        # Origin t covers [t,t+1). Only a t+2 alert for the first event hour
+        # is available strictly before onset, assuming zero processing latency.
+        leads = np.maximum(leads - 1, 0)
     cs = np.concatenate([[0], np.cumsum(flag)])
     anyhit = (cs[pe + 1] - cs[ps]) > 0 if len(ev) else np.array([], bool)
     y = df["label"].to_numpy()
