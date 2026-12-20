@@ -1,17 +1,17 @@
-label_type,method,policy,tau1,tau2,n_events,prewarn_rate,mean_lead_h,share_lead2,missed_events,n_nonroutine,prewarn_nonroutine,false_alarm_hours,hour_precision,hour_recall,alert_hours_per_day,fa_hours_per_day,alert_episodes_per_day,episode_precision,nonroutine_episode_precision
-relative,G5_regression_ratio,hour Recall≥0.7 (Aug),1.02669,1.02486,3646,0.8705,1.822,0.7159,472,348,0.3391,246,0.9335,0.8094,123.3,8.2,113.5,0.9395,0.6862
-relative,G5_regression_ratio,min event cost 5:1 (Aug),0.981908,0.981908,3646,0.9665,1.922,0.8908,122,348,0.7126,508,0.8861,0.9264,148.6,16.9,130.7,0.9023,0.6092
-relative,G5_regression_ratio,min event cost 10:1 (Aug),0.969469,0.969469,3646,0.9761,1.936,0.9133,87,348,0.7931,606,0.8691,0.9433,154.3,20.2,132.9,0.8954,0.5864
-relative,G5_regression_ratio,min event cost 20:1 (Aug),0.95358,0.95358,3646,0.9835,1.949,0.9331,60,348,0.8534,725,0.8495,0.9594,160.6,24.2,135,0.8881,0.5649
-relative,v2_direct_classifier,hour Recall≥0.7 (Aug),0.832241,0.811863,3646,0.8686,1.839,0.7285,479,348,0.2241,210,0.9416,0.7934,119.8,7,112.7,0.9426,0.6613
-relative,v2_direct_classifier,min event cost 5:1 (Aug),0.334134,0.334134,3646,0.9739,1.92,0.8963,95,348,0.7586,602,0.8683,0.9306,152.4,20.1,131.8,0.9019,0.6
-relative,v2_direct_classifier,min event cost 10:1 (Aug),0.169086,0.169086,3646,0.9882,1.944,0.9328,43,348,0.8908,840,0.8293,0.9566,164,28,135.4,0.8875,0.5514
-relative,v2_direct_classifier,min event cost 20:1 (Aug),0.13629,0.13629,3646,0.9899,1.951,0.9413,37,348,0.9052,929,0.8154,0.962,167.7,31,136.4,0.8817,0.5284
-dual,G5_regression_ratio,hour Recall≥0.7 (Aug),1.02677,1.02756,1156,0.8616,1.829,0.7145,160,215,0.4605,67,0.9414,0.8209,38.1,2.2,35.4,0.9483,0.766
-dual,G5_regression_ratio,min event cost 5:1 (Aug),0.996221,0.996221,1156,0.9567,1.92,0.8798,50,215,0.7814,168,0.8779,0.9207,45.9,5.6,41.8,0.8876,0.6113
-dual,G5_regression_ratio,min event cost 10:1 (Aug),0.963537,0.963537,1156,0.9844,1.965,0.9498,18,215,0.9209,310,0.802,0.9573,52.2,10.3,46.2,0.8247,0.4951
-dual,G5_regression_ratio,min event cost 20:1 (Aug),0.963537,0.963537,1156,0.9844,1.965,0.9498,18,215,0.9209,310,0.802,0.9573,52.2,10.3,46.2,0.8247,0.4951
-dual,v2_direct_classifier,hour Recall≥0.7 (Aug),0.840949,0.862885,1156,0.8581,1.842,0.7223,164,215,0.3721,52,0.9524,0.7934,36.4,1.7,35.3,0.9509,0.7607
-dual,v2_direct_classifier,min event cost 5:1 (Aug),0.431632,0.431632,1156,0.9611,1.929,0.8927,45,215,0.8047,167,0.8796,0.9299,46.2,5.6,41.9,0.8917,0.6325
-dual,v2_direct_classifier,min event cost 10:1 (Aug),0.278164,0.278164,1156,0.974,1.946,0.9213,30,215,0.8698,238,0.8394,0.9482,49.4,7.9,43.6,0.8647,0.5723
-dual,v2_direct_classifier,min event cost 20:1 (Aug),0.165327,0.165327,1156,0.9836,1.969,0.9533,19,215,0.9116,305,0.8054,0.9619,52.2,10.2,44.9,0.8462,0.5351
+label_type,method,policy,tau1,tau2,n_events,prewarn_rate,mean_lead_h,missed_events,n_nonroutine,prewarn_nonroutine,false_alarm_hours,hour_precision,hour_recall,alert_hours_per_day,fa_hours_per_day,alert_episodes_per_day,episode_precision,nonroutine_episode_precision
+relative,G5_regression_ratio,hour Recall≥0.7 (Aug),1.02669,1.02486,3646,0.7159,1,1036,348,0.1121,246,0.9335,0.8094,123.3,8.2,113.5,0.9395,0.6862
+relative,G5_regression_ratio,min event cost 5:1 (Aug),0.96109,0.96109,3646,0.9259,1,270,348,0.6925,674,0.8577,0.9522,157.8,22.5,134.1,0.8911,0.574
+relative,G5_regression_ratio,min event cost 10:1 (Aug),0.944388,0.944388,3646,0.9427,1,209,348,0.7529,793,0.8386,0.9658,163.7,26.4,135.7,0.8867,0.5601
+relative,G5_regression_ratio,min event cost 20:1 (Aug),0.935378,0.935378,3646,0.9531,1,171,348,0.796,869,0.8266,0.9714,167.1,29,136.4,0.8839,0.5498
+relative,v2_direct_classifier,hour Recall≥0.7 (Aug),0.832241,0.811863,3646,0.7285,1,990,348,0.0747,210,0.9416,0.7934,119.8,7,112.7,0.9426,0.6613
+relative,v2_direct_classifier,min event cost 5:1 (Aug),0.203035,0.203035,3646,0.9251,1,273,348,0.7328,773,0.8397,0.9491,160.7,25.8,134.3,0.8913,0.5595
+relative,v2_direct_classifier,min event cost 10:1 (Aug),0.169086,0.169086,3646,0.9328,1,245,348,0.7816,840,0.8293,0.9566,164,28,135.4,0.8875,0.5514
+relative,v2_direct_classifier,min event cost 20:1 (Aug),0.0537586,0.0537586,3646,0.9685,1,115,348,0.9138,1283,0.7651,0.9796,182,42.8,139.3,0.8703,0.5039
+dual,G5_regression_ratio,hour Recall≥0.7 (Aug),1.02677,1.02756,1156,0.7145,1,330,215,0.1721,67,0.9414,0.8209,38.1,2.2,35.4,0.9483,0.766
+dual,G5_regression_ratio,min event cost 5:1 (Aug),0.980972,0.980972,1156,0.9196,1,93,215,0.7023,235,0.8407,0.9451,49.2,7.8,44.3,0.854,0.5527
+dual,G5_regression_ratio,min event cost 10:1 (Aug),0.963537,0.963537,1156,0.9498,1,58,215,0.8233,310,0.802,0.9573,52.2,10.3,46.2,0.8247,0.4951
+dual,G5_regression_ratio,min event cost 20:1 (Aug),0.935378,0.935378,1156,0.9723,1,32,215,0.907,446,0.7404,0.9695,57.3,14.9,48.8,0.7862,0.4321
+dual,v2_direct_classifier,hour Recall≥0.7 (Aug),0.840949,0.862885,1156,0.7223,1,321,215,0.1209,52,0.9524,0.7934,36.4,1.7,35.3,0.9509,0.7607
+dual,v2_direct_classifier,min event cost 5:1 (Aug),0.431632,0.431632,1156,0.8927,1,124,215,0.5907,167,0.8796,0.9299,46.2,5.6,41.9,0.8917,0.6325
+dual,v2_direct_classifier,min event cost 10:1 (Aug),0.165327,0.165327,1156,0.9533,1,54,215,0.8326,305,0.8054,0.9619,52.2,10.2,44.9,0.8462,0.5351
+dual,v2_direct_classifier,min event cost 20:1 (Aug),0.0302289,0.0302289,1156,0.9844,1,18,215,0.9442,633,0.6708,0.9832,64.1,21.1,49.5,0.7736,0.4107

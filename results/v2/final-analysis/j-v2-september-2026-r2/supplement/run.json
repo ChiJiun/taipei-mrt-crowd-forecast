@@ -66,5 +66,5 @@
     ],
     "params": "40_crowd_lib.LGB_CLF, binary, seed 42, 2000 rounds, early stop 100 on August AP"
   },
-  "event_definition": "src/43_alert_backtest.py events_of / evaluate; load from 44_nonroutine_eval"
+  "event_definition": "evaluate(completed_hour=True): issue at origin + 1h, strictly before onset; zero latency"
 }

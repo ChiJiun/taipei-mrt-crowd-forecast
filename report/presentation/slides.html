@@ -154,11 +154,11 @@
   <h2>預測各站未來一到兩小時的人流</h2>
   <p class="lede">提早知道人潮，站務可以先調度人力、發出擁擠預警。我們把問題拆成四個任務，每個任務各有一個模型。</p>
   <div class="tasks">
-    <div class="h"></div><div class="h">下一小時 <span class="num">t+1</span></div><div class="h">兩小時後 <span class="num">t+2</span></div>
+    <div class="h"></div><div class="h">第 1 個小時 <span class="num">t+1</span></div><div class="h">第 2 個小時 <span class="num">t+2</span></div>
     <div class="rowh">進站人次</div><div class="cell">entries(t+1)</div><div class="cell">entries(t+2)</div>
     <div class="rowh">目的地旅次</div><div class="cell">exits(t+1)</div><div class="cell">exits(t+2)</div>
   </div>
-  <p class="avail"><b>資訊可用性</b>：目的地旅次依進站小時歸戶，要等乘客出站才完整。預測時只用起點以前已完成的進站觀測、可預知的日曆，以及訓練期的歷史資訊。</p>
+  <p class="avail"><b>資訊可用性</b>：目的地旅次依進站小時歸戶，要等乘客出站才完整。觀測完 08–09 時才發報，預測 09–10 時與 10–11 時。距兩個時段開始分別為 0 與 1 小時。</p>
 </section>
 
 <!-- 3 Data & questions -->
@@ -304,7 +304,7 @@
     <div>
       <div class="stat"><b>0.71–0.81</b><span>全部站時 Recall</span><small>Precision 0.94–0.97，全網每日誤報 1–6.5 次</small></div>
       <div class="stat o"><b>0.20–0.44</b><span>非例行站時 Recall</span><small>歷史剖面預料不到的擁擠，多數沒有提前抓到</small></div>
-      <div class="stat g"><b>87%</b><span>擁擠事件可平均提前 1.8 小時預警</span><small>事件層級回放，屬鎖定後的補充分析</small></div>
+      <div class="stat g"><b>約 72%</b><span>G5 在事件開始前一小時發出預警</span><small>兩種標籤的事件回放，假設資料即時可用</small></div>
     </div>
   </div>
 </section>
@@ -334,7 +334,7 @@
 <section class="slide end" data-slide="s11" data-stop="4">
   <h2>結論</h2>
   <ol class="q">
-    <li>在此資料規模與算力下，強基準加殘差目標的樹模型（G5，<span class="num">65.82</span>）比圖模型更有效率；這不代表跨站資訊沒有價值。</li>
+    <li>在此資料規模與算力下，強基準加殘差目標的樹模型（G5，<span class="num">65.82</span>）的平均絕對誤差低於圖模型。</li>
     <li>跨站資訊有用但不需複雜形式：空間特徵約帶來 <span class="num">2</span> 人次改善，OD-SVD 嵌入幾乎沒有額外效益。</li>
     <li>同一深度架構內，圖結構穩定降低誤差；自適應圖最好，但學到的邊跨種子不穩定。</li>
     <li>預警對例行尖峰可靠；非例行擁擠需要活動、天氣與即時事件等外部資料。</li>
